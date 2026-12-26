@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --path game --script "$PWD/tools/combat_test.gd"
 const Moves = preload("res://combat/moves.gd")
 const Target = preload("res://combat/target.gd")
+const Clips = preload("res://combat/clips.gd")
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -14,6 +15,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	Clips.hold(root)
 	var chain := ["Jab", "Cross", "Power hook", "Jab"]
 	for i in chain.size():
 		check(Moves.strike("front", 0, "", i, "") == chain[i], "Neutral chain %d" % i)
@@ -36,13 +38,19 @@ func run() -> void:
 	var dummy := Target.new()
 	root.add_child(dummy)
 	dummy.setup(Vector3.ZERO, false)
+	check(dummy.rig != null and dummy.actor != null, "Spot body loads")
+	check(Clips.animation("spot", "_idle") != null, "Spot idle")
+	check(Clips.animation("spot", "_hit") != null, "Spot hit")
+	check(Clips.animation("pavitr", "CombatIdle") != null, "Pavitr idle")
+	check(Clips.animation("homemade", "atk-01") != null, "Homemade jab")
+	check(Clips.animation("gwen", "atk01") != null, "Gwen hook")
 	for move in Moves.TAKES:
 		var take: Array = Moves.TAKES[move]
-		var source: Animation = Moves.BANK.get_animation(take[0])
-		check(source.length + .001 >= take[2]/30., move + " source length")
-		if take[6]:
-			check(take[1] < take[4] and take[4] < take[2], move + " contact")
-			check(dummy.bone(take[5]) >= 0, move + " contact bone")
+		var source: Animation = Clips.animation(take[0], take[1])
+		check(source != null and source.length + .001 >= take[3], move + " source length")
+		if take[7]:
+			check(take[2] < take[5] and take[5] < take[3], move + " contact")
+			check(dummy.bone(take[6]) >= 0, move + " contact bone")
 		check(Moves.fit(dummy, move).get_track_count() >= 15, move + " retarget")
 	dummy.hit(22, Vector3.FORWARD * 11., false)
 	var light := dummy.velocity.length()

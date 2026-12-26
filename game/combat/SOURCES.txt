@@ -1,29 +1,21 @@
 NYC combat training — development build
 
-The training mannequin and motion takes are existing Adobe Mixamo assets.
-https://www.mixamo.com/
-https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html
+Fight bodies and motion now come from the dumped Kabiidev GLBs in
+res://combat/clips/. Credit: Kabiidev, CC-BY-4.0.
+https://sketchfab.com/kabiidev
 
-Catalog copies use the same collection credited for Hurricane Kick in
-res://ATTRIBUTION.txt.
-https://huggingface.co/datasets/tanish434/Mixamo-Animations-Characters
+The Spot is the rooftop target. His idle, walk, dash, hit and stun clips
+play on his own Bip001 rig.
 
-dummy.scn includes character/Dummy.fbx with the original skin and a reduced
-diffuse map for the web runtime. moves.res contains the following animation/
-FBX takes converted to the game's neutral joint coordinates. In-place
-playback leaves travel to the existing physics controller. See moves.gd
-for playback windows, handedness and contact frames. Keep the source
-downloads outside the game repository.
+Player strikes retarget these takes onto the active suit:
+- Homemade Suit: atk-01, atk-02, atk-03, skill02-01, hit, stun
+- Spider-Gwen: atk01, atk03, skill01-01, stun
+- Pavitr Prabhakar: CombatIdle, Special_A, Special_D, DropIn,
+  SideHandSpring, Ultimate_YoYo
 
-Fighting_Idle, Lead_Jab, Lead_Jab_2, Cross_Punch, Uppercut, Right_Hook,
-Hook_Punch, Side_Kick, Leg_Sweep, Flying_Kick, Mma_Kick,
-Standing_Melee_Attack_Downward, Punching, Spin_In_Place,
-Standing_React_Large_From_Front, Standing_React_Small_From_Front,
-Receiving_An_Uppercut, Surprise_Uppercut.
+The web cast, pull and visible strands reuse the game's existing
+venom_gameplay library and WebRig3D.
 
 silk.res uses Simple Spider Web by Syntaxxor, CC0.
 https://opengameart.org/content/simple-spider-web
 https://opengameart.org/sites/default/files/SpiderWeb.png
-
-The web cast, pull and visible strands reuse the game's existing
-venom_gameplay library and WebRig3D.

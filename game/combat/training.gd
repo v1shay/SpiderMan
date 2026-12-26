@@ -2,6 +2,7 @@ extends Node3D
 ## Branch-only practice area. World geometry and the city's population are read-only.
 const Target = preload("res://combat/target.gd")
 const Moves = preload("res://combat/moves.gd")
+const Clips = preload("res://combat/clips.gd")
 const Display = preload("res://combat/display.gd")
 const Silk = preload("res://web_rig.gd")
 const SITE := Vector3(-3174., 56.82, -3344.)
@@ -63,19 +64,21 @@ func setup(game) -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.hide()
+	Clips.hold(self)
 
 func warm(camera: Camera3D) -> void:
 	# Draw the dummy, its webbing and the full HUD behind the opening, so their
 	# shaders and glyphs are ready before the player swings into the roof.
+	Clips.hold(self)
 	set_physics_process(false)
 	hud.warming = true
 	hud.show()
 	hud.queue_redraw()
-	var sample: Node3D = Target.DUMMY.instantiate()
+	var sample := Target.new()
 	camera.add_child(sample)
-	sample.position = Vector3(0., -1., -3.5)
-	var skin: MeshInstance3D = sample.find_children("*","MeshInstance3D",true,false)[0]
-	skin.material_overlay = Target.wrap
+	sample.setup(Vector3(0., -1., -3.5), true)
+	for skin in sample.skins:
+		skin.material_overlay = Target.wrap
 	await RenderingServer.frame_post_draw
 	var lamp := OmniLight3D.new()
 	lamp.light_energy = .02
@@ -311,7 +314,7 @@ func _request() -> void:
 		move = Moves.strike(approach,direction,zone,chain if same else 0,last if same else "")
 		mirror = direction == KEY_A or (approach == "side" and swing_side)
 		var take: Array = Moves.TAKES[move]
-		limb = take[5]
+		limb = take[6]
 		if mirror: limb = limb.replace("Right","Left")
 		previous_tip = _tip()
 		if easy and victim and body.grounded and approach == "front" and delta.length() < 1.9:
@@ -367,7 +370,7 @@ func _advance(dt: float) -> void:
 
 func _melee(dt: float) -> void:
 	var take: Array = Moves.TAKES[move]
-	var impact: float = duration * (take[4]-take[1]) / float(take[2]-take[1])
+	var impact: float = duration * (take[5]-take[2]) / maxf(.001, take[3]-take[2])
 	if assist_left > 0. and age < impact and body.grounded:
 		var distance := minf(assist_left, 5.*dt)
 		body.move_and_collide(forward * distance)
@@ -384,7 +387,7 @@ func _melee(dt: float) -> void:
 			var speed := maxf(0.,relative.dot(axis))
 			if move == "Intercept" and dummy == pulled_target:
 				speed = maxf(speed, -dummy.pull_approach.dot(axis))
-			var damage := Moves.damage(take[6],speed,dummy.mark>0.)
+			var damage := Moves.damage(take[7],speed,dummy.mark>0.)
 			var lift := move in ["Uppercut","Rising blow"]
 			var strength := 2.1 if move in ["Jab","Cross"] else (11. if move == "Push kick" else 5.)
 			var push := forward * minf(14.,strength+speed*.24)

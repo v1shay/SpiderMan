@@ -1,41 +1,38 @@
 extends RefCounted
-## Windows in the original 30 fps Mixamo takes. Only the playback duration
-## changes. The existing rig adapter fits the selected keys to each suit.
-const Motion = preload("res://venom_motion.gd")
-const BANK = preload("res://combat/moves.res")
-# Source, first frame, last frame, seconds, impact frame, limb, damage.
+## Fight takes from the dumped GLBs. Windows are seconds in the source clip.
+const Clips = preload("res://combat/clips.gd")
+# pack, clip token, start, end, playback seconds, impact seconds, limb, damage
 const TAKES = {
-	"Jab": ["Lead_Jab", 4, 22, .31, 11, "LeftHand", 12],
-	"Cross": ["Cross_Punch", 22, 46, .36, 34, "RightHand", 16],
-	"Drive": ["Punching", 2, 24, .38, 11, "RightHand", 21],
-	"Hook": ["Right_Hook", 2, 27, .39, 10, "RightHand", 19],
-	"Power hook": ["Hook_Punch", 20, 50, .46, 34, "RightHand", 24],
-	"Uppercut": ["Uppercut", 7, 23, .44, 14, "LeftHand", 25],
-	"Rising blow": ["Surprise_Uppercut", 22, 46, .44, 34, "RightHand", 25],
-	"Push kick": ["Side_Kick", 9, 43, .50, 21, "RightFoot", 22],
-	"Sweep": ["Leg_Sweep", 10, 56, .61, 31, "RightFoot", 19],
-	"Swing kick": ["Flying_Kick", 6, 22, .45, 13, "LeftFoot", 26],
-	"Roundhouse": ["Mma_Kick", 12, 48, .54, 29, "RightFoot", 23],
-	"Overhead": ["Standing_Melee_Attack_Downward", 12, 38, .47, 25, "RightHand", 26],
-	"Intercept": ["Lead_Jab_2", 6, 34, .38, 15, "LeftHand", 21],
-	# The three turns end at frame 32. The rest of the take is stationary.
-	"Barrage": ["Spin_In_Place", 3, 34, 1.75, 0, "", 0],
-	"Guard": ["Fighting_Idle", 0, 99, 3.3, 0, "", 0],
-	"Flinch": ["Standing_React_Small_From_Front", 0, 36, .36, 0, "", 0],
-	"Stagger": ["Standing_React_Large_From_Front", 0, 30, .58, 0, "", 0],
-	"Launch": ["Receiving_An_Uppercut", 0, 50, .80, 0, "", 0],
+	"Jab": ["homemade", "atk-01", 0.00, 0.40, .31, 0.23, "RightHand", 12],
+	"Cross": ["homemade", "atk-02", 0.00, 0.84, .36, 0.67, "RightHand", 16],
+	"Drive": ["homemade", "skill02-01", 0.00, 0.64, .38, 0.16, "RightHand", 21],
+	"Hook": ["gwen", "atk01", 0.00, 0.63, .39, 0.40, "RightHand", 19],
+	"Power hook": ["homemade", "atk-03", 0.00, 1.16, .46, 0.63, "RightHand", 24],
+	"Uppercut": ["gwen", "atk03", 0.00, 1.03, .44, 0.57, "RightHand", 25],
+	"Rising blow": ["gwen", "skill01-01", 0.00, 0.86, .44, 0.70, "RightHand", 25],
+	"Push kick": ["pavitr", "Special_D", 0.55, 1.70, .50, 1.30, "RightFoot", 22],
+	"Sweep": ["pavitr", "SideHandSpring", 0.40, 1.55, .61, 1.13, "RightFoot", 19],
+	"Swing kick": ["pavitr", "DropIn", 0.00, 1.13, .45, 0.40, "RightFoot", 26],
+	"Roundhouse": ["pavitr", "Special_D", 0.70, 1.85, .54, 1.30, "RightFoot", 23],
+	"Overhead": ["pavitr", "DropIn", 0.10, 0.95, .47, 0.40, "RightFoot", 26],
+	"Intercept": ["pavitr", "Special_A", 0.85, 1.90, .38, 1.67, "RightHand", 21],
+	"Barrage": ["pavitr", "Ultimate_YoYo", 0.00, 2.10, 1.75, 0.00, "", 0],
+	"Guard": ["pavitr", "CombatIdle", 0.00, 3.33, 3.33, 0.00, "", 0],
+	"Flinch": ["homemade", "_hit", 0.00, 0.64, .36, 0.00, "", 0],
+	"Stagger": ["homemade", "_stun", 0.00, 1.64, .58, 0.00, "", 0],
+	"Launch": ["gwen", "_stun", 0.00, 1.33, .80, 0.00, "", 0],
 }
 
 static func fit(actor, move: String, mirror := false) -> Animation:
 	var take: Array = TAKES[move]
-	var source: Animation = BANK.get_animation(take[0])
-	return Motion.retarget_span(actor, source, Vector3(take[1]/30., take[2]/30., take[3]), mirror)
+	return Clips.retarget(actor, take[0], take[1], take[2], take[3], take[4], mirror)
 
 static func play(hero, move: String, mirror: bool, heading: Vector3) -> void:
 	var key := "training_" + move.replace(" ", "_") + ("_left" if mirror else "")
 	if not hero.prepared.has_animation(key):
 		var clip: Animation
 		if move in ["Tag", "Pull"]:
+			var Motion = preload("res://venom_motion.gd")
 			var cast := move == "Tag"
 			var source: Animation = hero.VENOM_GAMEPLAY.get_animation("WireAttack" if cast else "WirePull")
 			var span := Vector3(.04, .15, .21) if cast else Vector3(.02, .85, .60)
@@ -45,6 +42,9 @@ static func play(hero, move: String, mirror: bool, heading: Vector3) -> void:
 			hero.keep_in_place(clip, "point_reel")
 		else:
 			clip = fit(hero, move, mirror)
+			hero.keep_in_place(clip, "training")
+			if move == "Guard":
+				clip.loop_mode = Animation.LOOP_LINEAR
 		hero.prepared.add_animation(key, clip)
 	hero.training_heading = heading
 	hero.current = key
@@ -76,8 +76,6 @@ static func strike(approach: String, direction: int, zone: String, chain: int, l
 static func damage(base: int, closing_speed: float, marked: bool) -> int:
 	return base + roundi(base * .6 * clampf(closing_speed / 36., 0., 1.)) + (18 if marked else 0)
 
-# Both endpoints are relative to the target at the corresponding tick.
-# Returning the contact point also lets the caller check for obstructions.
 static func contact_point(start: Vector3, end: Vector3) -> Vector3:
 	var near := Geometry3D.get_closest_points_between_segments(start, end, Vector3.UP*.26, Vector3.UP*1.61)
 	return near[1] if near[0].distance_squared_to(near[1]) <= .49*.49 else Vector3.INF

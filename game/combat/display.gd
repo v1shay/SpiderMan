@@ -43,7 +43,7 @@ func _draw() -> void:
 		var top: Vector3 = dummy.global_position + Vector3.UP*2.14
 		if camera.is_position_behind(top) or camera.global_position.distance_to(top)>32.: continue
 		var p := camera.unproject_position(top)*ratio
-		var title := "FIXED" if dummy.fixed else ("HEAVY" if dummy.heavy else "LIGHT")
+		var title := "SPOT" if dummy.fixed else ("HEAVY SPOT" if dummy.heavy else "SPOT")
 		var tint := AQUA if dummy == arena.focus else Color.WHITE
 		if dummy.bound > 0.:
 			title += "   WEBBED %.1f"%dummy.bound

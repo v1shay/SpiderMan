@@ -1,15 +1,14 @@
 extends CharacterBody3D
-## Separate training bodies never enter the city's collision or targeting layers.
-const Moves = preload("res://combat/moves.gd")
-const DUMMY = preload("res://combat/dummy.scn")
+## Spot is the rooftop fight body. His own idle, hit and stun clips play on his rig.
+const Clips = preload("res://combat/clips.gd")
 const WEB = preload("res://combat/silk.res")
-# Shared, so the shader compiled behind the opening survives leaving the roof.
 static var wrap := _silk()
 var model: Node3D
 var rig: Skeleton3D
 var motion_neutral := []
 var actor: AnimationPlayer
-var mesh: MeshInstance3D
+var mesh
+var skins := []
 var home: Vector3
 var fixed := false
 var heavy := false
@@ -29,8 +28,6 @@ static func _silk() -> StandardMaterial3D:
 	silk.albedo_texture = WEB
 	silk.uv1_scale = Vector3(7.,7.,1.)
 	silk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	# The original web is black on transparent. Light the strands while
-	# retaining the texture's alpha, so they read against the orange suit.
 	silk.emission_enabled = true
 	silk.emission = Color(.85, .96, 1.)
 	silk.grow = true
@@ -38,7 +35,12 @@ static func _silk() -> StandardMaterial3D:
 	return silk
 
 func bone(label: String) -> int:
-	return rig.find_bone("mixamorig8_" + label)
+	if rig == null:
+		return -1
+	for i in rig.get_bone_count():
+		if Clips.label_of(str(rig.get_bone_name(i))) == label:
+			return i
+	return -1
 
 func setup(at: Vector3, stationary: bool) -> void:
 	home = at
@@ -52,19 +54,34 @@ func setup(at: Vector3, stationary: bool) -> void:
 	shape.shape = capsule
 	shape.position.y = .88
 	add_child(shape)
-	model = DUMMY.instantiate()
+	var source := Clips.scene("spot")
+	model = source.duplicate() as Node3D
+	model.visible = true
+	model.process_mode = Node.PROCESS_MODE_INHERIT
 	add_child(model)
+	Clips.fit_height(model, 1.82)
 	rig = model.find_children("*","Skeleton3D",true,false)[0]
-	mesh = model.find_children("*","MeshInstance3D",true,false)[0]
-	var bank := AnimationLibrary.new()
-	for move in ["Guard","Flinch","Stagger","Launch"]:
-		var clip := Moves.fit(self, move)
-		if move == "Guard": clip.loop_mode = Animation.LOOP_LINEAR
-		bank.add_animation(move, clip)
-	actor = AnimationPlayer.new()
-	model.add_child(actor)
-	actor.add_animation_library("", bank)
+	skins = Clips.meshes(model)
+	mesh = skins[0] if not skins.is_empty() else null
+	actor = model.find_children("*","AnimationPlayer",true,false)[0]
 	reset()
+
+func _play(token: String, blend := .08) -> void:
+	var name := Clips.clip_name("spot", token)
+	if name.is_empty() or actor == null:
+		return
+	actor.play(name, blend)
+	actor.seek(0., true)
+
+func _play_once(token: String) -> void:
+	var name := Clips.clip_name("spot", token)
+	if name.is_empty() or actor == null or actor.current_animation == name:
+		return
+	actor.play(name, .08)
+
+func _overlay(material) -> void:
+	for skin in skins:
+		skin.material_overlay = material
 
 func reset() -> void:
 	global_position = home
@@ -79,16 +96,16 @@ func reset() -> void:
 	elapsed = 0.
 	recovery = 0.
 	pulled = false
-	mesh.material_overlay = null
-	actor.play("Guard")
+	_overlay(null)
+	_play("_idle")
 	reset_physics_interpolation()
 
 func restrain() -> void:
 	bound = 2.
 	pulled = false
 	velocity = Vector3.ZERO
-	mesh.material_overlay = wrap
-	actor.pause()
+	_overlay(wrap)
+	if actor: actor.pause()
 
 func release_pull() -> void:
 	if pulled:
@@ -101,29 +118,32 @@ func hit(amount: int, impulse: Vector3, lift: bool) -> void:
 	if fixed or bound > 0.: return
 	pulled = false
 	velocity = impulse * (.28 if heavy else 1.)
-	var reaction := "Launch" if lift else ("Stagger" if impulse.length() > 7. else "Flinch")
-	actor.stop(true)
-	actor.play(reaction, .04)
-	recovery = actor.current_animation_length
+	var reaction := "_stun" if lift or impulse.length() > 7. else "_hit"
+	_play(reaction, .04)
+	recovery = actor.current_animation_length if actor else .4
 
 func step(dt: float, player_pos: Vector3) -> void:
 	previous = global_position
-	# Keep the measured approach briefly through the intercept windup.
-	# The target brakes at arm's length instead of passing through the hero.
 	pull_approach = pull_approach.move_toward(Vector3.ZERO, dt*115.)
 	flash = maxf(0., flash-dt)
 	mark = maxf(0., mark-dt)
 	if bound > 0.:
 		bound = maxf(0., bound-dt)
 		if bound == 0.:
-			mesh.material_overlay = null
-			actor.play()
+			_overlay(null)
+			if actor: actor.play()
 		else:
 			incoming = Vector3.ZERO
 			return
 	if recovery > 0.:
 		recovery = maxf(0., recovery-dt)
-		if recovery == 0.: actor.play("Guard", .1)
+		if recovery == 0.: _play("_idle", .1)
+	elif pulled:
+		_play_once("_dash")
+	elif velocity.slide(Vector3.UP).length() > 1.4:
+		_play_once("_walk")
+	elif actor and not str(actor.current_animation).contains("_idle"):
+		_play("_idle", .1)
 	var to_player := player_pos - global_position
 	if recovery == 0. and bound == 0. and to_player.slide(Vector3.UP).length() > .2:
 		rotation.y = atan2(to_player.x, to_player.z)
