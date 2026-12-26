@@ -37,31 +37,28 @@ func _draw() -> void:
 		var arrow := pin+Vector2.DOWN*22.*scale_ui
 		draw_polyline(PackedVector2Array([arrow+Vector2(-7,-4)*scale_ui,arrow+Vector2(0,3)*scale_ui,arrow+Vector2(7,-4)*scale_ui]),AQUA,3.*scale_ui,true)
 	if warming:
-		for pt in [13,14,16,17]: _label(center,"ABCDEFGHIKLMNOPRSTUVWX abcdefghiklmnoprstuvwx −+.0123456789",GOLD,pt,true)
+		for pt in [13,14,16,17]: _label(center,"ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz −+.0123456789",GOLD,pt,true)
 	elif not arena.active: return
 	for dummy in arena.targets:
 		var top: Vector3 = dummy.global_position + Vector3.UP*2.14
 		if camera.is_position_behind(top) or camera.global_position.distance_to(top)>32.: continue
 		var p := camera.unproject_position(top)*ratio
-		var title := "FIXED" if dummy.fixed else ("HEAVY" if dummy.heavy else "LIGHT")
+		var title := "HEAVY" if dummy.heavy else "LIGHT"
 		var tint := AQUA if dummy == arena.focus else Color.WHITE
-		if dummy.bound > 0.:
-			title += "   WEBBED %.1f"%dummy.bound
-			tint = AQUA
-		elif dummy.mark > 0.:
-			title += "   MARK %.1f"%dummy.mark
-			tint = GOLD
+		if dummy.mark > 0.:
+			title += "   WEBBED %.1f"%dummy.mark
+			tint = GOLD if dummy.primed else AQUA
 		_label(p,title,tint,13,true)
-		if dummy.flash > 0.: _label(p+Vector2.UP*34.*scale_ui,"−%d"%dummy.last_damage,GOLD,17)
+		if dummy.flash > 0.: _label(p+Vector2.UP*34.*scale_ui,("HEAD  −%d" if dummy.last_zone == 0 else "−%d")%dummy.last_damage,GOLD,17)
 	draw_circle(center,4.*scale_ui,INK)
 	draw_circle(center,2.5*scale_ui,AQUA if arena.focus else Color.WHITE)
-	if arena.caption == "WEB TAG":
-		_label(Vector2(center.x,68*scale_ui),"WEB TAG     +18 ON NEXT STRIKE",GOLD,16,true)
+	if arena.web == arena.Web.LINE:
+		_label(Vector2(center.x,68*scale_ui),"WEB LINE     T  "+("Zip to him" if arena.tether.heavy else "Pull him in")+"     R  Pull and strike",GOLD,16,true)
+	elif arena.caption != "" and arena.chain == 0:
+		_label(Vector2(center.x,68*scale_ui),arena.caption,GOLD,16,true)
 	elif arena.caption != "":
 		var hits := "HIT" if arena.chain == 1 else "HITS"
 		_label(Vector2(center.x,68*scale_ui),"%s     %d %s     %d DMG"%[arena.caption,arena.chain,hits,arena.total],GOLD,16,true)
-	var ready := "READY" if arena.cooldown<=0. else "%.1fs"%arena.cooldown
 	var mode := "EASY" if arena.easy else "HARD"
-	var weight := "HEAVY" if arena.heavy else "LIGHT"
-	_label(Vector2(center.x,size.y-68*scale_ui),"R  Strike     T  Tag     Hold H  Pull     U  Barrage  %s"%ready,Color.WHITE,14)
-	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  %s      3  Reset      WASD + R  Combo"%[mode,weight],AQUA,13,true)
+	_label(Vector2(center.x,size.y-68*scale_ui),"R  Strike     T  Web shot     Hold T  Web line, then T again to pull",Color.WHITE,14)
+	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes      WASD + R  Combo"%mode,AQUA,13,true)

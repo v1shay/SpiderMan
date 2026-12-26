@@ -1,48 +1,98 @@
 extends CharacterBody3D
-## Separate training bodies never enter the city's collision or targeting layers.
-const Moves = preload("res://combat/moves.gd")
-const DUMMY = preload("res://combat/dummy.scn")
+## Henry. His body capsule only stands him on the roof. Strikes and webs are
+## tested against hitbox.gd. Neither enters the city's collision layers.
+const Hitbox = preload("res://combat/hitbox.gd")
+const HENRY = preload("res://combat/henry.scn")
 const WEB = preload("res://combat/silk.res")
-# Shared, so the shader compiled behind the opening survives leaving the roof.
-static var wrap := _silk()
+const WEB_TIME := 5.
+const HOLD := .95
+# Shared, so the shaders compiled behind the opening survive leaving the roof.
+static var skin := _skin()
+static var patch := _silk()
+static var glare := _glare()
+static var patch_mesh := _patch_mesh()
 var model: Node3D
 var rig: Skeleton3D
-var motion_neutral := []
 var actor: AnimationPlayer
 var mesh: MeshInstance3D
+var splat: BoneAttachment3D
+var web_disc: MeshInstance3D
 var home: Vector3
-var fixed := false
 var heavy := false
+var state := "guard"
+var clock := 0.
 var mark := 0.
-var bound := 0.
+var primed := false
+var pop := 0.
+var web_size := 1.
+var web_spin := Basis.IDENTITY
 var flash := 0.
+var glow := 0.
+var shudder := 0.
 var last_damage := 0
-var recovery := 0.
+var last_zone := Hitbox.BODY
+var hits := 0
 var previous: Vector3
 var pulled := false
-var incoming := Vector3.ZERO
+var pull_age := 0.
 var pull_approach := Vector3.ZERO
-var elapsed := 0.
+var idle := 0.
+
+static func _picture(path: String) -> ImageTexture:
+	var image := Image.new()
+	image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+static func _skin() -> StandardMaterial3D:
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_texture = _picture("res://combat/henry_color.webp")
+	cloth.normal_enabled = true
+	cloth.normal_texture = _picture("res://combat/henry_normal.webp")
+	cloth.roughness = .8
+	return cloth
 
 static func _silk() -> StandardMaterial3D:
 	var silk := StandardMaterial3D.new()
 	silk.albedo_texture = WEB
-	silk.uv1_scale = Vector3(7.,7.,1.)
 	silk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# The original web is black on transparent. Light the strands while
-	# retaining the texture's alpha, so they read against the orange suit.
+	# retaining the texture's alpha, so they read against dark clothing.
 	silk.emission_enabled = true
 	silk.emission = Color(.85, .96, 1.)
-	silk.grow = true
-	silk.grow_amount = .016
+	silk.emission_energy_multiplier = 1.5
+	silk.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return silk
 
-func bone(label: String) -> int:
-	return rig.find_bone("mixamorig8_" + label)
+static func _glare() -> StandardMaterial3D:
+	var white := StandardMaterial3D.new()
+	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	white.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	white.albedo_color = Color(1., .96, .86, .34)
+	white.grow = true
+	white.grow_amount = .008
+	return white
 
-func setup(at: Vector3, stationary: bool) -> void:
+## A web disc bent backwards at the rim, so it wraps whatever it lands on.
+static func _patch_mesh() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 6
+	for y in N + 1:
+		for x in N + 1:
+			var uv := Vector2(x, y) / N
+			var p := uv - Vector2(.5, .5)
+			tool.set_uv(uv)
+			tool.set_normal(Vector3.BACK)
+			tool.add_vertex(Vector3(p.x*.8, -p.y*.8, .05 - p.length_squared()*.62))
+	for y in N:
+		for x in N:
+			var i := y*(N+1) + x
+			for k in [i, i+1, i+N+1, i+1, i+N+2, i+N+1]: tool.add_index(k)
+	return tool.commit()
+
+func setup(at: Vector3, weighty: bool) -> void:
 	home = at
-	fixed = stationary
 	collision_layer = 0
 	collision_mask = 1
 	var shape := CollisionShape3D.new()
@@ -52,96 +102,214 @@ func setup(at: Vector3, stationary: bool) -> void:
 	shape.shape = capsule
 	shape.position.y = .88
 	add_child(shape)
-	model = DUMMY.instantiate()
+	model = HENRY.instantiate()
 	add_child(model)
-	rig = model.find_children("*","Skeleton3D",true,false)[0]
-	mesh = model.find_children("*","MeshInstance3D",true,false)[0]
-	var bank := AnimationLibrary.new()
-	for move in ["Guard","Flinch","Stagger","Launch"]:
-		var clip := Moves.fit(self, move)
-		if move == "Guard": clip.loop_mode = Animation.LOOP_LINEAR
-		bank.add_animation(move, clip)
-	actor = AnimationPlayer.new()
-	model.add_child(actor)
-	actor.add_animation_library("", bank)
+	rig = model.get_node("Turn/Skeleton3D")
+	mesh = rig.get_node("Body")
+	mesh.material_override = skin
+	actor = model.get_node("Actor")
+	splat = BoneAttachment3D.new()
+	rig.add_child(splat)
+	web_disc = MeshInstance3D.new()
+	web_disc.mesh = patch_mesh
+	web_disc.material_override = patch
+	web_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	splat.add_child(web_disc)
+	set_heavy(weighty)
 	reset()
+
+## The hitbox lives in the skeleton's space, so it grows with the body.
+func set_heavy(on: bool) -> void:
+	heavy = on
+	model.scale = Vector3.ONE * (1.12 if on else 1.)
+
+func _enter(next: String, clip: String, time := INF, blend := .04) -> void:
+	state = next
+	actor.speed_scale = 1.
+	actor.stop(true)
+	actor.play(clip, blend)
+	clock = actor.current_animation_length if is_inf(time) else time
 
 func reset() -> void:
 	global_position = home
 	previous = home
 	velocity = Vector3.ZERO
-	incoming = Vector3.ZERO
 	pull_approach = Vector3.ZERO
 	mark = 0.
+	primed = false
 	last_damage = 0
 	flash = 0.
-	bound = 0.
-	elapsed = 0.
-	recovery = 0.
+	glow = 0.
+	shudder = 0.
+	idle = 0.
 	pulled = false
-	mesh.material_overlay = null
-	actor.play("Guard")
+	model.position = Vector3.ZERO
+	_enter("guard", "Guard", 0.)
+	_dress()
 	reset_physics_interpolation()
 
-func restrain() -> void:
-	bound = 2.
+func downed() -> bool:
+	return state in ["fall", "lie"]
+
+## The middle of his trunk in the current pose, wherever the clip has put it.
+func core() -> Vector3:
+	return rig.global_transform * ((rig.get_bone_global_pose(1).origin + rig.get_bone_global_pose(3).origin)*.5)
+
+func chest() -> Vector3:
+	return rig.global_transform * rig.get_bone_global_pose(3).origin
+
+## Where a line is stuck. It follows the part that was hit.
+func web_point() -> Vector3:
+	return web_disc.global_position if mark > 0. else chest()
+
+func _dress() -> void:
+	mesh.material_overlay = glare if glow > 0. else null
+	splat.visible = mark > 0.
+
+## Stick a web to the part that was hit, facing back along the shot.
+func web(part: int, at: Vector3, shot: Vector3) -> void:
+	mark = WEB_TIME
+	primed = true
+	pop = 0.
+	var row: Array = Hitbox.PARTS[part]
+	splat.bone_idx = row[0]
+	web_size = [.62, 1., .5, .62][row[3]]
+	var joint := rig.global_transform * rig.get_bone_global_pose(row[0])
+	var back := -shot.slide(Vector3.UP).normalized()
+	if back.is_zero_approx(): back = global_basis.z
+	var facing := Basis.looking_at(-back, Vector3.UP).rotated(back, randf()*TAU)
+	web_spin = joint.basis.orthonormalized().inverse() * facing
+	web_disc.transform = Transform3D(web_spin.scaled_local(Vector3.ONE*.1), joint.affine_inverse() * (at + back*.03))
+	_dress()
+
+func begin_pull() -> void:
+	pulled = true
+	pull_age = 0.
+	velocity = Vector3.ZERO
+	# The chest leads and the limbs trail behind the line.
+	_enter("pulled", "Stagger", 9.)
+
+func stun(time := .9) -> void:
 	pulled = false
 	velocity = Vector3.ZERO
-	mesh.material_overlay = wrap
-	actor.pause()
+	_enter("stun", "Stun", time, .12)
 
 func release_pull() -> void:
-	if pulled:
-		pulled = false
-		velocity = Vector3.ZERO
-
-func hit(amount: int, impulse: Vector3, lift: bool) -> void:
-	last_damage = amount
-	flash = .42
-	if fixed or bound > 0.: return
+	if not pulled: return
 	pulled = false
-	velocity = impulse * (.28 if heavy else 1.)
-	var reaction := "Launch" if lift else ("Stagger" if impulse.length() > 7. else "Flinch")
-	actor.stop(true)
-	actor.play(reaction, .04)
-	recovery = actor.current_animation_length
+	velocity = Vector3.ZERO
+	_enter("guard", "Guard", 0., .15)
+
+## `reaction` is light, heavy, down, launch or web. The part that was hit picks
+## the clip: heads snap back, legs buckle, arms and bodies recoil.
+func hit(amount: int, impulse: Vector3, reaction: String, zone := Hitbox.BODY) -> void:
+	last_damage = amount
+	last_zone = zone
+	flash = .6
+	glow = .07
+	shudder = 1.
+	idle = 0.
+	hits += 1
+	pulled = false
+	velocity = impulse * (.5 if heavy else 1.)
+	var away := impulse.slide(Vector3.UP)
+	# Turn to face the blow, so every fall goes away from the attacker.
+	if away.length_squared() > .01: rotation.y = atan2(-away.x, -away.z)
+	# Another hit on a falling body keeps it in the air.
+	if downed() and reaction != "web":
+		velocity.y = maxf(velocity.y, 5.)
+		reaction = "launch"
+	match reaction:
+		"launch": _enter("fall", "Fall")
+		"down": _enter("fall", "Headshot" if zone == Hitbox.HEAD else "Fall")
+		"heavy":
+			if zone == Hitbox.HEAD: _enter("fall", "Headshot")
+			elif zone == Hitbox.LEG: _enter("react", "Kneel", .55, .08)
+			else: _enter("react", "Stagger")
+		_:
+			if zone == Hitbox.LEG: _enter("react", "Kneel", .38, .07)
+			elif zone == Hitbox.HEAD: _enter("react", "Stagger")
+			else: _enter("react", "Flinch 1" if hits % 2 else "Flinch 2")
+	# Show the first beat of the reaction during the freeze, not the old pose.
+	actor.advance(.05)
+	_dress()
+
+## During hitstop only the struck body moves: a tight shake in place.
+func hold(dt: float) -> void:
+	shudder = maxf(0., shudder - dt*5.)
+	actor.pause()
+	previous = global_position
+	glow = maxf(0., glow-dt)
+	_grow_web(dt)
+	_dress()
+	model.position = Vector3(randf_range(-1.,1.), randf_range(-.3,.3), randf_range(-1.,1.)) * .045 * shudder
+
+func resume() -> void:
+	model.position = Vector3.ZERO
+	if not actor.is_playing(): actor.play()
+
+## The web slaps on small, overshoots and settles.
+func _grow_web(dt: float) -> void:
+	if mark <= 0. or pop >= 1.: return
+	pop = minf(1., pop + dt*6.)
+	var size := web_size * (1. + .35*sin(pop*PI)) * smoothstep(-.1, .45, pop)
+	web_disc.transform.basis = web_spin.scaled_local(Vector3.ONE*size)
 
 func step(dt: float, player_pos: Vector3) -> void:
 	previous = global_position
-	# Keep the measured approach briefly through the intercept windup.
-	# The target brakes at arm's length instead of passing through the hero.
-	pull_approach = pull_approach.move_toward(Vector3.ZERO, dt*115.)
+	pull_approach = pull_approach.move_toward(Vector3.ZERO, dt*60.)
 	flash = maxf(0., flash-dt)
-	mark = maxf(0., mark-dt)
-	if bound > 0.:
-		bound = maxf(0., bound-dt)
-		if bound == 0.:
-			mesh.material_overlay = null
-			actor.play()
-		else:
-			incoming = Vector3.ZERO
-			return
-	if recovery > 0.:
-		recovery = maxf(0., recovery-dt)
-		if recovery == 0.: actor.play("Guard", .1)
+	if glow > 0. or mark > 0.:
+		glow = maxf(0., glow-dt)
+		mark = maxf(0., mark-dt)
+		if mark == 0.: primed = false
+		_grow_web(dt)
+		_dress()
+	clock = maxf(0., clock-dt)
+	idle += dt
+	var grounded := is_on_floor()
 	var to_player := player_pos - global_position
-	if recovery == 0. and bound == 0. and to_player.slide(Vector3.UP).length() > .2:
+	match state:
+		"fall":
+			# Slow the tumble until the body actually lands.
+			var part := actor.current_animation_position / maxf(.01, actor.current_animation_length)
+			actor.speed_scale = .3 if not grounded and part > .36 else 1.
+			if actor.speed_scale < 1.: clock += dt * .7
+			if clock == 0. and grounded:
+				state = "lie"
+				clock = .15 if heavy else .35
+		"lie":
+			if clock == 0.: _enter("rise", "Rise", INF, .28)
+		"rise", "react", "stun":
+			if clock == 0.: _enter("guard", "Guard", 0., .16)
+		"guard", "walk":
+			var out := (home - global_position).slide(Vector3.UP)
+			if idle > 3. and grounded and out.length() > (.25 if state == "walk" else 1.):
+				if state != "walk": _enter("walk", "Run", 0., .15)
+				rotation.y = lerp_angle(rotation.y, atan2(out.x, out.z), 1.-exp(-9.*dt))
+				velocity.x = out.normalized().x * 3.6
+				velocity.z = out.normalized().z * 3.6
+			elif state == "walk":
+				_enter("guard", "Guard", 0., .15)
+			elif to_player.slide(Vector3.UP).length() > .2:
+				# A slow turn leaves time to get around behind him.
+				rotation.y = rotate_toward(rotation.y, atan2(to_player.x, to_player.z), 2.4*dt)
+	if pulled:
+		pull_age += dt
+		idle = 0.
+		var gap := maxf(0., to_player.length() - HOLD)
+		velocity = to_player.normalized() * minf(minf(26., 9.+pull_age*90.), gap/dt)
 		rotation.y = atan2(to_player.x, to_player.z)
-	if fixed: return
-	if pulled and bound == 0.:
-		var distance := to_player.length()
-		velocity = to_player.normalized() * minf(23. if not heavy else 9., maxf(0.,distance-.87)/dt)
-		if distance <= .92: pulled = false
+		if gap < .06 or pull_age > 2.6: stun()
 	else:
-		var drag := 16. if is_on_floor() else 3.
-		velocity.x = move_toward(velocity.x, 0., drag * dt)
-		velocity.z = move_toward(velocity.z, 0., drag * dt)
+		var drag := 15. if grounded else 2.
+		if state != "walk":
+			velocity.x = move_toward(velocity.x, 0., drag * dt)
+			velocity.z = move_toward(velocity.z, 0., drag * dt)
 		velocity.y -= 22. * dt
 	move_and_slide()
-	incoming = (global_position - previous) / dt
-	if pulled and incoming.length_squared() > pull_approach.length_squared():
-		pull_approach = incoming
-	elapsed += dt
-	if flash > 0. or pulled or bound > 0.: elapsed = 0.
-	if global_position.y < home.y - 4. or global_position.distance_to(home) > 24. or (elapsed > 4. and global_position.distance_to(home)>1.):
+	var travelled := (global_position - previous) / dt
+	if pulled and travelled.length_squared() > pull_approach.length_squared():
+		pull_approach = travelled
+	if global_position.y < home.y - 4. or global_position.distance_to(home) > 30.:
 		reset()

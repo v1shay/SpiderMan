@@ -1,29 +1,22 @@
-NYC combat training — development build
+NYC combat training: development build
 
-The training mannequin and motion takes are existing Adobe Mixamo assets.
-https://www.mixamo.com/
-https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html
+henry.scn, henry_color.webp, henry_normal.webp
+  Henry, Mercenary Soldier (Tomb Survivors) by bbbaby999.
+  Sketchfab Standard licence, not Creative Commons. Confirm redistribution terms
+  before a public release.
+  https://sketchfab.com/3d-models/henry-mercenary-soldier-tomb-survivors-d72b961a74cc4a298cb6be1da2375dda
+  His own takes: Guard, Run, Back, Rise, Kneel, Headshot.
+  Fitted from the takes below: Flinch 1 and 2, Stagger, Fall, Stun.
 
-Catalog copies use the same collection credited for Hurricane Kick in
-res://ATTRIBUTION.txt.
-https://huggingface.co/datasets/tanish434/Mixamo-Animations-Characters
+moves.res
+  Takes from Spider-Gwen, Homemade Suit and The Spot by Kabiidev, CC-BY-4.0.
+  https://sketchfab.com/kabiidev
+  Uppercut and Mma_Kick are Adobe Mixamo takes. https://www.mixamo.com/
 
-dummy.scn includes character/Dummy.fbx with the original skin and a reduced
-diffuse map for the web runtime. moves.res contains the following animation/
-FBX takes converted to the game's neutral joint coordinates. In-place
-playback leaves travel to the existing physics controller. See moves.gd
-for playback windows, handedness and contact frames. Keep the source
-downloads outside the game repository.
+silk.res
+  Simple Spider Web by Syntaxxor, CC0.
+  https://opengameart.org/content/simple-spider-web
 
-Fighting_Idle, Lead_Jab, Lead_Jab_2, Cross_Punch, Uppercut, Right_Hook,
-Hook_Punch, Side_Kick, Leg_Sweep, Flying_Kick, Mma_Kick,
-Standing_Melee_Attack_Downward, Punching, Spin_In_Place,
-Standing_React_Large_From_Front, Standing_React_Small_From_Front,
-Receiving_An_Uppercut, Surprise_Uppercut.
-
-silk.res uses Simple Spider Web by Syntaxxor, CC0.
-https://opengameart.org/content/simple-spider-web
-https://opengameart.org/sites/default/files/SpiderWeb.png
-
-The web cast, pull and visible strands reuse the game's existing
-venom_gameplay library and WebRig3D.
+tools/combat holds the scripts that made these files from the GLBs. Their input
+paths point at a scratch folder and need editing before another run.
+tools/fixtures/striker.scn is a Mixamo body used only by tools/combat_test.gd.
