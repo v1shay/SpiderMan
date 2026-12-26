@@ -35,6 +35,7 @@ const PANEL := Color("#151c2be9")
 
 var city: Street
 var player: Traversal
+var training
 var title_label: Label
 var progress_label: Label
 var speed_label: Label
@@ -292,6 +293,7 @@ func _ready() -> void:
 					await get_tree().process_frame
 				deploy_city()
 				await nyc.prepare_opening()
+				await training.warm(player.camera)
 			if ios_game:
 				# Keep the scan finish but put its invisible lead-in behind AVPlayer.
 				starter.update_locker(0.)
@@ -741,6 +743,7 @@ func _input(event: InputEvent) -> void:
 	if not paused and quick_locker and quick_locker.handle(event):
 		get_viewport().set_input_as_handled()
 		return
+	if training and training.active: training.handle(event)
 	if full_city and not paused and event.is_action_pressed("inspect_city", false):
 		_interact()
 		get_viewport().set_input_as_handled()
@@ -1783,6 +1786,9 @@ func deploy_city():
 	nyc=preload("res://nyc_runtime.gd").new()
 	player.get_parent().add_child(nyc)
 	nyc.start(self)
+	training = preload("res://combat/training.gd").new()
+	nyc.add_child(training)
+	training.setup(self)
 	rifts=nyc.rifts
 	_nyc_bind_settings()
 

@@ -363,6 +363,7 @@ func _step_dash(dt: float, controls: Dictionary, held: bool) -> void:
 	burst = .46
 
 func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
+	if hero: hero.training_heading = Vector3.ZERO
 	if nyc_active:
 		pending_flair=0.
 		step_lock=0.
@@ -2860,6 +2861,10 @@ func _process(dt: float) -> void:
 			desired_facing = desired_facing.slerp(loop_heading, _loop_blend)
 		if sling.active:
 			desired_facing = sling.heading
+		elif grounded and hero.training_heading != Vector3.ZERO:
+			# Steering during a strike must not turn the stance away from the
+			# target, or the next directional input loses its head-on opening.
+			desired_facing = hero.training_heading
 		elif grounded and _move_intent.length_squared() > .02:
 			desired_facing = _move_intent.normalized()
 		var heading_error := facing.signed_angle_to(desired_facing, Vector3.UP)
@@ -2996,6 +3001,12 @@ func _process(dt: float) -> void:
 			bank=actions.carve*.23
 			wanted_yaw=atan2(velocity.x,velocity.z)
 	var unplant := 2.5 if wall_run.exit_blend > 0.0 and not preview_mode else 1.0
+	if hero.training_heading != Vector3.ZERO:
+		# Sample the authored strike without the traversal pose corrections.
+		# Keep the swing solver, strand endpoints and camera running.
+		hero.rotation = Vector3(0., atan2(hero.training_heading.x, hero.training_heading.z), 0.)
+		_finish_traversal_frame(dt, render_position)
+		return
 	hero.rotation.y = lerp_angle(hero.rotation.y, wanted_yaw, 1.0 - exp(-19.0 * dt * unplant))
 	hero.rotation.x = lerpf(hero.rotation.x, tilt, 1.0 - exp(-10.0 * dt * unplant))
 	hero.rotation.z = lerpf(hero.rotation.z, bank, 1.0 - exp(-12.0 * dt * unplant))
@@ -3102,6 +3113,9 @@ func _process(dt: float) -> void:
 					var depth=.28+.065*absf(actions.carve)+.025*sin(actions.surf_travel*.32)
 					hero.global_position.y-=dy+render_position.y+.45+depth
 				else:hero.global_position.y-=(dy-.032)*smoothstep(0.,.13,actions.age)
+	_finish_traversal_frame(dt, render_position)
+
+func _finish_traversal_frame(dt: float, render_position: Vector3) -> void:
 	var zip_point := web_moves.line_point()
 	var strand := web_moves.line_fraction()
 	if not preview_mode and anchor.is_empty() and zip_point.is_finite() and strand > .015:

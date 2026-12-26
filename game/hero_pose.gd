@@ -418,6 +418,7 @@ var prepared: AnimationLibrary
 var bone_ids: Dictionary[String, int] = {}
 var wall_joints := PackedInt32Array()
 var current := ""
+var training_heading := Vector3.ZERO
 var current_venom := ""
 var venom_only := false
 var _playing_venom_only := false
@@ -474,6 +475,7 @@ func choose(who: int) -> void:
 	who = posmod(who, CHARACTERS.size())
 	if model != null and who == index:
 		return
+	training_heading = Vector3.ZERO
 	if model != null:
 		if venom.native != null:
 			venom.native.free()
@@ -537,6 +539,8 @@ func bone(label: String) -> int:
 	return bone_ids.get(label, -1)
 
 func play_motion(key: String, rate := 1.0, restart := false, source_override := -1) -> void:
+	if training_heading != Vector3.ZERO:
+		return
 	var gameplay := not key.begins_with("preview/")
 	var mode_changed := gameplay and _playing_venom_only != venom_only
 	if current == key and not restart and not mode_changed:
