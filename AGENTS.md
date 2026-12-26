@@ -6,7 +6,7 @@ You are maintaining the Citywide Godot web game. Start here. Find the row below 
 
 This repository is a standalone **web export source tree**. Game code is Godot 4 GDScript. Browser integration uses JavaScript, ES modules, Web Workers, WebGL 2 and Godot's JavaScriptBridge. There is no Go.js component. The included runtime and imported resources let you edit GDScript, shaders, streaming and the web shell without reinstalling Godot. There is no editor project.godot here. Reimporting raw rigs, rebuilding the WebAssembly engine or generating a new city from geographic surveys requires upstream authoring inputs.
 
-Run from the directory containing this guide. Use Python 3.10+ and Node 20+ for local serving. The static build needs only Python's standard library and the checked-out LFS files.
+Run from the directory containing this guide. Use Python 3.10+ and Node 20+ for local serving. The static build needs only Python's standard library and network access to GitHub for the first asset download.
 
 ```sh
 python3 tools/build.py
