@@ -1,0 +1,162 @@
+Spider-Man Across The Spider-Verse | Gwen Stacy
+Capi (https://sketchfab.com/URMOMMYalt)
+https://sketchfab.com/3d-models/spider-man-across-the-spider-verse-gwen-stacy-cbbc88dfa8fc4931875ed530318aeace
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Animations and packs sourced through Adobe Mixamo.
+https://www.mixamo.com/
+
+Hurricane Kick is an Adobe Mixamo animation, retargeted from the public catalog copy.
+https://huggingface.co/datasets/tanish434/Mixamo-Animations-Characters/blob/main/animation/Hurricane_Kick.fbx
+
+Side Flip, subject 90 trial 08, from the Carnegie Mellon University Graphics Lab Motion Capture Database.
+https://mocap.cs.cmu.edu/
+BVH conversion by Bruce Hahne.
+https://github.com/una-dinosauria/cmu-mocap/blob/master/data/090/90_08.bvh
+
+Art slice from the provided city-art-seven-worlds-theme-v15.blend.
+Source scene: 05 Golden Day - warm classic.
+Runtime adaptation retains the supplied city mesh and packed image art.
+
+Spiderman Web by OPREXT
+https://sketchfab.com/3d-models/spiderman-web-a793c61d201c43b7953210c61b9f152a
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Adapted with a deformable armature and procedural animation.
+
+Spider-Man Into The Spider-Verse | Spider-Man
+Capi (https://sketchfab.com/URMOMMYalt)
+https://sketchfab.com/3d-models/spider-man-into-the-spider-verse-spider-man-0816846ef27d42819e2958622db48507
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Spider-Man Across The Spider-Verse | Miles
+Capi (https://sketchfab.com/URMOMMYalt)
+https://sketchfab.com/3d-models/spider-man-across-the-spider-verse-miles-0b0df465081e4bec99bb71c187ac001a
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Additional playable character models
+
+spider-man_comic.glb
+Spider-Man (Comic)
+Jonathan.C_Arts (https://sketchfab.com/jonathan.C_Arts)
+https://sketchfab.com/3d-models/spider-man-comic-328e2dcc61724f04a0d2099bb45a4991
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+spider_man_real.glb
+Spider Man Real
+YourBoy (https://sketchfab.com/YbTg)
+https://sketchfab.com/3d-models/spider-man-real-c26a0581d3454b5d9eba88c3ffaa3be8
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+spiderman.glb
+Spiderman
+hiko9 (https://sketchfab.com/hiko9)
+https://sketchfab.com/3d-models/spiderman-df5de130eed04f7eb57efb3522407209
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+ultimate_spiderman_3d_model.glb
+Ultimate Spiderman 3D Model
+Pablo Lima (https://sketchfab.com/Pablo_04)
+https://sketchfab.com/3d-models/ultimate-spiderman-3d-model-2c16a46512a6493fb6d66d6d2ecd7a04
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Local changes: normalized orientation and scale, added skeletons and skin weights.
+
+Comic shader by Francisco Cidade, adapted from the supplied Art Study.
+https://fcidade.itch.io/comic-godot-shader-free
+CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+City rebuild texture sources
+
+Asphalt 02, Brick Wall 02, and Concrete are CC0 textures from Poly Haven.
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/brick_wall_02
+https://polyhaven.com/a/concrete
+
+The seven painted skies come from the project's existing Skybox Atmosphere Pack.
+Film visual development references used for the rebuilt city's architecture, street detail, signage, print treatment and atmosphere are listed in the review gallery.
+
+Vehicle models
+
+CARLA Simulator (carla.org) and M. K. Turkcan's Valdrada fleet art and conversions, CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/tree/main/Content/models/fleet24
+The selected meshes and materials come from the supplied NYC V5 vehicle artwork archive. The city reuses the supplied meshes on parked and moving vehicles, with ground-centered transforms and the city's ink materials. The export audit records each selected model, credit, source URL and supplied-file SHA-256.
+
+
+Pedestrian models and animation
+
+Microsoft Rocketbox avatar meshes and textures, MIT.
+https://github.com/microsoft/Microsoft-Rocketbox
+Quaternius everyday motion clips, CC0, retargeted in the supplied avatar archive.
+https://quaternius.com/
+The native city imports a 14-avatar selection with 512px textures. Model-by-model credits and license notices are in assets/city_avatars/.
+
+
+Street sign typefaces
+
+Limelight, DM Serif Text, Barlow Condensed, Pacifico, Bungee, and Space Mono are distributed under the SIL Open Font License. The original font and copyright notices are included in assets/city_rebuild/sign_fonts/.
+https://github.com/google/fonts/tree/main/ofl
+
+Threading rooftop structure modules
+The service passages, rooftop pergolas and arcades use Poly Haven CC0 modules.
+https://polyhaven.com/a/modular_fire_escape
+https://polyhaven.com/a/modular_industrial_pipes_01
+https://polyhaven.com/a/modular_airduct_rectangular_01
+https://polyhaven.com/a/modular_wooden_pier
+https://polyhaven.com/a/modular_factory_facade
+
+Rooftop flight openings
+The cell relays, dish gantries, solar array and turbine masts adapt these Mint CC0 models. Independent moving blades and support trusses were built for this project.
+https://mint.gg/free-3d-models/cell-phone-tower
+https://mint.gg/free-3d-models/sci-fi-antenna-dish
+https://mint.gg/free-3d-models/solar-panel
+https://mint.gg/free-3d-models/wind-turbine
+The platforms, ducts, ladders and pipes also use the Poly Haven CC0 modules above.
+
+The new clock, chimney and station architecture also incorporates the Poly Haven factory facade, fire escape, duct and pipe kits above. The in-world lettering uses the bundled Bungee, Limelight, DM Serif Text and Barlow Condensed fonts.
+
+Web settings lettering
+Good Times Regular by Ray Larabie, Typodermic Fonts Inc.
+The web panel uses fixed label artwork under the Typodermic Desktop License.
+https://typodermicfonts.com/desktop/
+https://www.dafont.com/good-times.font
+
+Sunset train rescue
+"Vintage Subway Car" by vinish.dev (https://vinish.dev/free-3d-models/subway-trains/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Source file preserved. Repeated as a consist, lit and recoloured in the engine. See assets/rail/LICENSE.txt.
+
+Symbiote film • Dial photograph "Big Ben Clock Face" by User:Colin
+https://commons.wikimedia.org/wiki/User:Colin
+https://commons.wikimedia.org/wiki/File:Big_Ben_Clock_Face.jpg
+Adapted with a rendered reflection, lighting and rain. Symbiote film shared under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Kickflip — Eric Schubert (2024), MIT, see assets/kickflip/LICENSE.txt.
+https://github.com/3deric/godot-skateboarding-game/tree/4fad39ecfb21e79ca4799b90e77ef6c1edfa7928
+SK_char.glb: char_board mesh and Flip_Kickflip motion extracted with tools/extract_kickflip.gd, adapted for the airborne rigs.
+Deck texture from the same source, T_skateboard_color.png, resized to 512px.
+
+assets/ballistic/projectile.res — Poly Haven, Service Pistol (CC0), https://polyhaven.com/a/service_pistol . Projectile isolated from service_pistol_bullet, reoriented, scaled, atlas maps cropped.
+
+Camera style icons — Tabler Icons 3.34.1 (https://github.com/tabler/tabler-icons)
+MIT License
+
+Copyright (c) 2020-2024 Paweł Kuna
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

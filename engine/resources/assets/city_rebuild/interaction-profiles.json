@@ -1,0 +1,172 @@
+{
+  "schema_version": "2.1-interactions",
+  "profiles": {
+    "bench": {
+      "runtime_movable": true,
+      "editor_relocatable": true,
+      "game_mass": 35,
+      "interactions": [
+        "grab",
+        "carry",
+        "set_down",
+        "perch",
+        "reset"
+      ]
+    },
+    "bollard": {
+      "runtime_movable": true,
+      "editor_relocatable": true,
+      "game_mass": 45,
+      "interactions": [
+        "grab",
+        "carry",
+        "set_down",
+        "reset"
+      ]
+    },
+    "rooftop_equipment": {
+      "runtime_movable": true,
+      "editor_relocatable": true,
+      "game_mass": 55,
+      "interactions": [
+        "grab",
+        "carry",
+        "set_down",
+        "perch",
+        "reset"
+      ]
+    },
+    "loose_crate": {
+      "runtime_movable": true,
+      "editor_relocatable": true,
+      "game_mass": 8,
+      "interactions": [
+        "grab",
+        "carry",
+        "set_down",
+        "reset"
+      ]
+    },
+    "movable_planter": {
+      "runtime_movable": true,
+      "editor_relocatable": true,
+      "game_mass": 25,
+      "interactions": [
+        "grab",
+        "carry",
+        "set_down",
+        "perch",
+        "reset"
+      ]
+    },
+    "tree": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "climb",
+        "perch",
+        "web_anchor"
+      ]
+    },
+    "tree_historical": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "climb",
+        "perch",
+        "web_anchor"
+      ]
+    },
+    "streetlight": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "perch",
+        "web_anchor",
+        "swing"
+      ]
+    },
+    "traffic_signal": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "perch",
+        "web_anchor"
+      ]
+    },
+    "wayfinding_sign": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "inspect",
+        "perch"
+      ]
+    },
+    "bus_shelter": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "vault",
+        "perch",
+        "parkour"
+      ]
+    },
+    "subway_entrance": {
+      "runtime_movable": false,
+      "editor_relocatable": false,
+      "interactions": [
+        "landmark",
+        "inspect"
+      ]
+    },
+    "public_art": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "inspect",
+        "collectible_landmark"
+      ]
+    },
+    "water_tank": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "climb",
+        "perch",
+        "web_anchor"
+      ]
+    },
+    "crane_base": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "climb",
+        "web_anchor",
+        "parkour"
+      ]
+    },
+    "hydrant": {
+      "runtime_movable": false,
+      "editor_relocatable": true,
+      "interactions": [
+        "inspect"
+      ]
+    },
+    "wall_cling": {
+      "runtime_movable": false,
+      "editor_relocatable": false,
+      "interactions": [
+        "wall_cling",
+        "web_anchor"
+      ]
+    },
+    "perch": {
+      "runtime_movable": false,
+      "editor_relocatable": false,
+      "interactions": [
+        "perch",
+        "web_anchor"
+      ]
+    }
+  }
+}

@@ -1,0 +1,1382 @@
+[
+  {
+    "id": "Business_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Female_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Female_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Female_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Female_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Female_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Female_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Male_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Male_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Male_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Male_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Male_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Male_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Male_05",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Male_05",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Male_06",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Male_06",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Business_Male_07",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Male_07",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Chef_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Chef_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Construction_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Construction_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Construction_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Construction_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Construction_Male_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Construction_Male_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Construction_Male_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Construction_Male_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Construction_Male_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Construction_Male_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Construction_Male_05",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Construction_Male_05",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Construction_Male_06",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Construction_Male_06",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Construction_Male_07",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Construction_Male_07",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Construction_Male_08",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Construction_Male_08",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Delivery_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Delivery_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_05",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_05",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_06",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_06",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_07",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_07",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_08",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_08",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_09",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_09",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_10",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_10",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_11",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_11",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_12",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_12",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_13",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_13",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_14",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_14",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_15",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_15",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_16",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_16",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Adult_17",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_17",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Child_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Children/Female_Child_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Child_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Children/Female_Child_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Party_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Party_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Female_Party_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Party_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Female_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Female_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Female_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Female_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Male_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Male_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Male_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Male_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Male_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Male_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Male_05",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Male_05",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Male_06",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Male_06",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Fire_Male_07",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Male_07",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Gardener_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Gardener_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_05",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_05",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_06",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_06",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_07",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_07",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_08",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_08",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_09",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_09",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_10",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_10",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_11",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_11",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_12",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_12",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_13",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_13",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_14",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_14",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_15",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_15",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_16",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_16",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_17",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_17",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_18",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_18",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_19",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_19",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_20",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_20",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Adult_21",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_21",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Child_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Children/Male_Child_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Male_Child_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Children/Male_Child_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Medical_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Medical_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Medical_Female_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Medical_Female_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Medical_Female_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Medical_Female_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Medical_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Medical_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Medical_Male_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Medical_Male_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Medical_Male_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Medical_Male_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Medical_Male_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Medical_Male_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Medical_Male_05",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Medical_Male_05",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Military_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Military_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Military_Female_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Military_Female_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Military_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Military_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Military_Male_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Military_Male_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Military_Male_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Military_Male_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Military_Male_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Military_Male_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Military_Male_05",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Military_Male_05",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Military_Male_06",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Military_Male_06",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Pilot_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Pilot_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Pilot_Female_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Pilot_Female_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Pilot_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Pilot_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Pilot_Male_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Pilot_Male_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Pilot_Male_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Pilot_Male_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Police_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Police_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Police_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Police_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Police_Male_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Police_Male_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Police_Male_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Police_Male_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Police_Male_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Police_Male_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Police_Male_05",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Police_Male_05",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Police_Male_06",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Police_Male_06",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Police_Male_07",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Police_Male_07",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Security_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Security_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Security_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Security_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Sports_Female_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Sports_Female_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Sports_Female_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Sports_Female_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Sports_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Sports_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Sports_Male_02",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Sports_Male_02",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Sports_Male_03",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Sports_Male_03",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Sports_Male_04",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Sports_Male_04",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  },
+  {
+    "id": "Wood_Male_01",
+    "clips": [
+      "Idle_Loop",
+      "Walk_Loop",
+      "Walk_Formal_Loop",
+      "Idle_Talking_Loop"
+    ],
+    "source_catalog_url": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Wood_Male_01",
+    "source_license": "MIT",
+    "motion_license": "CC0 Quaternius"
+  }
+]

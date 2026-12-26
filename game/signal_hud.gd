@@ -1,0 +1,542 @@
+extends Control
+## Harbor's instrument cluster. Viewports cache the vector artwork and isolate
+## the startup distortion from the game camera and the rest of the interface.
+const BOOT = preload("res://signal_boot.gdshader")
+const WORDMARK = preload("res://assets/signal/wordmark.res")
+const ENAMEL = preload("res://signal_wordmark.gdshader")
+const GLASS = preload("res://signal_glass.gdshader")
+const CHART = preload("res://signal_window.gdshader")
+const MAP = preload("res://assets/signal/buildings.res")
+const ROSTER = preload("res://assets/signal/roster.res")
+const SIZES := [Vector2i(502,146),Vector2i(454,216)]
+const DELAY := [.49,0.]
+# The map bezel and the keycap centers use the same oblique basis.
+const MAP_CENTER := Vector2(300,108)
+const MAP_SLOPE := .05
+const MAP_LEAN := -.018
+const MAP_HALF := Vector2(105,68)
+const CAP_CENTER := MAP_CENTER - Vector2(206,206*MAP_SLOPE)
+const ACTIONS := [&"thread_gap",&"grind",&"zip",&"point_launch"]
+var key_names := PackedStringArray(["B","G","Z","C"])
+const INK := Color("050c21f8")
+const BLUE := Color("668ed9")
+const ICE := Color("a8eaff")
+const CYAN := Color("46edff")
+
+const WHITE := Color("f6fbff")
+var phone := false
+var panels: Array[TextureRect] = []
+var targets: Array[SubViewport] = []
+var art: Array[Control] = []
+var age := -1.0
+var title := TextureRect.new()
+var title_age := 0.
+var chart := ShaderMaterial.new()
+var _boot_map := ColorRect.new()
+var _live_map := ColorRect.new()
+var _compass_heading := Vector2.INF
+var caps := ColorRect.new()
+var lens := ShaderMaterial.new()
+var background := BackBufferCopy.new()
+var travel := Vector4.ZERO
+var status := Label.new()
+var suit := -1
+var velocity := -1
+var hold_time := 0.
+var holding := &""
+var readiness := -1
+var activity := -1
+var heading := Vector2.UP
+var location := Vector2.INF
+var _map_draw_wait := 0.0
+var portrait := Control.new()
+var _portrait_cache: SubViewport
+var performance_readout := Control.new()
+var _frame_stats := ""
+
+func _ready() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var factor := 1 if phone else 2
+	for i in SIZES.size():
+		var vp := SubViewport.new()
+		vp.size = SIZES[i]*factor
+		vp.transparent_bg = true
+		vp.disable_3d = true
+		if i == 0 and RenderingServer.get_current_rendering_method() != "gl_compatibility":
+			vp.msaa_2d = Viewport.MSAA_4X
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		add_child(vp)
+		targets.append(vp)
+		if i == 1:
+			var map := _boot_map
+			map.position = (MAP_CENTER - Vector2(124,82))*factor
+			map.size = Vector2(248,164)*factor
+			chart.shader = CHART
+			chart.set_shader_parameter("blocks",MAP)
+			chart.set_shader_parameter("skew",Vector2(MAP_SLOPE,MAP_LEAN))
+			chart.set_shader_parameter("half_extent",MAP_HALF)
+			map.material = chart
+			vp.add_child(map)
+			_live_map.material = chart
+			_live_map.mouse_filter = MOUSE_FILTER_IGNORE
+			_live_map.hide()
+			add_child(_live_map)
+		var layer := Control.new()
+		layer.scale = Vector2.ONE*factor
+		layer.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		vp.add_child(layer)
+		art.append(layer)
+		layer.draw.connect([_left,_navigation][i].bind(layer))
+		if i == 0:
+			portrait.scale = layer.scale
+			portrait.texture_filter = layer.texture_filter
+			# The speed bar changes constantly. Rasterize the portrait's
+			# circles, atlas cutout and tick marks only when a suit changes.
+			_portrait_cache = _cache_art(vp, portrait, Vector2i(120,114)*factor)
+			portrait.draw.connect(_portrait)
+		else:
+			var bezel := Control.new()
+			bezel.scale = layer.scale
+			bezel.draw.connect(_bezel.bind(bezel))
+			_cache_art(vp, bezel, vp.size)
+		var view := TextureRect.new()
+		view.mouse_filter = MOUSE_FILTER_IGNORE
+		view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		view.texture = vp.get_texture()
+		view.texture_filter = TEXTURE_FILTER_LINEAR
+		var fx := ShaderMaterial.new()
+		fx.shader = BOOT
+		fx.set_shader_parameter("panel",i)
+		fx.set_shader_parameter("elapsed",-1.)
+		view.material = fx
+		add_child(view)
+		panels.append(view)
+	background.copy_mode = BackBufferCopy.COPY_MODE_RECT
+	add_child(background)
+	lens.shader = GLASS
+	if not phone: _bake_key_labels()
+	lens.set_shader_parameter("skew",Vector2(MAP_SLOPE,MAP_LEAN))
+	caps.material = lens
+	caps.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(caps)
+	title.mouse_filter = MOUSE_FILTER_IGNORE
+	title.texture = WORDMARK
+	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var finish := ShaderMaterial.new()
+	finish.shader = ENAMEL
+	title.material = finish
+	title.hide()
+	add_child(title)
+	status.mouse_filter = MOUSE_FILTER_IGNORE
+	status.add_theme_color_override("font_color", Color("#b7f4ff"))
+	status.add_theme_color_override("font_shadow_color", Color("#101625"))
+	status.add_theme_constant_override("shadow_offset_x", 1)
+	status.add_theme_constant_override("shadow_offset_y", 2)
+	add_child(status)
+	performance_readout.mouse_filter = MOUSE_FILTER_IGNORE
+	performance_readout.draw.connect(_draw_performance)
+	add_child(performance_readout)
+	resized.connect(_layout)
+	_layout()
+
+func _cache_art(parent: SubViewport, drawing: Control, extent: Vector2i) -> SubViewport:
+	var cache := SubViewport.new()
+	cache.size = extent
+	cache.disable_3d = true
+	cache.transparent_bg = true
+	cache.render_target_update_mode = SubViewport.UPDATE_ONCE
+	parent.add_child(cache)
+	cache.add_child(drawing)
+	var image := TextureRect.new()
+	image.texture = cache.get_texture()
+	image.texture_filter = TEXTURE_FILTER_LINEAR
+	parent.add_child(image)
+	return cache
+
+func _bake_key_labels() -> void:
+	# Render the configured keyboard bindings once. The glass shader samples this
+	# strip inside each dome, so the type follows the press and startup glitch.
+	var atlas := SubViewport.new()
+	atlas.disable_3d = true
+	atlas.transparent_bg = true
+	atlas.size = Vector2i(384,96)
+	atlas.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(atlas)
+	var bold := FontVariation.new()
+	bold.base_font = preload("res://assets/signal/SignalWide.ttf")
+	bold.variation_embolden = .28
+	for i in ACTIONS.size():
+		if InputMap.has_action(ACTIONS[i]):
+			for event in InputMap.action_get_events(ACTIONS[i]):
+				if event is InputEventKey:
+					key_names[i] = OS.get_keycode_string(event.keycode)
+					break
+		var glyph := Label.new()
+		glyph.text = key_names[i]
+		glyph.position = Vector2(96*i,0)
+		glyph.size = Vector2(96,96)
+		glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		glyph.add_theme_font_override("font",bold)
+		glyph.add_theme_font_size_override("font_size",68)
+		atlas.add_child(glyph)
+	lens.set_shader_parameter("labels",atlas.get_texture())
+
+func _layout() -> void:
+	var ratio := minf(size.x/1450.,size.y/900.)
+	for i in panels.size():
+		var extent := Vector2(SIZES[i])*ratio
+		panels[i].size = extent
+		panels[i].position = (size-extent)*[Vector2.ZERO,Vector2.ONE][i]
+	if phone:
+		var unit := minf(size.x/1170.,size.y/835.)
+		panels[0].size = Vector2(SIZES[0])*unit
+		panels[0].position = Vector2(size.x*.046,size.y*.016)
+		panels[1].size = Vector2(SIZES[1])*unit
+		panels[1].position = Vector2(size.x*.05-MAP_CENTER.x*unit+117.*unit,panels[0].size.y*.82)
+	var map_scale := panels[1].size / Vector2(SIZES[1])
+	_live_map.size = Vector2(248,164) * map_scale
+	_live_map.position = panels[1].position + (MAP_CENTER - Vector2(124,82)) * map_scale
+	caps.position = panels[1].position + (CAP_CENTER-Vector2(82,82))*ratio
+	caps.size = Vector2(164,164)*ratio
+	background.rect = Rect2(caps.position,caps.size).grow(2.)
+
+	performance_readout.position = Vector2(size.x - 344. * ratio, 30. * ratio)
+	performance_readout.scale = Vector2.ONE * ratio
+	if phone: performance_readout.position = Vector2(size.x*.5-159.*ratio,size.y*.025)
+	status.position = Vector2(28., 138.) * ratio
+	status.add_theme_font_size_override("font_size", maxi(12, roundi(17. * ratio)))
+	var width := minf(size.x*.48,size.y*.86)
+	title.size = Vector2(width,width*WORDMARK.get_height()/WORDMARK.get_width())
+	title.pivot_offset = title.size*.5
+	title.position = Vector2(.5*size.x, maxf(.22*size.y,115.*ratio+title.pivot_offset.y))-title.pivot_offset
+
+func portrait_hit(screen: Vector2) -> bool:
+	var local := panels[0].get_global_transform().affine_inverse()*screen
+	return (local*Vector2(SIZES[0])/panels[0].size).distance_to(Vector2(66.,61.)) <= 50.
+
+func _title_frame(dt: float) -> void:
+	title_age += dt
+	if title_age >= 2.65:
+		title.hide()
+		return
+	# Short settle, then leave the playfield clear for traversal.
+	var entry := clampf(title_age/.48,0.,1.)
+	var exit := smoothstep(2.18,2.65,title_age)
+	var zoom := 1.+.26*pow(1.-entry,3.)-.035*sin(PI*entry)-.07*exit
+	title.scale = Vector2.ONE*zoom
+	title.material.set_shader_parameter("age",title_age)
+
+func restart(with_title := false) -> void:
+	title.visible = with_title
+	title_age = 0.
+	if with_title:
+		_title_frame(0.)
+	age = 0.
+	_live_map.hide()
+	_boot_map.show()
+	_refresh(1)
+
+func _refresh(i: int) -> void:
+	art[i].queue_redraw()
+	targets[i].render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func present(dt: float, index: int, pos: Vector3, forward: Vector3, speed: float,
+		web_ready: float, action: int, held: StringName = &"") -> void:
+	if _arrival_view and _arrival_view.visible:_arrival_frame(dt)
+	if age < 0.:
+		restart(true)
+	if title.visible:
+		_title_frame(dt)
+	if age < 1.8:
+		age += dt
+		for i in panels.size():
+			panels[i].material.set_shader_parameter("elapsed",age-DELAY[i])
+		lens.set_shader_parameter("elapsed",age-.06)
+	# Keep the scan composited until it settles. Then shade the moving
+	# city directly under the cached bezel instead of redrawing the dial.
+	if age >= DELAY[1] + 1.18 and not _live_map.visible:
+		_boot_map.hide()
+		_live_map.show()
+		_refresh(1)
+	_update_hold(dt,held)
+	var previous := travel
+	for i in 4:
+		travel[i] = move_toward(travel[i],float(i==action),dt*12.)
+	if previous != travel:
+		lens.set_shader_parameter("travel",travel)
+	var ready_steps := clampi(roundi(web_ready*100),0,100)
+	if suit != index:
+		portrait.queue_redraw()
+		_portrait_cache.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if suit != index or readiness != ready_steps or velocity != roundi(speed):
+		readiness = ready_steps
+		suit = index
+		velocity = roundi(speed)
+		_refresh(0)
+	activity = action
+	var aim := Vector2(forward.x,forward.z)
+	if aim.length_squared() < .0001:
+		aim = heading
+	aim = aim.normalized()
+	var xz := Vector2(pos.x,pos.z)
+	_map_draw_wait -= dt
+	if _map_draw_wait <= 0.0 and (location.distance_squared_to(xz) > .015 or heading.distance_squared_to(aim) > .000005):
+		_map_draw_wait = 1.0 / (15. if phone else 24.) if OS.has_feature("full_city_web") else 0.
+		var turn := _compass_heading.distance_squared_to(aim) > .00008
+		location = xz
+		heading = aim
+		chart.set_shader_parameter("center",xz)
+		chart.set_shader_parameter("ahead",aim)
+		# Moving the map only changes shader uniforms. Rebuild compass ticks on turns.
+		if turn:
+			_compass_heading = aim
+			_refresh(1)
+		elif _boot_map.visible:
+			targets[1].render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _update_hold(dt: float, held: StringName) -> void:
+	# The arc is a timer for the current input, independent of speed or stamina.
+	var previous := hold_time
+	if held != &"" and held != holding:
+		hold_time = 0.
+	holding = held
+	if held == &"":
+		hold_time = move_toward(hold_time,0.,dt/.20)
+	else:
+		var duration := .75
+		if held == &"swing": duration = .55
+		elif held == &"jump": duration = preload("res://traversal.gd").MAX_CHARGE_TIME
+		hold_time = minf(1.,hold_time + dt/duration)
+	if previous != hold_time or age <= dt:
+		panels[0].material.set_shader_parameter("progress",hold_time)
+
+func _path(c, pts: Array, color: Color, width := 1.) -> void:
+	c.draw_polyline(PackedVector2Array(pts),color,width,true)
+
+func _arc(c, p, r, a, b, color, width) -> void:
+	c.draw_arc(p,r,deg_to_rad(a),deg_to_rad(b),72,color,width,true)
+
+func _type(c, at: Vector2, label: String, height: int, color: Color) -> void:
+	var font := preload("res://assets/signal/SignalWide.ttf")
+	var pos := at-Vector2(font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,height).x*.5,0)
+	c.draw_string_outline(font,pos,label,HORIZONTAL_ALIGNMENT_LEFT,-1,height,3,INK)
+	c.draw_string(font,pos,label,HORIZONTAL_ALIGNMENT_LEFT,-1,height,color)
+
+func _left(c: Control) -> void:
+	if suit < 0: return
+	c.draw_set_transform_matrix(Transform2D(Vector2(1.,.058),Vector2.DOWN,Vector2(108,42)))
+	var width := 336.
+	var fill := width*readiness/100.
+	var edge := Color("edf8ffbf")
+	var mint := Color("42ffef")
+	# One white recovery strip with an open stepped outline.
+	c.draw_rect(Rect2(0,0,width,15),Color("101830a4"))
+	if fill > 0:
+		c.draw_rect(Rect2(0,1,fill,13),Color("dfedf9ec"))
+		c.draw_line(Vector2(0,2),Vector2(fill,2),WHITE,1.,true)
+	_hairline(c,[Vector2(1,-4),Vector2(width+5,-4),Vector2(width+5,19),Vector2(width-16,19)])
+	_hairline(c,[Vector2(0,19),Vector2(41,19),Vector2(47,25),Vector2(97,25)])
+	_path(c,[Vector2(fill-3,-11),Vector2(fill,-8),Vector2(fill+3,-11)],WHITE,1.4)
+	# The teal strip remains a speed readout. Each third represents 20 m/s.
+	var run := 246.*clampf(velocity/60.,0.,1.)
+	c.draw_rect(Rect2(45,32,246,9),Color("081129b8"))
+	c.draw_rect(Rect2(45,34,246,5),Color("cfe4fa68"))
+	if run > 0.:
+		for k in range(5,0,-1):
+			c.draw_rect(Rect2(45-k,33-k,run+k*2,7+k*2),Color("03ffe321"))
+		c.draw_rect(Rect2(45,33,run,7),Color("08c5c0"))
+		c.draw_rect(Rect2(45,34,run,4),mint)
+	for k in 4:
+		var x := 45.+k*82.
+		c.draw_line(Vector2(x,30),Vector2(x,43),edge,1.15,true)
+	for x in [27,33]:
+		_path(c,[Vector2(x,32),Vector2(x+4,36.5),Vector2(x,41)],WHITE,1.7)
+	_hairline(c,[Vector2(302,30),Vector2(302,47),Vector2(265,47)])
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _portrait() -> void:
+	if suit < 0: return
+	var c := portrait
+	var p := Vector2(66,61)
+	c.draw_circle(p,49,Color("02081485"),true,-1,true)
+	c.draw_circle(p,46,INK,true,-1,true)
+	for j in 16:
+		c.draw_circle(p+Vector2(-.4,.6)*j,42.-j,Color("09112c").lerp(Color("174a78"),j/16.))
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var crop := Vector2(.5,.47)
+	var radius := .444
+	for j in 96:
+		var unit := Vector2.from_angle(TAU*j/96.)
+		pts.append(p+unit*41.)
+		uvs.append((Vector2(suit%5,floori(suit/5.))+crop+unit*radius)/preload("res://suit_catalog.gd").ATLAS_SIZE)
+	c.draw_colored_polygon(pts,Color.WHITE,uvs,ROSTER)
+	_arc(c,p,42,0,360,ICE,1.)
+	_arc(c,p,46,0,360,Color("223553"),5.)
+	_arc(c,p,49,0,360,Color("e2f7ffbd"),1.)
+	for j in 12:
+		var v := Vector2.from_angle(TAU*j/12.)
+		c.draw_line(p+v*48.,p+v*50.,WHITE,1.,true)
+
+func show_performance(fps: int, p95: float, resolution: int) -> void:
+	var text := "%d FPS · %.1f ms p95 · %d%% 3D" % [fps,p95,resolution]
+	if text == _frame_stats: return
+	_frame_stats = text
+	performance_readout.queue_redraw()
+
+func _draw_performance() -> void:
+	if _frame_stats.is_empty(): return
+	var c := performance_readout
+	var outline := [Vector2(16,0),Vector2(318,0),Vector2(318,28),Vector2(295,35),Vector2(0,35),Vector2(0,14)]
+	c.draw_colored_polygon(PackedVector2Array(outline), Color("101c37bc"))
+	_hairline(c,[outline[5],outline[0],outline[1],Vector2(318,13)],.89)
+	_hairline(c,[outline[2],outline[3],outline[4],Vector2(0,23)],.67)
+	_path(c,[Vector2(301,5),Vector2(313,5),Vector2(313,13)],ICE,1.3)
+	_type(c,Vector2(159,23),_frame_stats,14,WHITE)
+
+func _hairline(c: Control, points: Array, opacity := .76) -> void:
+	_path(c,points,Color("050c215c"),2.2)
+	_path(c,points,Color(WHITE,opacity),1.)
+
+func _bezel(c: Control) -> void:
+	var center := MAP_CENTER
+	# The outer bracket, compass, and inset follow the same projection as the city.
+	c.draw_set_transform_matrix(Transform2D(Vector2(1.,MAP_SLOPE),Vector2(MAP_LEAN,1.),center))
+	var half := MAP_HALF
+	var rim := Rect2(-half,2.*half)
+	c.draw_rect(rim,Color("07112caa"),false,3.,true)
+	c.draw_rect(rim,Color("cce7ff82"),false,1.,true)
+	for side in [-1,1]:
+		for vertical in [-1,1]:
+			var corner := Vector2(side,vertical)*half
+			var inside := corner - Vector2(side,vertical)*4.
+			_hairline(c,[inside-Vector2(side*18,0),inside,inside-Vector2(0,vertical*12)],.68)
+	# The top rule is split to keep the live compass legible over bright skies.
+	var frame := half+Vector2(10,9)
+	_hairline(c,[Vector2(-frame.x,-frame.y+17),-frame,Vector2(-95,-frame.y)])
+	_hairline(c,[Vector2(95,-frame.y),Vector2(frame.x,-frame.y),frame,frame-Vector2(52,0)])
+	_hairline(c,[Vector2(-frame.x,frame.y-38),Vector2(-frame.x,frame.y),Vector2(-69,frame.y)])
+	for side in [-1,1]:
+		var x: float = side*frame.x
+		_hairline(c,[Vector2(x,-frame.y-7),Vector2(x,-frame.y+3)])
+		_hairline(c,[Vector2(x-3,0),Vector2(x+3,0)])
+	_path(c,[Vector2(-4,-half.y-3),Vector2(0,-half.y-6),Vector2(4,-half.y-3)],WHITE,1.3)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+	# Small hollow navigation pip, centered over the player's actual world sample.
+	for i in range(16,5,-1):
+		c.draw_circle(center,i,Color("00deff10"),true,-1,true)
+	var arrow := [center+Vector2(0,-8),center+Vector2(6,6),center+Vector2(0,3),center+Vector2(-6,6)]
+	_path(c,arrow+[arrow[0]],Color("081833e2"),4.)
+	c.draw_colored_polygon(arrow,Color("103055"))
+	_path(c,arrow+[arrow[0]],CYAN,2.)
+
+func _navigation(c: Control) -> void:
+	c.draw_set_transform_matrix(Transform2D(Vector2(1.,MAP_SLOPE),Vector2(MAP_LEAN,1.),MAP_CENTER))
+	var frame := MAP_HALF+Vector2(10,9)
+	var bearing := Vector2.UP.angle_to(heading)
+	for j in range(-32,32):
+		var x := wrapf(j*PI/32.-bearing,-PI,PI)*42.
+		if absf(x)>92.: continue
+		var point := Vector2(x,-frame.y)
+		if j%16==0:
+			_type(c,point+Vector2(0,4),["N","E","S","W"][posmod(j/16,4)],12,WHITE)
+		elif abs(j%16)>1 and abs(j%16)<15:
+			var h := 2.5 if j%4==0 else 1.
+			_hairline(c,[point-Vector2(0,h),point+Vector2(0,h)],.72)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+# Cache the lettering once per crossing, then use the instrument boot pass.
+var _arrival_view: TextureRect
+var _arrival_target: SubViewport
+var _arrival_art: Control
+# The HUD scan settles at 1.18. Reverse it before hiding the cached glass.
+const ARRIVAL_SCAN := 1.18
+const ARRIVAL_IN := .88
+const ARRIVAL_OUT := .68
+var _arrival_age := 0.
+var _arrival_name := ""
+var _arrival_street := ""
+
+var _arrival_scale := 1.
+var _arrival_duration := 3.8
+
+func show_arrival(borough: String, street: String, tier: int = 1) -> void:
+	_arrival_scale = .72 if tier==0 else (1.12 if tier==2 else .94)
+	_arrival_duration = 2.55 if tier==0 else (3.8 if tier==2 else 3.4)
+	if not _arrival_view:
+		_arrival_target = SubViewport.new()
+		_arrival_target.size = Vector2i(1320,208)
+		_arrival_target.disable_3d = true
+		_arrival_target.transparent_bg = true
+		add_child(_arrival_target)
+		_arrival_art = Control.new()
+		_arrival_art.draw.connect(_draw_arrival)
+		_arrival_target.add_child(_arrival_art)
+		_arrival_view = TextureRect.new()
+		_arrival_view.mouse_filter = MOUSE_FILTER_IGNORE
+		_arrival_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_arrival_view.texture = _arrival_target.get_texture()
+		var fx := ShaderMaterial.new()
+		fx.shader = BOOT
+		fx.set_shader_parameter("panel",1)
+		_arrival_view.material = fx
+		add_child(_arrival_view)
+	_arrival_name = "ARRIVED IN " + borough.to_upper()
+	_arrival_street = "YOU'RE @ " + street.to_upper()
+	_arrival_age = 0.
+	_arrival_art.queue_redraw()
+	_arrival_target.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_arrival_view.show()
+	_arrival_frame(0.)
+
+func _arrival_frame(dt: float) -> void:
+	_arrival_age += dt
+	if _arrival_age >= _arrival_duration:
+		_arrival_view.hide()
+		return
+	var ratio := minf(size.x/1450.,size.y/900.)
+	_arrival_view.size = Vector2(660,104)*ratio*_arrival_scale
+	_arrival_view.position = Vector2((size.x-_arrival_view.size.x)*.5, maxf((193. if phone else 124.)*ratio, size.y*.075))
+	var remaining := _arrival_duration - _arrival_age
+	var phase := minf(1.,minf(_arrival_age / ARRIVAL_IN,remaining / ARRIVAL_OUT))
+	_arrival_view.material.set_shader_parameter("elapsed",ARRIVAL_SCAN * phase)
+
+func _draw_arrival() -> void:
+	var c := _arrival_art
+	var poly := PackedVector2Array([Vector2(22,85),Vector2(96,14),Vector2(1224,14),Vector2(1298,85),Vector2(1186,190),Vector2(134,190)])
+	# Frosted blue gradient and a narrow reflected rim, cached with the type.
+	var top := Color("406787cf")
+	var base := Color("102c4abb")
+	c.draw_polygon(poly,PackedColorArray([base,top,top,base,base,base]))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(22,85),Vector2(96,14),Vector2(1224,14),Vector2(1260,49),Vector2(42,103)]),Color("c6f7ff13"))
+	c.draw_line(Vector2(96,15),Vector2(1224,15),Color("e5ffffcc"),3.,true)
+	c.draw_line(Vector2(134,189),Vector2(1186,189),Color("95eaff77"),2.,true)
+	var ice := Color("91f6ff")
+	for side in [-1,1]:
+		var edge := Vector2(660+side*636,85)
+		c.draw_polyline(PackedVector2Array([edge+Vector2(-side*74,-71),edge,edge+Vector2(-side*111,105)]),ice,4.,true)
+		c.draw_line(edge+Vector2(-side*130,105),edge+Vector2(-side*236,105),ice,4.)
+	c.draw_line(Vector2(144,108),Vector2(1176,108),Color("4bc2dcaa"),2.)
+	var font := preload("res://assets/signal/SignalWide.ttf")
+	for text in [_arrival_name,_arrival_street]:
+		var first: bool = text == _arrival_name
+		var px := 58 if first else 36
+		var parts: PackedStringArray = text.split("@",true,1)
+		var width := font.get_string_size(parts[0],HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		if not first:width+=px+font.get_string_size(parts[1],HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		px = floori(px*minf(1.,1000./maxf(1.,width)))
+		if first:
+			_type(c,Vector2(660,87),text,px,Color.WHITE)
+			continue
+		# SignalWide has no at-sign. Match its stroke and cap height.
+		var left := font.get_string_size(parts[0],HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		var right := font.get_string_size(parts[1],HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		var center := Vector2(660+(left-right)*.5,161-px*.33)
+		_type(c,Vector2(center.x-(px+left)*.5,161),parts[0],px,ice)
+		_type(c,Vector2(center.x+(px+right)*.5,161),parts[1],px,ice)
+		c.draw_arc(center,px*.39,1.02,TAU+.16,36,ice,px*.081,true)
+		c.draw_arc(center,px*.176,0.,TAU,24,ice,px*.081,true)
+		c.draw_polyline(PackedVector2Array([center+Vector2(.17,-.18)*px,center+Vector2(.17,.13)*px,center+Vector2(.29,.13)*px,center+Vector2(.39,.06)*px]),ice,px*.081,true)

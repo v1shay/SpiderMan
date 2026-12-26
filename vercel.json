@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "python3 tools/build.py && python3 tools/check.py",
+  "outputDirectory": "dist",
+  "headers": [
+    {"source":"/data/:file*", "headers":[{"key":"Cache-Control","value":"public, max-age=31536000, immutable, no-transform"}]},
+    {"source":"/boot33-(.*)", "headers":[{"key":"Cache-Control","value":"public, max-age=31536000, immutable, no-transform"}]},
+    {"source":"/(.*)\\.mjs", "headers":[{"key":"Content-Type","value":"text/javascript; charset=utf-8"}]},
+    {"source":"/(.*)\\.wasm", "headers":[{"key":"Content-Type","value":"application/wasm"}]}
+  ]
+}

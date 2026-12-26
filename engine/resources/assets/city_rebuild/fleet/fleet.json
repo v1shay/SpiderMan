@@ -1,0 +1,299 @@
+[
+  {
+    "id": "ambulance",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/ambulance.glb",
+    "game_sha256": "88e2b7ae1f52c527607054baddf3b466c43fbab164e9ae01008c554f27161794",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-1.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "auditt",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/auditt.glb",
+    "game_sha256": "6140a30522d90e096690c47162743f2a1d946547100cf63077363492239a241f",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-1.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "boxtruck",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/boxtruck.glb",
+    "game_sha256": "b89f666fe3a36c7608a857db358fe2ed529f9bd2601b2e921fec0caa0a0010c9",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-1.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "boxtruck26",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/boxtruck26.glb",
+    "game_sha256": "7b765e7ff0dd5e48f8bc810c62852701335188eb3de22fe02bdd41b5d2b55cb5",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-1.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "boxtruck26_vh36",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/boxtruck26_vh36.glb",
+    "game_sha256": "33bd5268b1106fa99a7a99a7a9845beccea749ea13e55d1f6dd73d5dbab97214",
+    "license": "CC BY 4.0",
+    "credit": "mekanismo (Isuzu FFR) / M. K. Turkcan fleet conversion",
+    "file": "driving-1.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "cargovan",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/cargovan.glb",
+    "game_sha256": "ef48d26d1474baa40040629dbbe09d481882892250a0c6f6c809ef7b5f02a84b",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-2.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "charger",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/charger.glb",
+    "game_sha256": "26ac9db41a0478406bf4d3cf18c38f47313353801e3b0caea5e3f7c242a52b7f",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-2.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "dsny",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/dsny.glb",
+    "game_sha256": "f20b60b06f9e219a2ce14926ef5a2d1ad43582b9c58edde926f86023ffea4059",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-2.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "firetruck",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/firetruck.glb",
+    "game_sha256": "8d95c93796c2f47bfea49e48c3d87acaae7e95401d4ae59d0eb1a64533ce3fef",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-2.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "foodtruck",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/foodtruck.glb",
+    "game_sha256": "fe8243604df8558038a8e04eee4b002fa9679aaac390be8cdc9248a57c0fa0bf",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-2.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "icecream",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/icecream.glb",
+    "game_sha256": "58fa3b9667c1439f1882c056996fd674449cbe1fc318c6826a937b3f119dadb3",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-3.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "impala",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/impala.glb",
+    "game_sha256": "fc350edd3eb62f5ce909e37c0fe60c4431a5fec22beafd19b7fd4fc5a0b00c35",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-3.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "lincoln",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/lincoln.glb",
+    "game_sha256": "3812aa409c66e43c50e333b4c6954bb140ef76691119c04a2c1ae3282a12b02e",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-3.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "mercedes",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/mercedes.glb",
+    "game_sha256": "aa98a880c4c551bab8bfbfa8c243e898bd195d37ba9db38bd561bb447c165bb9",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-3.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "mini",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/mini.glb",
+    "game_sha256": "2d5544df5f0ece650e03d01d7416d81f1a78a06093f241d96b3abdb7a3b07549",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-3.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "minibus",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/minibus.glb",
+    "game_sha256": "e450f049d14f42f8e22317f18363eb532c004919ec323f13c1013fbae9a4af66",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-4.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "model3",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/model3.glb",
+    "game_sha256": "2e5c899b7a27d0dc7fd3fbe5c08429eaa944e0f247afd4c4a292731881298fca",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-4.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "mtalfs",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/mtalfs.glb",
+    "game_sha256": "0401acb300dbd367b0883b1e540b879839968500194a94ce75c49e66eefc24ec",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-4.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "mtalfsa",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/mtalfsa.glb",
+    "game_sha256": "51eb34838563280494648e8a560220a811d71b599047879c007de5599b509e14",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-4.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "mtalfsal",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/mtalfsal.glb",
+    "game_sha256": "f2d0598091f7bb1a9c31a5e426573f15437c11760abb5cd065fac49d3334f893",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-4.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "mtaxd40",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/mtaxd40.glb",
+    "game_sha256": "1983ed7fa8c65c31717f5d4b00664a36611908866cb14a580fe83c663ac73060",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-5.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "mtaxd60",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/mtaxd60.glb",
+    "game_sha256": "ad31dff8877966e01a361ff2953d636657c6574e0a3b10b236ffa7a14051fec2",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-5.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "mustang",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/mustang.glb",
+    "game_sha256": "86024bc1ee2f42bd4151a8fadc6a67864111a242ba1ddbfcf66eb142a680289b",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-5.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "nypd",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/nypd.glb",
+    "game_sha256": "9387cefdfa77948c6d796254b120dd8baaf6411783caf51b9927fccbc005c051",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-5.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "police",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/police.glb",
+    "game_sha256": "fc0ff5669097936368f8f35fc69ec008f898ffd8cfb3d0fd617ac8d4f08385e3",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-5.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "schoolbus",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/schoolbus.glb",
+    "game_sha256": "fa6c0b3c81358532869d8f003558ae0cee813ec0507b82d7aeae5694183c2415",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-6.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "stepvan",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/stepvan.glb",
+    "game_sha256": "01fb5595b8ecd42d369ff798e95ef91f426466f9badd3ce56b28cdb2b00fd40d",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-6.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "suv",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/suv.glb",
+    "game_sha256": "0e0591ac01d6c26edce93384a215a069055373756264b5fcf58aa4e6f4fb9cbe",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-6.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "taxi",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/taxi.glb",
+    "game_sha256": "fb954789eb65621cdea1374b346e6efef264d044ab9e666f1e5a6f1e0bf627aa",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-6.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "taxinv200",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/taxinv200.glb",
+    "game_sha256": "2ae21a2d9853d694ae3da5548b7f9803ec5840f99625fce5120387b6d1a8a1eb",
+    "license": "CC BY 4.0",
+    "credit": "memoov (Dhl delivery van) / M. K. Turkcan fleet conversion",
+    "file": "driving-6.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "uspsllv",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/uspsllv.glb",
+    "game_sha256": "1f1d72bd892ff2d3f6918b436192e706456a503abe337734baad9dd62c5e2469",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-7.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "uspsngdv",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/uspsngdv.glb",
+    "game_sha256": "22c65be120dd6feabf250513fe872ab77e9c57fcdb33d886360b318018139859",
+    "license": "CC BY 4.0",
+    "credit": "M. K. Turkcan",
+    "file": "driving-7.glb",
+    "front": "-Z"
+  },
+  {
+    "id": "van",
+    "source_url": "https://huggingface.co/datasets/mehmetkeremturkcan/valdrada/resolve/main/Content/models/fleet24/van.glb",
+    "game_sha256": "e69891fd73bbd0f416c1dbeed3562a0dd7b710acc6690a0848f868320ecda255",
+    "license": "CC BY 4.0",
+    "credit": "CARLA Simulator (carla.org)",
+    "file": "driving-7.glb",
+    "front": "-Z"
+  }
+]

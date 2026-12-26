@@ -1,0 +1,219 @@
+{
+  "buildings": {
+    "classic-brick": 158,
+    "apartment-four": 52,
+    "office-block": 68,
+    "grab-brownstone-house": 22,
+    "apartment-ten": 94,
+    "library": 37,
+    "grab-walk-up-apartment": 35,
+    "grab-theater": 19,
+    "grab-market-hall": 22,
+    "grab-corner-shop": 22,
+    "school": 19,
+    "grab-department-store": 36,
+    "mixed-tower": 79,
+    "glass-ten": 106,
+    "grab-hotel": 36,
+    "grab-skyscraper-under-construction": 9,
+    "low-office": 16,
+    "grab-art-deco-skyscraper": 24,
+    "grab-office-tower": 16
+  },
+  "props": {
+    "street_lamp_02": 448,
+    "fire_hydrant": 112,
+    "painted_wooden_bench": 372,
+    "metal_trash_can": 336,
+    "tree_small_02": 592,
+    "planter_box_01": 36,
+    "wooden_crate_02": 26,
+    "plastic_crate_01": 26,
+    "tower-crane": 6,
+    "mobile-crane": 6,
+    "concrete_road_barrier_02": 18,
+    "port-crane": 3,
+    "lighthouse": 2,
+    "container-ship": 2,
+    "water-taxi": 4,
+    "coast_rocks_02": 151,
+    "coast_rocks_03": 137,
+    "roof-chiller": 34,
+    "roof-duct": 34,
+    "framed-tank": 36,
+    "panel-tank": 32,
+    "construction-site": 2,
+    "city-hall": 2
+  },
+  "signs": 532,
+  "sources": {
+    "classic-brick": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/detailed-facade-building-classic-brick-6-storeys-83165656",
+      "license": "CC0-1.0"
+    },
+    "apartment-four": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/four-storey-apartment-block-331e1924",
+      "license": "CC0-1.0"
+    },
+    "apartment-ten": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/10-storey-apartment-building-3d-model-g-9-b163f046",
+      "license": "CC0-1.0"
+    },
+    "office-block": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/three-storey-office-building-16b33ce5",
+      "license": "CC0-1.0"
+    },
+    "low-office": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/low-rise-office-block-d9ac3f06",
+      "license": "CC0-1.0"
+    },
+    "library": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/library-building-362b4104",
+      "license": "CC0-1.0"
+    },
+    "school": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/school-building-1f9f21e3",
+      "license": "CC0-1.0"
+    },
+    "glass-ten": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/10-storey-office-building-3d-model-4b0b9732",
+      "license": "CC0-1.0"
+    },
+    "mixed-tower": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/mixed-use-high-rise-27a41221",
+      "license": "CC0-1.0"
+    },
+    "lighthouse": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/lighthouse-af1ed63d",
+      "license": "CC0-1.0"
+    },
+    "container-ship": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/container-ship-loaded-5ee3b06d",
+      "license": "CC0-1.0"
+    },
+    "water-taxi": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/water-taxi-boat-925a8345",
+      "license": "CC0-1.0"
+    },
+    "tower-crane": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/tower-crane-898f1b82",
+      "license": "CC0-1.0"
+    },
+    "port-crane": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/container-gantry-crane-c8a04a92",
+      "license": "CC0-1.0"
+    },
+    "mobile-crane": {
+      "url": "https://www.innerscene.com/tools/library/3d-parts/mobile-crane-c2eb1d41",
+      "license": "CC0-1.0"
+    },
+    "street_lamp_02": {
+      "url": "https://polyhaven.com/a/street_lamp_02",
+      "license": "CC0-1.0"
+    },
+    "tree_small_02": {
+      "url": "https://polyhaven.com/a/tree_small_02",
+      "license": "CC0-1.0"
+    },
+    "painted_wooden_bench": {
+      "url": "https://polyhaven.com/a/painted_wooden_bench",
+      "license": "CC0-1.0"
+    },
+    "metal_trash_can": {
+      "url": "https://polyhaven.com/a/metal_trash_can",
+      "license": "CC0-1.0"
+    },
+    "planter_box_01": {
+      "url": "https://polyhaven.com/a/planter_box_01",
+      "license": "CC0-1.0"
+    },
+    "fire_hydrant": {
+      "url": "https://polyhaven.com/a/fire_hydrant",
+      "license": "CC0-1.0"
+    },
+    "plastic_crate_01": {
+      "url": "https://polyhaven.com/a/plastic_crate_01",
+      "license": "CC0-1.0"
+    },
+    "wooden_crate_02": {
+      "url": "https://polyhaven.com/a/wooden_crate_02",
+      "license": "CC0-1.0"
+    },
+    "concrete_road_barrier_02": {
+      "url": "https://polyhaven.com/a/concrete_road_barrier_02",
+      "license": "CC0-1.0"
+    },
+    "coast_rocks_02": {
+      "url": "https://polyhaven.com/a/coast_rocks_02",
+      "license": "CC0-1.0"
+    },
+    "coast_rocks_03": {
+      "url": "https://polyhaven.com/a/coast_rocks_03",
+      "license": "CC0-1.0"
+    },
+    "panel-tank": {
+      "url": "https://3d.freegameui.net/en/models/building-rooftop-water-tank-kit",
+      "license": "CC0-1.0"
+    },
+    "framed-tank": {
+      "url": "https://3d.freegameui.net/en/models/building-rooftop-water-tank-kit",
+      "license": "CC0-1.0"
+    },
+    "roof-chiller": {
+      "url": "https://3d.freegameui.net/en/models/building-hvac-service-kit",
+      "license": "CC0-1.0"
+    },
+    "roof-duct": {
+      "url": "https://3d.freegameui.net/en/models/building-hvac-service-kit",
+      "license": "CC0-1.0"
+    },
+    "city-hall": {
+      "url": "https://grab3d.com/models/buildings/city-hall/",
+      "license": "CC0-1.0"
+    },
+    "construction-site": {
+      "url": "https://grab3d.com/models/city/construction-site/",
+      "license": "CC0-1.0"
+    },
+    "grab-corner-shop": {
+      "url": "https://grab3d.com/models/buildings/corner-shop/",
+      "license": "CC0-1.0"
+    },
+    "grab-art-deco-skyscraper": {
+      "url": "https://grab3d.com/models/buildings/art-deco-skyscraper/",
+      "license": "CC0-1.0"
+    },
+    "grab-brownstone-house": {
+      "url": "https://grab3d.com/models/buildings/brownstone-house/",
+      "license": "CC0-1.0"
+    },
+    "grab-department-store": {
+      "url": "https://grab3d.com/models/buildings/department-store/",
+      "license": "CC0-1.0"
+    },
+    "grab-hotel": {
+      "url": "https://grab3d.com/models/buildings/hotel/",
+      "license": "CC0-1.0"
+    },
+    "grab-market-hall": {
+      "url": "https://grab3d.com/models/buildings/market-hall/",
+      "license": "CC0-1.0"
+    },
+    "grab-office-tower": {
+      "url": "https://grab3d.com/models/buildings/office-tower/",
+      "license": "CC0-1.0"
+    },
+    "grab-skyscraper-under-construction": {
+      "url": "https://grab3d.com/models/buildings/skyscraper-under-construction/",
+      "license": "CC0-1.0"
+    },
+    "grab-theater": {
+      "url": "https://grab3d.com/models/buildings/theater/",
+      "license": "CC0-1.0"
+    },
+    "grab-walk-up-apartment": {
+      "url": "https://grab3d.com/models/buildings/walk-up-apartment/",
+      "license": "CC0-1.0"
+    }
+  }
+}
