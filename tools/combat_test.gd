@@ -97,7 +97,7 @@ func _contacts(henry: Target) -> void:
 	for mirror in [false, true]:
 		for move in Moves.TAKES:
 			var take: Array = Moves.TAKES[move]
-			var source: Animation = Moves.BANK.get_animation(take[0])
+			var source: Animation = Moves.source(take)
 			check(source.length + .001 >= maxf(take[1], take[2])/30., move + " source length")
 			if not take[6] or move == "Twip": continue
 			check(Moves.impact_time(move) < .27, move + " starts fast enough")

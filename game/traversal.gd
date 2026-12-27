@@ -201,6 +201,11 @@ var _skim_time := 0.0
 var _last_pivot := Vector3.ZERO
 var _has_last_pivot := false
 var _swing_consumed := false
+var dazed := 0.
+# Shot and falling. Until the player presses something, he will not grab walls or
+# ledges by himself. player_health.gd sets `reeling`.
+var reeling := false
+var limp := false
 var _web_input_held := false
 var _swing_high_y := 0.0
 var _swing_drop := 0.0
@@ -363,6 +368,9 @@ func _step_dash(dt: float, controls: Dictionary, held: bool) -> void:
 	burst = .46
 
 func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
+	dazed = 0.
+	reeling = false
+	limp = false
 	if hero: hero.training_heading = Vector3.ZERO
 	if nyc_active:
 		pending_flair=0.
@@ -671,6 +679,10 @@ func _physics_process(dt: float) -> void:
 		_merge_touch(commands)
 	_resolve_target(commands,right_click or commands.get("target_tap",false),
 		Input.is_action_pressed("context_web") or (_held_touch & 4) != 0,dt)
+	if dazed > 0.:
+		dazed = maxf(0., dazed-dt)
+		commands = {"move": Vector2.ZERO}
+	limp = reeling and (commands.move as Vector2).is_zero_approx() and not commands.get("swing",false) and not commands.get("jump",false)
 	step(dt,commands)
 
 func _guard_wall(previous:Vector3):
@@ -750,6 +762,25 @@ func _step_slingshot(dt: float, controls: Dictionary) -> bool:
 	burst = 1.
 	_update_pose(Vector3.ZERO, false)
 	return true
+
+## Knocked off balance by a hit. He keeps falling and sliding, but the controls are
+## dead for `time` seconds. Holding the web button through it catches at the end.
+func knock(push: Vector3, time: float) -> void:
+	if not anchor.is_empty(): detach(false)
+	if wall_run.active: wall_run.reset()
+	if grind.active: grind.reset()
+	if thread_gap.active: thread_gap.reset()
+	if sling.active: sling.reset()
+	if access.active(): access.reset()
+	if web_moves.pulling() or web_moves.zipping(): web_moves.reset()
+	if flow.wings.active: flow.reset()
+	flair.stop()
+	clear_flight()
+	_push = Vector3.ZERO
+	_air_from_swing = false
+	velocity = push
+	if push.y > 1.: _begin_step(push.y)
+	dazed = time
 
 func step(dt: float, controls: Dictionary) -> void:
 	var previous=global_position+CHEST
@@ -1351,6 +1382,8 @@ func _integrate_flight(dt: float, wish: Vector3) -> void:
 	else:
 		velocity.y -= G * lerpf(1.0, .35, air_float) * dt
 	var vertical_after_gravity := velocity.y
+	# A blow carries him the way it was going, wherever the camera points.
+	if dazed > 0. or limp: return
 	if wall_run.flight > 0.0 and absf(_air_steer) < .55 and absf(_aim_rotation) < 1.6:
 		return
 	var plane := horizontal(velocity)
@@ -1635,7 +1668,7 @@ func _sweep_room(origin: Transform3D, motion: Vector3) -> float:
 func _brake_for_wall(dt: float) -> void:
 	var plane := horizontal(velocity)
 	var speed := plane.length()
-	if speed < 7.0:
+	if speed < 7.0 or limp:
 		return
 	var horizon := .19 if _aim_turn_time > 0.0 or absf(_air_steer) > .08 else .24
 	var origin := global_transform.translated(Vector3.UP * .16)
@@ -1736,7 +1769,7 @@ func _slide(motion: Vector3) -> void:
 				return
 			_met_floor = true
 		elif not _surface_rebound and absf(normal.y) < .42 and not contact.get_collider().get_meta("rideable_vehicle", false):
-			if attached or _contact_wish.dot(-normal) > .18:
+			if not limp and (attached or _contact_wish.dot(-normal) > .18):
 				var collider := contact.get_collider()
 				var point := contact.get_position()
 				if grounded and _jump_charge < 0.0:
@@ -1752,7 +1785,7 @@ func _slide(motion: Vector3) -> void:
 			if attached and wall_run.try_swing_contact(contact.get_collider(), normal, 0.0):
 				motion = contact.get_remainder().slide(normal)
 				continue
-			if wall_run.try_enter(contact.get_collider(), contact.get_position(), normal, _contact_wish, attached or _air_from_swing):
+			if not limp and wall_run.try_enter(contact.get_collider(), contact.get_position(), normal, _contact_wish, attached or _air_from_swing):
 				return
 		if velocity.dot(normal) < 0.0:
 			velocity = velocity.slide(normal)
