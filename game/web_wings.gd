@@ -3,8 +3,8 @@ const FABRIC=preload("res://web_wings.gdshader")
 const UP=Vector3.UP
 # Suit catalog order. Lace, conductive, segmented foil, symbiote, printed panels.
 const CUT=[4,0,1,1,0,4,0,0,2,0,0,2,0,0,4,4,4,3,0,0,3,3,3,2,2,4,2]
-const TRIM=["fc519e","d51a36","ff2234","26dcfc","ef2630","385697","e62822","f63042","f9bf4a","bc091f","de1825","ffd16c","ee1243","b3122b","43c5ee","152e8b","282367","929ebc","262638","e83619","916fde","a0afdd","673595","ffc84a","ffbb43","eb1422","80edff"]
-const BASE=["fffaff","e3f6ff","fff1d8","2e3051","cbebff","efe4ce","d9edff","fbfbff","951531","81899e","d4dbe9","221c23","bddeff","dbeaff","9c1535","fb4354","d61c31","090818","ffffff","bdd8ff","130c29","060a17","0d061e","9d1722","111932","eafaff","203146"]
+const TRIM=["fc519e","d51a36","ff2234","26dcfc","ef2630","385697","e62822","f63042","f9bf4a","bc091f","de1825","ffd16c","ee1243","b3122b","43c5ee","152e8b","282367","929ebc","262638","e83619","916fde","a0afdd","da392d","ffc84a","ffbb43","eb1422","80edff"]
+const BASE=["fffaff","e3f6ff","fff1d8","2e3051","cbebff","efe4ce","d9edff","fbfbff","951531","81899e","d4dbe9","221c23","bddeff","dbeaff","9c1535","fb4354","d61c31","090818","ffffff","bdd8ff","130c29","060a17","500605","9d1722","111932","eafaff","203146"]
 const FLIGHT_LIMIT:=148.
 const OPEN_TIME := .64
 const CLOSE_TIME := .48

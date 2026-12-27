@@ -4,6 +4,7 @@ uniform sampler2D diffuse:source_color,hint_default_white,filter_linear_mipmap,r
 uniform sampler2D weather_tex:filter_nearest,repeat_disable;
 uniform vec4 paint:source_color;
 uniform bool cut;
+uniform bool textured=false;
 varying vec3 wp;
 varying flat float variation;
 void vertex(){
@@ -11,7 +12,7 @@ void vertex(){
  variation=fract(dot(MODEL_MATRIX[3].xz,vec2(.1321,.1973)));
 }
 void fragment(){
- vec4 tex=texture(diffuse,UV);
+ vec4 tex=textured?texture(diffuse,UV):vec4(1.);
  
  vec4 params=texelFetch(weather_tex,ivec2(0),0);
  int mode=int(round(((CAMERA_VISIBLE_LAYERS&65536u)!=0u?params.g:params.r)*255.));

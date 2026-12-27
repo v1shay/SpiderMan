@@ -2,13 +2,25 @@ import {createServer} from 'node:http'
 import {createReadStream} from 'node:fs'
 import {stat} from 'node:fs/promises'
 const base=new URL('../dist/',import.meta.url)
-const types={wasm:'application/wasm',html:'text/html; charset=utf-8',js:'text/javascript',mjs:'text/javascript',png:'image/png',jpg:'image/jpeg',mp4:'video/mp4'}
+const types={wasm:'application/wasm',html:'text/html; charset=utf-8',js:'text/javascript',mjs:'text/javascript',png:'image/png',webp:'image/webp',jpg:'image/jpeg',mp4:'video/mp4'}
 createServer(async(req,res)=>{
  try{
   if(!['GET','HEAD'].includes(req.method))throw Error()
   const path=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html'
   if(!/^[\w./-]+$/.test(path)||path.includes('..'))throw Error()
-  const url=new URL(path,base)
+  let url=new URL(path,base)
+  if(path==='index.html'||path==='index.wasm'){
+   res.setHeader('Vary','Accept-Encoding')
+   const encoded=new URL('index.wasm.br',base)
+   const accepts=(req.headers['accept-encoding']||'').split(',').some(token=>token.trim()==='br')
+   if(accepts && (await stat(encoded).catch(()=>null))?.isFile()){
+    if(path==='index.html')res.setHeader('Server-Timing','wasmBr')
+    else{
+     url=encoded
+     res.setHeader('Content-Encoding','br')
+    }
+   }
+  }
   if(!url.href.startsWith(base.href))throw Error()
   const info=await stat(url)
   if(!info.isFile())throw Error()

@@ -33,8 +33,27 @@ func _ready():
 	process_priority = 40
 	set_process(false)
 
+# The tendril kit is shared. Change per-instance overrides even if the
+# next suit reuses a resident kit or finishes the same in-flight request.
+func _tint_tendrils() -> void:
+	if selected != 5 or not loaded(): return
+	var red: bool = hero.CHARACTERS[hero.index] == hero.Suits.CARNAGE
+	var palette := [Color("971f16"),Color("be3926"),Color("360508")]
+	for part in arms.find_children("*","MeshInstance3D",true,false):
+		for i in mini(part.mesh.get_surface_count(),palette.size()):
+			var src := part.mesh.surface_get_material(i) as StandardMaterial3D
+			if not src: continue
+			var replacement: StandardMaterial3D
+			if red:
+				replacement = src.duplicate()
+				replacement.albedo_color = palette[i]
+			part.set_surface_override_material(i,replacement)
+	trails.glow.set_shader_parameter("carnage",red)
+
 func select_style(id: int):
-	if id >= 0 and selected == id and (loaded() or request):return
+	if id >= 0 and selected == id and (loaded() or request):
+		_tint_tendrils()
+		return
 	generation += 1
 	var token := generation
 	if request:
@@ -108,6 +127,7 @@ func select_style(id: int):
 	if not trails:
 		trails = preload("res://dash_trails.gd").new()
 		add_child(trails)
+	_tint_tendrils()
 	set_process(true)
 	_prime_draw()
 

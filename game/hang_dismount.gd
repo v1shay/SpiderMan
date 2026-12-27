@@ -73,6 +73,7 @@ func _ready() -> void:
 func start(hero: Hero, view: Camera3D, floor_at: Vector3, gesture := "peace_sign") -> void:
 	wink.restore()
 	actor = hero
+	strand.set_cinematic_suit(hero.index)
 	camera = view
 	rig = actor.rig
 	floor_origin = floor_at

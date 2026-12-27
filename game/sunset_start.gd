@@ -300,6 +300,7 @@ func sample(age: float, t: float) -> void:
 	eye.fov = lerpf(22.4*framing,52.5,coast)
 	var fade := smoothstep(.12,.52,t)
 	rim.light_energy = 1.88*(1.-fade)
+	if OS.has_feature("web"):rim.visible=fade<1.
 	grade.visible = t < .42 and not menu.winter
 	grade.material.set_shader_parameter("strength",1.-smoothstep(.11,.42,t))
 	grade.material.set_shader_parameter("travel",coast*1.15)

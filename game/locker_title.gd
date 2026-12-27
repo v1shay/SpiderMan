@@ -11,7 +11,7 @@ const TITLES := {
 	"final_swing":3, "brand_new_day":3, "masked":10, "unmasked":10,
 	"black_gold":11, "gold_unmasked":11, "tasm1":8, "tasm2":8,
 	"spiderman":4, "scarlet":4, "ultimate_1610":4, "web_shadows":11,
-	"future_foundation":RED, "battle_pass":RED, "zero":9,
+	"future_foundation":RED, "battle_pass":RED, "zero":RED,
 	"black_suited":VENOM, "symbiote_blend":VENOM,
 	"symbiote_ps5":VENOM, "ultimate_black":VENOM,
 }
@@ -66,6 +66,7 @@ func _switch(id: int, animate: bool):
 func display(index: int, dt: float, reveal: float, reduced: bool, leaving: bool):
 	if index < 0 or index >= Suits.TAGS.size(): return
 	var target: int = TITLES[Suits.TAGS[index]]
+	strands.self_modulate = Color("ff483a") if Suits.TAGS[index] == Suits.CARNAGE else Color.WHITE
 	var changed := active_title != target
 	var first := active_title == -1
 	active_title = target

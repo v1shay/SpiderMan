@@ -44,6 +44,8 @@ var _frame_basis := Basis.IDENTITY
 var strand_scale := 1.0
 var _strand_mesh: MeshInstance3D
 var symbiote_active: Callable
+var carnage_active: Callable
+var _cinematic_red := false
 var _core_material: ShaderMaterial
 var _wrap_material: ShaderMaterial
 var _knots := PackedVector4Array()
@@ -269,10 +271,28 @@ func _integrate(delta: float) -> void:
 	if pinned_end:
 		_points[LAST] = _tip_pin
 
+# Locker and intro lines have no traversal controller. Their close-up
+# materials are local to the strand and may be reused between suits.
+func set_cinematic_suit(index: int) -> void:
+	const Suits = preload("res://suit_catalog.gd")
+	var red: bool = index >= 0 and Suits.TAGS[index] == Suits.CARNAGE
+	if _cinematic_red == red: return
+	_cinematic_red = red
+	if render_thin_strand:
+		_begin_silk()
+		return
+	for mesh in _meshes:
+		var silk := mesh.material_override as StandardMaterial3D
+		silk.albedo_color = Color("981b13") if red else Color("afc0d3")
+		silk.emission = Color("b9321e") if red else Color("75849a")
+
 func _begin_silk() -> void:
 	if not _strand_mesh:
 		return
-	var black: bool = symbiote_active.is_valid() and symbiote_active.call()
+	var black: bool = _cinematic_red or (symbiote_active.is_valid() and symbiote_active.call())
+	var red: bool = _cinematic_red or (black and carnage_active.is_valid() and carnage_active.call())
+	_core_material.set_shader_parameter("carnage", red)
+	_wrap_material.set_shader_parameter("carnage", red)
 	_core_material.set_shader_parameter("black_silk", black)
 	_wrap_material.set_shader_parameter("black_silk", black)
 

@@ -1,7 +1,7 @@
 extends Node3D
 # Each span shares its measured centerline between the renderer and controller.
-const CITY = preload("res://grind_city.res")
-const DISTRICT = preload("res://grind_district.res")
+# Only legacy scenes call setup(). Citywide uses enter_nyc() with live
+# route packets and must not instantiate the old rail atlas on script load.
 const STEEL = preload("res://grind_metal.gdshader")
 const UP := Vector3.UP
 const INK := Color("263347")
@@ -29,7 +29,7 @@ var _tiles_pending: Array[Vector2i] = []
 
 
 func setup(full: bool):
-	var data: Resource = CITY if full else DISTRICT
+	var data: Resource = load("res://grind_city.res" if full else "res://grind_district.res")
 	spans = data.get_meta("spans")
 	rod.top_radius = 1.
 	rod.bottom_radius = 1.

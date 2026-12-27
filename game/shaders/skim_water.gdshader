@@ -70,14 +70,17 @@ void fragment() {
 		trail=smoothstep(-.5,.1,behind)*(1.-smoothstep(2.,12.,behind))*edgefoam*spray;
 		ALBEDO=mix(ALBEDO,vec3(.81,.97,1.),trail);
 	}
-	float detail=sin(q.x*4.5+TIME*2.+sin(q.y*8.))*sin(q.y*13.+TIME*2.5);
-	wake+=detail*(1.-smoothstep(10.,65.,length(VERTEX)))*1.2;
+	float eye_distance=length(VERTEX);
+	if(eye_distance<65.){
+		float detail=sin(q.x*4.5+TIME*2.+sin(q.y*8.))*sin(q.y*13.+TIME*2.5);
+		wake+=detail*(1.-smoothstep(10.,65.,eye_distance))*1.2;
+	}
 	vec3 ray=normalize(world_point-CAMERA_POSITION_WORLD);
 	vec3 reflection=reflect(ray,normalize(vec3(wake*.021,1.,chop*.019)));
 	float streak=pow(max(dot(reflection,key_dir),0.),180.)*(.3+strokes);
 	float fres=pow(1.-clamp(-ray.y,0.,1.),3.);
 	vec3 returned=sky_bounce(reflection);
-	float near_ray=1.-smoothstep(280.,680.,length(VERTEX));
+	float near_ray=1.-smoothstep(280.,680.,eye_distance);
 	if(near_ray>0.&&reflection.y>0.){
 		returned=mix(returned,water_bounce(world_point,reflection,returned),near_ray);
 	}

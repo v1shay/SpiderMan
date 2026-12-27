@@ -39,11 +39,15 @@ void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  if(dot(n,CAMERA_POSITION_WORLD-p)<0.)n=-n;
  float r=facade_seed.x;
- vec3 c=mix(vec3(.28,.21,.18),vec3(.64,.61,.58),r);
- if(r<.16)c=vec3(.21,.26,.31);
+ vec3 c;
  float distance39=length(VERTEX);
  float near_weight=1.-smoothstep(85.,182.,distance39);
+ // Wet roofs and windows never overlap. Share one compiled reflection
+ // traversal, retaining the original per-surface origin and response.
  vec3 bounce=vec3(0.);
+ vec3 ray=vec3(0.),sky=vec3(0.),tint=vec3(0.),glint=vec3(0.);
+ float gain=0.,open_blinds=0.,roof_gain=0.;
+ bool trace=false;
  vec3 interiorGlow=vec3(0.);
  float deposit=0.;float pane=0.;vec2 grid=vec2(0.);
  if(wall==2.&&abs(n.y)<.82){
@@ -76,11 +80,11 @@ void fragment(){
    c*=1.-.37*detail*(trim.x*trim.y-glass);
    c*=1.-.25*detail*smoothstep(.444,.48,cell.y)*step(.36,r);
    if(glass>0.){
-   vec3 ray=reflect(normalize(p-CAMERA_POSITION_WORLD),n);
+   ray=reflect(normalize(p-CAMERA_POSITION_WORLD),n);
    float room=h(dot(floor(uv),vec2(1.,17.))+building);
 
    float grazing=1.-clamp(dot(ray,n),0.,1.);
-   vec3 sky=sky_bounce(ray);
+   sky=sky_bounce(ray);
    sky=mix(sky,vec3(dot(sky,vec3(.25,.6,.15))),.18);
    if(pane>.03 && near_weight>0. && ray.y>0.){
      float lon=atan(ray.z,ray.x+.000001)/6.2831853+cloud_motion.y/6.2831853;
@@ -88,11 +92,8 @@ void fragment(){
      float cloud=textureLod(cloud_atlas,ribbon,1.).r;
      sky=mix(sky,horizon*.78+key_tint*.24,smoothstep(.47,.62,cloud)*.62*near_weight);
    }
-   vec3 reflected=sky;
-   if(pane>.03 && near_weight>0. && rays && enable_city_bounce){
-     reflected=mix(sky,city_bounce(p+n*1.55,ray,sky),near_weight);
-   }
-   vec3 tint=mix(vec3(.71,.87,1.),vec3(.99,.91,.79),rhythm);
+   trace=pane>.03 && near_weight>0. && rays && enable_city_bounce;
+   tint=mix(vec3(.71,.87,1.),vec3(.99,.91,.79),rhythm);
    float bar=1.-smoothstep(.012,.018+aa.x,cell.x);
    float transom=1.-smoothstep(.009,.014+aa.y,abs(q.y-.67));
    float mullion=detail*glass*max(bar*step(.41,rhythm),transom*step(.53,r));
@@ -100,8 +101,9 @@ void fragment(){
    float shades=smoothstep(room*.55+.39,room*.55+.42,q.y)*detail;
    c=mix(c,vec3(.064,.099,.139)*tint*(.88+.51*room+.64*shades),glass);
    c=mix(c,vec3(.047,.055,.068),mullion);
-   bounce=pane*(reflected*tint*(.66+.15*tower+.19*grazing*grazing)*(1.-.4*shades)
-      +key_tint*pow(max(0.,dot(ray,key_dir)),145.)*.32);
+   gain=.66+.15*tower+.19*grazing*grazing;
+   open_blinds=1.-.4*shades;
+   glint=key_tint*pow(max(0.,dot(ray,key_dir)),145.)*.32;
    if(night>0. && pane>0.){
    float floorseed=h(floor(uv.y)+building);
    float occupied=smoothstep(.75,.81,room+.19*(floorseed-.5));
@@ -126,7 +128,7 @@ void fragment(){
  if(near_weight>0.)c*=mix(1.,canyon_shade(p,n),near_weight);
  int style=(CAMERA_VISIBLE_LAYERS & 65536u)!=0u ? gate_art:art_id;
  float kind=wall==2.&&abs(n.y)<.82?(selection.w==2.?2.:7.):8.;
- architecture(style,p,n,view_normal,grid,kind,r,pane,.7,distance39,c,NORMAL,ROUGHNESS,METALLIC,EMISSION);
+ if(style!=3 && style!=8 && style!=9)architecture(style,p,n,view_normal,grid,kind,r,pane,.7,distance39,c,NORMAL,ROUGHNESS,METALLIC,EMISSION);
  if(deposit>0.)c=mix(c,vec3(.71,.78,.84),deposit);
  if(kind==8.){
    float rain=weather_mix.x*smoothstep(.2,.83,n.y);
@@ -146,10 +148,19 @@ void fragment(){
    c*=1.-ridge*mix(.39,.11,deposit);
    ROUGHNESS=mix(ROUGHNESS,.25,rain);
    if(rain>.05 && near_weight>0. && rays && enable_city_bounce){
-     vec3 rr=reflect(normalize(mat3(INV_VIEW_MATRIX)*VERTEX),n);
-     bounce=rain*near_weight*.21*city_bounce(p+n,rr,sky_bounce(rr));
+     ray=reflect(normalize(mat3(INV_VIEW_MATRIX)*VERTEX),n);
+     sky=sky_bounce(ray);
+     roof_gain=rain*near_weight*.21;
+     trace=true;
    }
  }
+ vec3 reflected=sky;
+ if(trace){
+   vec3 origin=kind==8.?p+n:p+n*1.55;
+   reflected=city_bounce(origin,ray,sky);
+   if(kind!=8.)reflected=mix(sky,reflected,near_weight);
+ }
+ bounce=kind==8.?roof_gain*reflected:pane*(reflected*tint*gain*open_blinds+glint);
  ROUGHNESS=mix(ROUGHNESS,.92,deposit);
  EMISSION+=vec3(.081,.089,.097)*(1.-pane)*(.5+c)+bounce+mix(horizon,zenith,.42)*c*.14;
  float moon=night*smoothstep(.12,.83,night);

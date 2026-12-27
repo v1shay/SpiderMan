@@ -12,7 +12,11 @@ self.onmessage=async()=>{
    const ctx=new OffscreenCanvas(width,height).getContext('2d',{willReadFrequently:true})
    ctx.drawImage(img,0,0)
    img.close()
-   const data=new Uint8Array(ctx.getImageData(0,0,width,height).data.buffer)
+   const rgba=new Uint8Array(ctx.getImageData(0,0,width,height).data.buffer)
+   // Pavement samples only the linear red channel of Rough. Transfer an
+   // exact-size buffer so unused channels never enter WASM or GPU memory.
+   const data=name==='Rough'?new Uint8Array(width*height):rgba
+   if(data!==rgba)for(let i=0;i<data.length;i++)data[i]=rgba[i*4]
    postMessage({type:'paving',road:kind==='asphalt_01',width,height,name,data},[data.buffer])
    return
   }catch(e){console.warn('Paving texture unavailable',kind,name,e)}

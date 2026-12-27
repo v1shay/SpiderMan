@@ -22,21 +22,9 @@ var initialized := false
 var travel := 0.0
 
 func _init(hero) -> void:
-	# Correct the sculpt's baked turn once in skin space. Keep animated head tracking intact.
-	for part in hero.rig.find_children("*","MeshInstance3D",true,false):
-		if not part.skin: continue
-		var skin: Skin = part.skin.duplicate()
-		for i in skin.get_bind_count():
-			var joint := str(skin.get_bind_name(i))
-			if joint.is_empty() and skin.get_bind_bone(i)>=0:
-				joint = str(hero.rig.get_bone_name(skin.get_bind_bone(i)))
-			var amount := 1.0 if "Head" in joint or "Eye" in joint else (.32 if "Neck" in joint else 0.)
-			if amount:
-				var correction := Basis(Vector3.UP, -.78*amount)*Basis(Vector3.BACK,.13*amount)
-				skin.set_bind_pose(i,Transform3D(correction,Vector3.ZERO)*skin.get_bind_pose(i))
-		part.skin = skin
+	# Streetwear is fitted directly in the shared rig's rest space.
 	chest = hero.bone("Spine1")
-	neutral = Basis(hero.motion_neutral[chest]).transposed()
+	neutral = hero.rig.get_bone_global_rest(chest).basis.orthonormalized().transposed()
 	offset.resize(COUNT)
 	speed.resize(COUNT)
 	display.resize(COUNT)
@@ -140,9 +128,9 @@ func _integrate(h: float, air: Vector3, accel: Vector3, spin: Vector3) -> void:
 		# Keep the fabric outside the fitted torso and limit stretch relative
 		# to the preceding row. Remove projected velocity at contact.
 		d += normal * maxf(0., -normal.dot(d) - .009*depth)
-		d.y = clampf(d.y,-.027*depth,.19*depth)
+		d.y = clampf(d.y,-.027*depth,.113*depth)
 		var above := offset[k-COLS]
-		d = above + (d-above).limit_length(.105)
-		d = d.limit_length(.305*depth)
+		d = above + (d-above).limit_length(.060)
+		d = d.limit_length(.158*depth)
 		speed[k] = (d-offset[k])/h
 		offset[k] = d

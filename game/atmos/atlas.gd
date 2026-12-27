@@ -57,7 +57,13 @@ func setup(env,key):
 		palette.append(colors)
 	var im=Image.create_from_data(768,768,true,Image.FORMAT_L8,FileAccess.get_file_as_bytes("res://noise33.bin"))
 	cloud_seed=ImageTexture.create_from_image(im)
-	mat.shader=preload("res://atmos/ink.gdshader")
+	# A local sky uniform invalidates six radiance faces and their entire
+	# specular mip chain. Keep the visible sky on the frame clock instead.
+	if not motion_registered:
+		RenderingServer.global_shader_parameter_add("atlas_motion",RenderingServer.GLOBAL_VAR_TYPE_VEC2,Vector2.ZERO)
+		RenderingServer.global_shader_parameter_add("atlas_sun",RenderingServer.GLOBAL_VAR_TYPE_VEC3,Vector3.FORWARD)
+		motion_registered=true
+	mat.shader=load("res://atmos/ink.gdshader")
 	mat.set_shader_parameter("paper",cloud_seed)
 	world.sky=Sky.new()
 	world.sky.process_mode=Sky.PROCESS_MODE_REALTIME
@@ -94,7 +100,11 @@ func mix_keys(a,b,x):
 	for k in a.size():arr.append(a[k].lerp(b[k],x) if k<6 else lerpf(a[k],b[k],x))
 	return arr
 var published38={}
+static var motion_registered := false
+var refresh_sky := true
+var last_sky := -1.
 func put(key,value):
+	if not refresh_sky:return
 	if published38.get(key)==value:return
 	published38[key]=value
 	mat.set_shader_parameter(key,value)
@@ -116,7 +126,13 @@ func update(dt):
 	var angle=deg_to_rad(lerpf(compass[a],compass[a+1],phase-a))
 	if auto_rotate:spin_angle=fposmod(spin_angle+dt*.003,TAU)
 	angle+=azimuth+spin_angle
-	put("panorama_rotation",-(azimuth+spin_angle))
+	RenderingServer.global_shader_parameter_set("atlas_motion",Vector2(clock+clock_offset,-(azimuth+spin_angle)))
+	# Keep lighting changes and lightning immediate. Slowly moving clouds
+	# need a new environment sample only after a fraction of a texel.
+	var lightning=(weather==4 or style==3) and absf(fposmod(clock,11.3)-2.45)<1.
+	refresh_sky=dt<=0. or clock-last_sky>=.1 or lightning
+	if refresh_sky:last_sky=clock
+	put("capture_rotation",-(azimuth+spin_angle))
 	var elevation=values[10]
 	var day_night=values[8]
 	if style>0:values=mix_keys(values,palette[11+style],.79)
@@ -153,9 +169,10 @@ func update(dt):
 	put("shade",values[2]*brightness)
 	put("pearl",rim*brightness)
 	put("flame",light*(1.-haze*.74)*(.88-night*.6))
-	put("orb",orb)
-	put("side",side)
-	put("clock",clock+clock_offset)
+	RenderingServer.global_shader_parameter_set("atlas_sun",orb)
+	put("capture_sun",orb)
+	put("capture_side",side)
+	put("capture_clock",clock+clock_offset)
 	put("cover",cover)
 	put("dark",night if event!=2 else 0.)
 	put("stars",stars)
@@ -305,14 +322,14 @@ func apply(city,camera,dt):
 			m.set_shader_parameter("snow",snow)
 			m.set_shader_parameter("wet",clampf(wet+.18*snow,0.,1.) if i==0 else clampf(.09+.84*wet+.23*snow,0.,1.))
 	deck.visible=sea>.001 and altitude<2500.
-	deck.position=Vector3(pos.x,91.,pos.z)
 	if deck.visible:
+		deck.position=Vector3(pos.x,91.,pos.z)
 		deck_mat.set_shader_parameter("strength",sea*(1.-smoothstep(1200.,2500.,altitude)))
 		deck_mat.set_shader_parameter("clock",clock)
 		deck_mat.set_shader_parameter("tint",Vector3(horizon.r,horizon.g,horizon.b))
 	drops.visible=maxf(wet,snow)>.01
-	drops.position=pos
 	if drops.visible:
+		drops.position=pos
 		drop_mat.set_shader_parameter("clock",clock)
 		drop_mat.set_shader_parameter("amount",maxf(wet,snow))
 		drop_mat.set_shader_parameter("frost",snow)

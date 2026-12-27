@@ -285,6 +285,9 @@ func render(hero, feet: Vector3) -> void:
 		return
 	var drive := smoothstep(.0, .135, t)
 	var cast := smoothstep(.0, .13, age)
+	# Let the authored draw lead until the wrists meet the taut lines.
+	var draw: bool = hero.takes.active == "Spiderman_WebZip"
+	var guide := cast * (lerpf(.22, .58, power) if draw else 1.)
 	var catch := smoothstep(CONTACT, .52, age)
 	var pull := smoothstep(.53, FULL, age)
 	# Slide the heels forward during the catch. Keep them in front on
@@ -307,13 +310,15 @@ func render(hero, feet: Vector3) -> void:
 	# then extend the legs as speed builds. All targets are in rig space.
 	var hip: Vector3 = hero.rig.to_global(hero.rig.get_bone_global_pose(hero.hips).origin)
 	var drop := feet + UP * (.91 - .735 * load + legs * .019) - heading * (.34 * load - .043 * legs)
+	if draw:
+		drop = feet + UP * (.94 - .43 * load + legs * .012) - heading * (.16 * load)
 	hero.global_position += (drop - hip) * smoothstep(0., .35, age) * (1. - drive)
 	var spine: int = hero.bone("Spine2")
 	var spring := smoothstep(.018, .14, t)
 	var chest := up * (1. - .54 * spring) + forward * (.12 - .46 * load + 1.08 * spring + .17 * reach)
-	hero.aim_joint(hero.hips, hero.limb_direction(hero.hips, spine), chest, cast * ease_out)
+	hero.aim_joint(hero.hips, hero.limb_direction(hero.hips, spine), chest, guide * ease_out)
 	# Square the shoulder line independently of the charge clip's twist.
-	hero.aim_joint(spine, hero.limb_direction(hero.left_upper, hero.right_upper), side + forward * (.035 * reach), cast * ease_out)
+	hero.aim_joint(spine, hero.limb_direction(hero.left_upper, hero.right_upper), side + forward * (.035 * reach), guide * ease_out)
 	var neck: int = hero.bone("Neck")
 	var head: int = hero.bone("Head")
 	if mini(neck, head) >= 0:
@@ -336,6 +341,8 @@ func render(hero, feet: Vector3) -> void:
 		# Feet out in front of the seated pelvis. An upward pole keeps the
 		# knees above the heels even when the thighs approach horizontal.
 		var sole := feet + lateral * (.17 + .06 * seat) + heading * (.20 + .365 * seat - sign_side * .042)
+		if draw:
+			sole = feet + lateral * (.19 + .06 * seat) + heading * (.04 - sign_side * .28)
 		hero.lock_web_foot(left, sole, heading + lateral * .17, smoothstep(.02, .34, age) * (1. - drive),
 			up + out * (.22 + .80 * seat * seat) + forward * .36)
 		var sweep := smoothstep(.018, .15, t)
@@ -351,13 +358,15 @@ func render(hero, feet: Vector3) -> void:
 		var forearm := aim.lerp(fist, catch)
 		arm = arm.lerp(-forward * .86 - up * .62 + out * .21, drive)
 		forearm = forearm.lerp(-forward * .56 - up * .81 + out * .12, drive)
-		hero.aim_joint(upper, hero.limb_direction(upper, lower), arm, cast * ease_out)
-		hero.aim_joint(lower, hero.limb_direction(lower, hand), forearm, cast * ease_out)
+		hero.aim_joint(upper, hero.limb_direction(upper, lower), arm, guide * ease_out)
+		hero.aim_joint(lower, hero.limb_direction(lower, hand), forearm, guide * ease_out)
 		# During the hold the fists travel together along the taut lines.
 		# Solve the elbows from the wrists rather than animating them separately.
 		var brace := smoothstep(.31, 1., pull) * (1. - drive)
 		if brace > .001:
 			var rest_grip := feet + lateral * .37 + UP * .446 - heading * .235
+			if draw:
+				rest_grip = feet + lateral * .46 + UP * .80 - heading * .10
 			var handle := rest_grip + rest_grip.direction_to(pins[i]) * (.14 * reach)
 			hero.align_grip(left, handle, 1., brace, true, -up - forward * .54 + out * .29)
 		var chain := "LeftHand" if left else "RightHand"

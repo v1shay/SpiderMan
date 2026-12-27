@@ -281,16 +281,35 @@ func _ready() -> void:
 				var page39=JavaScriptBridge.get_interface("window")
 				city.web_packs.groups["contacts39"]=page39.contacts39
 				city.web_packs.groups["population39"]=page39.population39
-				for group39 in ["street34","contacts39","population39"]:
+				# Pack callbacks and mounts run on process frames. The video
+				# covers the canvas, so stop drawing the incomplete world while
+				# the network is active. Resume for the explicit shader warmup.
+				RenderingServer.render_loop_enabled = false
+				# Each staged mount and texture yields to a process frame. During
+				# this non-rendering interval there are no hidden draws to limit.
+				Engine.max_fps = 0
+				var opening_groups := ["street34","contacts39","population39"]
+				city.web_packs.groups["print_paper"]=page39.printPaper
+				if int(page39.smv2CityStyle)==4: opening_groups.append("print_paper")
+				for group39 in opening_groups:
 					var tries39:=0
 					while not await city.web_packs.fetch(group39):
 						tries39+=1
 						if tries39>=4:
+							RenderingServer.render_loop_enabled = true
 							page39.smv2Failure("Could not mount "+group39+". Check the connection and reload.")
 							return
 						await get_tree().create_timer(1.85).timeout
 					await get_tree().process_frame
-				deploy_city()
+				# Fetch just the equipped harness. Its asynchronous prime draw
+				# needs a hidden warm-up frame before we freeze the ready locker.
+				if not phone: player.prepare_dash()
+				JavaScriptBridge.eval("performance.mark('locker-city-start')")
+				await deploy_city()
+				JavaScriptBridge.eval("performance.mark('locker-city-built')")
+				# Warm-up advances by draw fences. The hidden viewport is already
+				# small, so service the fences on the next browser frame.
+				RenderingServer.render_loop_enabled = true
 				await nyc.prepare_opening()
 			if ios_game:
 				# Keep the scan finish but put its invisible lead-in behind AVPlayer.
@@ -333,6 +352,8 @@ func _ready() -> void:
 			_hold_web_locker = false
 			if city.web_packs: city.web_packs.loading_cover = false
 			_world_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			# Display calibration may complete between world creation and settings binding.
+			_read_target(_frame_clock)
 			Engine.max_fps = _frame_limit())
 		_web_look = JavaScriptBridge.create_callback(func(args: Array) -> void:
 			if ready_for_play and not starter and not paused and not player.ui_pointer:
@@ -347,7 +368,7 @@ func _ready() -> void:
 		if _hold_web_locker: RenderingServer.render_loop_enabled = false
 		JavaScriptBridge.eval("window.dispatchEvent(new Event('smv2-ready'))")
 		if nyc:nyc._start_flights()
-		if not phone: player.prepare_dash()
+		if not phone and not open_locker: player.prepare_dash()
 		return
 	ready_for_play = true
 	if DisplayServer.get_name() != "headless" and not OS.has_feature("web"):
@@ -435,8 +456,9 @@ func _make_world_view() -> void:
 	_light_start = ios_game or browser != null and browser.smv2LightStart == true
 	var preferred_width := 1600.0 if ios_game else 1280.0
 	if ios_game and OS.has_environment("SIMULATOR_UDID"): preferred_width = 560.0
-	if browser and browser.smv2InitialWorldWidth != null:
-		preferred_width = float(browser.smv2InitialWorldWidth)
+	native_render = OS.has_feature("web")
+	if native_render:
+		preferred_width = get_window().size.x
 	if ios_game: _automatic_fps = true
 	if browser and browser.smv2TargetFPS != null:
 		_read_target(browser)
@@ -448,7 +470,6 @@ func _make_world_view() -> void:
 	get_tree().process_frame.connect(_begin_work)
 	RenderingServer.frame_post_draw.connect(_end_work)
 	_resolution = AdaptiveResolution.new(preferred_width / maxf(1.0, get_window().size.x), _target_fps, _cadence_slack)
-	native_render=bool(JavaScriptBridge.eval("window.smv2Native"))
 	_world_view = SubViewport.new()
 	_world_view.own_world_3d = true
 	_world_view.gui_disable_input = true
@@ -470,17 +491,30 @@ func _make_world_view() -> void:
 	display.texture = _world_view.get_texture()
 
 var native_render=false
+func _web_scale() -> float:
+	if not _frame_clock or not ready_for_play or paused: return 1.
+	var desired: Variant = _frame_clock.smv2WorldScale
+	return clampf(float(desired), .40625, 1.) if desired != null else 1.
+
 func _resize_world_view() -> void:
-	if native_render:_resolution.scale=1.
-	# Bucket sizes so small corrections do not repeatedly reallocate GL targets.
+	var extent := get_window().size
+	if extent.x < 2 or extent.y < 2: return
+	if native_render:
+		_world_view.scaling_3d_scale = 1.
+		_resolution.scale = _web_scale()
 	_applied_scale = snappedf(_resolution.scale, .03125)
-	var pixels := Vector2(get_window().size) * _applied_scale
-	var extent := Vector2i(maxi(8, roundi(pixels.x / 8.0) * 8), maxi(8, roundi(pixels.y / 8.0) * 8))
-	if _applied_scale == 1. and pixels.x >= 8. and pixels.y >= 8.:
-		extent = get_window().size
+	if _applied_scale != 1.:
+		var pixels := Vector2(extent) * _applied_scale
+		extent = Vector2i(maxi(8, roundi(pixels.x / 8.) * 8), maxi(8, roundi(pixels.y / 8.) * 8))
 	if _world_view.size != extent:
 		_world_view.size = extent
 		_last_resize_msec = Time.get_ticks_msec()
+	if native_render:
+		# The regular performance report arrives a second late and skips the locker.
+		var stats: JavaScriptObject = JavaScriptBridge.get_interface("document").documentElement.dataset
+		stats.worldWidth = str(_world_view.size.x)
+		stats.worldHeight = str(_world_view.size.y)
+		stats.internalScale = str(_applied_scale * _world_view.scaling_3d_scale)
 
 func _begin_work() -> void:
 	if _work_start == 0:
@@ -537,7 +571,7 @@ func _settings_action(args: Array) -> void:
 		"fps":
 			_read_target(browser)
 			_quality.reset(_quality.mode)
-			_reset_frame_budget(float(browser.smv2InitialWorldWidth) / maxf(1., get_window().size.x))
+			_reset_frame_budget(1. if native_render else _applied_scale)
 			_resize_world_view()
 		"sky": _pick_atmosphere(value)
 		"brightness": city.set_sky_adjustment(city.sky_rotation, value * .01)
@@ -650,7 +684,9 @@ func _apply_quality() -> void:
 	city._print.set_shader_parameter("travel_blur", 0.)
 	city._print.set_shader_parameter("reflections_enabled", _reflections)
 	city._print.set_shader_parameter("newsprint", Street.NEWSPRINT)
-	_effects_layer.visible = _vignette and not (phone and mode == WebQuality.POLY)
+	_effects_layer.visible = _vignette and fx != _present and not (phone and mode == WebQuality.POLY)
+	if fx == _present:
+		fx.set_shader_parameter("ink_opacity", _effects_layer.modulate.a if _vignette else 0.)
 	city._print.set_shader_parameter("paper_enabled", _paper)
 	if not ios_game:
 		JavaScriptBridge.get_interface("document").documentElement.dataset.graphicsMode = str(JavaScriptBridge.get_interface("window").smv2Mode)
@@ -1428,6 +1464,8 @@ func panel(color: Color, border: Color) -> PanelContainer:
 
 func _update_performance() -> void:
 	var now := Time.get_ticks_usec()
+	if native_render and _resolution and _web_scale() != _applied_scale:
+		_resize_world_view()
 	if _last_frame == 0:
 		_sample_begin = now
 		_frame_samples.clear()
@@ -1448,24 +1486,25 @@ func _update_performance() -> void:
 					if city.stream and city.web_packs:
 						city.stream.travel_velocity = Vector2(player.velocity.x, player.velocity.z)
 						city.web_packs.observe_submission(_work_seconds,_target_fps)
-				if not native_render and previous != _quality.detail:
-					_apply_detail_pressure()
-				if not native_render and (nyc or phone or _quality.can_resize_down() or cadence <= 1.2 / _target_fps + _cadence_slack):
-					_resolution.sample(minf(cadence,.15) if phone else cadence, _work_seconds)
-					# Once submission is the bottleneck, cutting pixels further
-					# obscures the view without making input more responsive.
-					if phone and _quality.cpu_ms > 850. / _target_fps:
-						_resolution.scale = maxf(_resolution.scale,.5625)
-				else:
-					_resolution.clear_samples()
-				var next_scale := snappedf(_resolution.scale, .03125)
-				# Coalesce adjacent upward buckets while streaming. A drop
-				# still gets priority, and the last step always reaches 1:1.
-				var pending := next_scale != _applied_scale
-				if phone and next_scale > _applied_scale and next_scale < 1.:
-					pending = next_scale - _applied_scale >= .0625
-				if pending and Time.get_ticks_msec() - _last_resize_msec >= (260 if next_scale < _applied_scale else 750):
-					_resize_world_view()
+				if not native_render:
+					if previous != _quality.detail:
+						_apply_detail_pressure()
+					if nyc or phone or _quality.can_resize_down() or cadence <= 1.2 / _target_fps + _cadence_slack:
+						_resolution.sample(minf(cadence,.15) if phone else cadence, _work_seconds)
+						# Once submission is the bottleneck, cutting pixels further
+						# obscures the view without making input more responsive.
+						if phone and _quality.cpu_ms > 850. / _target_fps:
+							_resolution.scale = maxf(_resolution.scale,.5625)
+					else:
+						_resolution.clear_samples()
+					var next_scale := snappedf(_resolution.scale, .03125)
+					# Coalesce adjacent upward buckets while streaming. A drop
+					# still gets priority, and the last step always reaches 1:1.
+					var pending := next_scale != _applied_scale
+					if phone and next_scale > _applied_scale and next_scale < 1.:
+						pending = next_scale - _applied_scale >= .0625
+					if pending and Time.get_ticks_msec() - _last_resize_msec >= (260 if next_scale < _applied_scale else 750):
+						_resize_world_view()
 	_last_frame = now
 	var elapsed := float(now - _sample_begin) * .000001
 	if elapsed < 1.0:
@@ -1483,8 +1522,9 @@ func _update_performance() -> void:
 			var stats: JavaScriptObject = JavaScriptBridge.get_interface("document").documentElement.dataset
 			stats.worldWidth = str(_world_view.size.x)
 			stats.worldHeight = str(_world_view.size.y)
-			stats.internalScale = str(_world_view.scaling_3d_scale)
+			stats.internalScale = str(_applied_scale * _world_view.scaling_3d_scale)
 			stats.drawn = str(Engine.get_frames_drawn())
+			stats.drawTimeMs = str(now * .001)
 			stats.drawCalls = str(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 			stats.primitives = str(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 			stats.targetFps = str(_target_fps)
@@ -1747,7 +1787,7 @@ func _update_wind(dt: float) -> void:
 	if shutter:
 		if shutter == city._print and uses_ink():
 			shutter.set_shader_parameter("panel_energy", clampf(player.burst * weight,0.,1.) if not _reduced else 0.)
-		shutter.set_shader_parameter("travel_focus", _focus)
+		if shutter != fx: shutter.set_shader_parameter("travel_focus", _focus)
 		shutter.set_shader_parameter("travel_blur", strength)
 		shutter.set_shader_parameter("travel_samples", 4 if phone or _range_pressure > .23 else 6)
 	fx.set_shader_parameter("calm", player.air_float if not paused else 0.0)
@@ -1782,7 +1822,13 @@ func deploy_city():
 	if nyc:return
 	nyc=preload("res://nyc_runtime.gd").new()
 	player.get_parent().add_child(nyc)
-	nyc.start(self)
+	# The locker and phone may swap the presentation material. Fuse only
+	# once the opaque desktop Citywide viewport becomes the game surface.
+	if _present and not phone and not _world_view.transparent_bg:
+		fx = _present
+		_effects_layer.visible = false
+		fx.set_shader_parameter("ink_opacity", _effects_layer.modulate.a if _vignette else 0.)
+	await nyc.start(self)
 	rifts=nyc.rifts
 	_nyc_bind_settings()
 

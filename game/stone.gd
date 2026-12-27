@@ -24,7 +24,13 @@ func setup(mat,web):
 	for j in COUNT:
 		a.append(layer)
 		slots.append(-1)
+	# These 24 layers are all blank and are not addressed through the
+	# page table until receive() uploads their real mip chains.
+	var browser=JavaScriptBridge.get_interface("window") if OS.has_feature("web") else null
+	var empty_array=browser!=null and browser.smv2EmptyFacade!=null
+	if empty_array:browser.smv2EmptyFacade(COUNT)
 	atlas.create_from_images(a)
+	if empty_array:browser.smv2EmptyFacade(0)
 	mat.set_shader_parameter("detail_tex",atlas)
 	mat.set_shader_parameter("page_table",indices)
 var by_cell={}

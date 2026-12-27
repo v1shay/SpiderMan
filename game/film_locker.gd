@@ -138,6 +138,8 @@ static func develop(menu, material: ShaderMaterial) -> void:
 		ink.material_override.set_shader_parameter("opening_mix",amount)
 	if menu.game._effects_layer:
 		menu.game._effects_layer.modulate.a = amount
+		if menu.game._present and menu.game.fx == menu.game._present:
+			menu.game.fx.set_shader_parameter("ink_opacity",amount if menu.game._vignette else 0.)
 
 func blocked(event):
 	return event is InputEventKey and event.keycode==KEY_V

@@ -8,3 +8,7 @@ __pycache__/
 *.log
 /assets/*.zip
 /assets/*.partial
+
+# Local authoring assets, excluded from public builds
+/assets/Models/
+/assets/Animations/

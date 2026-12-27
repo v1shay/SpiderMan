@@ -116,7 +116,12 @@ func _load_tile(id:int) -> void:
 			var item:Array=shell33(m)
 			var t:=Transform3D(Basis(Vector3.UP,v[j+3]).scaled(Vector3.ONE*(v[j+4]/item[4])),Vector3(v[j],v[j+1],v[j+2]))
 			if deck_traffic and deck_traffic.on_deck(t.origin):continue
-			_add(b,item[0],t)
+			# One owner and transform per prop. Physics can now reject distant
+			# sections of a dense shell before doing any triangle casts.
+			var owner:=b.create_shape_owner(b)
+			b.shape_owner_set_transform(owner,t)
+			for shape in item[0]:
+				b.shape_owner_add_shape(owner,shape)
 			n+=item[1]
 			var top:Vector3=t*item[2]
 			var h:=top.y-t.origin.y
@@ -140,6 +145,31 @@ func _refresh(pos:Vector3) -> void:
 	for cell in active.values():
 		for a:Dictionary in cell[3]:
 			if pos.distance_squared_to(a.point)<84.*84.:_world.sockets.append(a)
+
+# The opening crane already has these packets. Mount its 5x5 safety
+# window in nearest-first order, without publishing a partial socket list.
+# This queue is independent of portal reservations and normal streaming.
+var _opening_tiles:Array[int]=[]
+var _opening_center:=Vector2i.MAX
+func stage_opening(pos:Vector3) -> bool:
+	var here:=Vector2i(floori(pos.x/64.),floori(pos.z/64.))+Vector2i(512,512)
+	if here!=_opening_center:
+		_opening_center=here
+		_opening_tiles.clear()
+		for ring in 3:
+			for x in range(-ring,ring+1):
+				for z in range(-ring,ring+1):
+					if maxi(absi(x),absi(z))!=ring:continue
+					var id:=(here.x+x)*1024+here.y+z
+					if id>=0 and id<_offset.size() and (_offset[id] or facades.has_tile(id) or curb.has_tile(id)):
+						_opening_tiles.append(id)
+	while not _opening_tiles.is_empty():
+		var id:int=_opening_tiles.pop_front()
+		if active.has(id):continue
+		_load_tile(id)
+		# A packet that was late gets retried by the final forced scan.
+		break
+	return _opening_tiles.is_empty()
 
 func update_at(pos:Vector3,force:=false) -> void:
 	var here:=Vector2i(floori(pos.x/64.),floori(pos.z/64.))+Vector2i(512,512)
@@ -243,8 +273,19 @@ func shell33(code:int):
 		if item[-1].is_empty():return null
 		var points:PackedVector3Array=item[-1].to_vector3_array()
 		item[-1]=PackedByteArray()
-		var shape:=ConcavePolygonShape3D.new()
-		shape.backface_collision=true
-		shape.set_faces(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*item[4]),Vector3.ZERO)*points)
-		item[0]=shape
+		points=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*item[4]),Vector3.ZERO)*points
+		# Keep every original triangle, winding and vertex in packet order.
+		# Bound the number of broad-phase entries even for very large vents.
+		var parts:Array[ConcavePolygonShape3D]=[]
+		# The power box grille is a frequent close camera contact.
+		# Only give that shell a finer partition to bound broad-phase cost.
+		var stride:=3*maxi(256,ceili(item[1]/16.0))
+		if _keys[code]=="nyc0646_power_0fd0fd":
+			stride=3*ceili(item[1]/32.0)
+		if item[1]<=500:
+			parts.append(_shape(points))
+		else:
+			for first in range(0,points.size(),stride):
+				parts.append(_shape(points.slice(first,first+stride)))
+		item[0]=parts
 	return item

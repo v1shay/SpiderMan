@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 	<head>
-<script src="bridge.js"></script>
+<script defer src="bridge.js"></script>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>SpiderMan V2 [Developer Beta]</title>
@@ -42,7 +42,7 @@ body {
 	display: grid;
 	place-items: center;
 	background: #000;
-	transition: opacity 320ms ease-in-out;
+	/* The end dissolve follows the video clock, including pauses. */
 }
 
 #intro.leaving {
@@ -607,12 +607,14 @@ html[data-game-scene="departing"] #notes-open {opacity:0;pointer-events:none}
 		window.smv2Failure = function (message) {
 			if (window.smv2Failed) return;
 			window.smv2Failed = true;
+            document.getElementById('intro').getAnimations().forEach(animation=>animation.cancel());
             if (document.pointerLockElement) document.exitPointerLock();
             if(window.smv2Stop38)window.smv2Stop38();
 			var page = document.documentElement;
 			page.dataset.gameScene = 'error';
 			var intro = document.getElementById('intro');
 			intro.classList.remove('leaving');
+			intro.style.removeProperty('opacity');
 			intro.hidden = false;
 			document.getElementById('freefall').pause();
 			document.getElementById('problem').textContent = message;
@@ -643,8 +645,9 @@ wasmHint.as = 'fetch';
 wasmHint.crossOrigin = 'anonymous';
 const compressed33=!phone && typeof DecompressionStream==='function';
 const parts33=/*BOOT_PARTS*/[];
-wasmHint.href=compressed33?'engine-compressed.bin':assetURL(runtimeName+'.wasm');
-if(compressed33)window.engineFetch33=async()=>{
+const nativeWasmTransport=compressed33 && performance.getEntriesByType('navigation')[0]?.serverTiming?.some(t=>t.name==='wasmBr');
+wasmHint.href=nativeWasmTransport?'index.wasm':compressed33?'engine-compressed.bin':assetURL(runtimeName+'.wasm');
+if(compressed33 && !nativeWasmTransport)window.engineFetch33=async()=>{
  try{
   const r=await fetch(wasmHint.href);
   if(!r.ok||!r.body)throw Error('engine download');
@@ -734,7 +737,6 @@ const lowPower = safe || /CrOS/.test(navigator.userAgent) || navigator.deviceMem
 window.smv2LightStart = phone || lowPower;
 window.smv2DeferDetail = phone || lowPower || !!navigator.connection?.saveData;
 window.smv2Presented = false;
-let displayWidth = phone ? (safe?800:lowPower?896:1056) : safe ? 960 : lowPower ? 1280 : 1920;
 function readPreference(key) {
 	try { return localStorage.getItem((phone && key!=='suit'?'smv2.phone.':'smv2.') + key); } catch { return null; }
 }
@@ -750,57 +752,123 @@ function styleName(name) {
 }
 window.smv2Mode = styleName(query.get('mode')) || styleName(readPreference('graphics')) || 'insomniac';
 window.smv2CityStyle = renderModes.indexOf(window.smv2Mode);
-window.smv2Native = query.has('native') ? query.get('native')==='1' : !phone && !safe;
+// The output canvas stays native. Only the gameplay texture can resize.
+function worldBudget(){
+ let scale=1, frames=0, late=0, elapsed=0, clean=0, settle=0, raised=Infinity, hold=0, target=0, stable=1, pressure=false;
+ return (ms,hz,playing)=>{
+   if(!playing || target!==hz || ms>500 || !(ms>0)){
+     frames=late=elapsed=clean=settle=0;pressure=false;
+     if(!playing || target!==hz){scale=stable=1;hold=0;raised=Infinity}
+     target=hz;
+     return scale;
+   }
+   if(settle>0){settle-=ms;return scale}
+   const ratio=ms*hz/1000;
+   frames++;elapsed+=ms;
+   if(ratio>1.29)late++;
+   if(frames<4 || (elapsed<240 && !(late===frames && ratio>1.75)))return scale;
+   const avg=elapsed*hz/(1000*frames);
+   const loaded=late>=2 && late/frames>=.12 && avg>1.08;
+   // A single upload or OS scheduling burst cannot be fixed by allocating
+   // another render target. Confirm mild pressure over two sample windows.
+   // Severe overload and a failed upward probe still respond immediately.
+   if(loaded && (pressure || avg>=1.45 || raised<1500)){
+     pressure=false;
+     if(raised<1500)hold=Math.min(24000,Math.max(4500,hold*2));
+     // Pixel cost is quadratic. Bound each correction and ignore isolated stalls.
+     const step=avg>1.65 ? Math.max(.625,Math.sqrt(.97/avg)) : .94;
+     // First undo a failed probe to the last proven size. A 2x
+     // vsync interval does not imply a 2x increase in pixel cost.
+     scale=raised<1500 ? stable : Math.max(.40625,Math.round(scale*step*32)/32);
+     clean=0;settle=220;raised=Infinity;
+   }else{
+     pressure=loaded;
+     raised+=elapsed;
+     clean=late===0 && avg<1.06 ? clean+elapsed : 0;
+     if(scale<1 && clean>=Math.max(1800,hold)){
+       stable=scale;scale=Math.min(1,scale+.0625);raised=clean=0;settle=300;
+     }
+     // A failed upscale sets raised to Infinity. Only forgive the
+     // failure after a later upscale actually sustains the new size.
+     if(Number.isFinite(raised) && raised>5000 && clean>5000)hold=0;
+   }
+   frames=late=elapsed=0;
+   return scale;
+ };
+}
+const fitWorld=worldBudget();
+const fixedWorld=query.get('fixed')==='1';
+window.smv2WorldScale=1;
+window.smv2Native = true;
 const savedFPS = readPreference('fps');
 const requestedFPS = query.get('fps');
-let preference = safe ? '30' : pacingOptions.includes(requestedFPS) ? requestedFPS :
+let preference = pacingOptions.includes(requestedFPS) ? requestedFPS :
 	(pacingOptions.includes(savedFPS) ? savedFPS : 'auto');
 window.smv2Refresh = 60;
 function selectTarget() {
-	const refresh = window.smv2Refresh;
 	const automatic = preference === 'auto';
-	const ceiling = phone && !safe ? 60 : lowPower ? 30 : refresh;
-	// Auto favors even display intervals. Explicit rates can use fractional cadence.
-	const available = rates.filter(f => f <= refresh && f <= (automatic ? ceiling : Number(preference)));
-	const even = available.filter(f => Math.abs(refresh / f - Math.round(refresh / f)) < .025);
-	const supported = automatic && even.length ? even : available;
-	const target = automatic && (window.smv2Native || (!phone && !lowPower)) ? refresh : (supported[supported.length-1] || 30);
 	window.smv2AutoFPS = automatic;
-	window.smv2TargetFPS = target;
-	const fast = navigator.hardwareConcurrency >= 10;
-	const width = safe ? [704,704,704,704,704] : lowPower ? [960,896,832,768,704] :
-		fast ? [1920,1920,1920,1600,1376] : [1920,1792,1600,1376,1152];
-	window.smv2InitialWorldWidth = window.smv2Native && automatic ? displayWidth : phone ? (safe ? 640 : lowPower ? 752 : [1056,992,960,800,736][rates.indexOf(target)]) : (automatic && !lowPower ? displayWidth : width[rates.indexOf(target)]);
+	window.smv2TargetFPS = automatic ? window.smv2Refresh : Math.min(window.smv2Refresh, Number(preference));
 	document.documentElement.dataset.framePreference = preference;
 }
 selectTarget();
-// Measure during the film, before the engine occupies the main thread.
-let refreshTimer, refreshGeneration = 0;
-window.addEventListener('resize', () => {
- clearTimeout(refreshTimer);
- refreshTimer = setTimeout(measureDisplay, 300);
-});
-function measureDisplay() {
- const generation = ++refreshGeneration;
-	let last = 0;
+// A busy main thread delivers multiples of the display interval. Find the
+// shortest *repeated* interval and check the other samples against it. A
+// single early callback cannot promote a 60 Hz screen to 120 Hz.
+function estimateRefresh(samples) {
+	const ordered = samples.slice().sort((a,b)=>a-b);
+	for (const period of ordered) {
+		if (period < 1 || period > 35) continue;
+		let cluster = ordered.filter(ms=>Math.abs(ms-period)<=period*.065);
+		// Skipped refreshes can leave fewer than five single slots on
+		// either side of a jittered cadence. Require the same alignment test.
+		if (cluster.length < 5) cluster = ordered.filter(ms=>Math.abs(ms-period)<=period*.11);
+		if (cluster.length < 5) continue;
+		const mean = cluster.reduce((a,b)=>a+b,0) / cluster.length;
+		const aligned = ordered.filter(ms=>Math.abs(ms/mean-Math.round(ms/mean)) < .12);
+		if (aligned.length < ordered.length * .75) continue;
+		// The shortest cluster identifies a refresh slot, but averaging just
+		// that cluster biases the estimate high when early and late timestamps
+		// alternate. Measure elapsed time across all plausible short multiples.
+		let slots = 0, elapsed = 0;
+		for (const ms of ordered) {
+			const count = Math.round(ms / mean);
+			if (count < 1 || count > 4 || Math.abs(ms / mean - count) > .32) continue;
+			slots += count;
+			elapsed += ms;
+		}
+		const hz = 1000 * slots / elapsed;
+		const common = [30,45,48,50,60,72,75,80,90,100,120,144,165,180,240,360];
+		const nearest = common.reduce((a,b)=>Math.abs(a-hz)<Math.abs(b-hz)?a:b);
+		return Math.abs(nearest-hz) <= 1 ? nearest : Math.max(30,Math.round(hz));
+	}
+	return 0;
+}
+let refreshTimer, refreshGeneration = 0, measuringRefresh = false;
+function scheduleDisplayCheck() {
+	clearTimeout(refreshTimer);
+	refreshTimer = setTimeout(measureDisplay,300);
+}
+window.addEventListener('resize',scheduleDisplayCheck);
+window.addEventListener('focus',scheduleDisplayCheck);
+document.addEventListener('fullscreenchange',scheduleDisplayCheck);
+function measureDisplay(retries=2) {
+	clearTimeout(refreshTimer);
+	const generation = ++refreshGeneration;
+	measuringRefresh = true;
+	let last = null;
 	const samples = [];
 	function sample(now) {
 		if (generation !== refreshGeneration || document.hidden) return;
-		if (last && now > last) samples.push(now-last);
+		if (last !== null && now > last) samples.push(now-last);
 		last = now;
 		if (samples.length < 24) return requestAnimationFrame(sample);
-		samples.sort((a,b)=>a-b);
-		const median = samples[12];
-		const steady = samples.filter(ms=>ms>=median*.81 && ms<=median*1.19);
-		if(steady.length<14){
-            if (!document.hidden && !window.smv2Presented && generation<5)
-              refreshTimer=setTimeout(()=>{if(generation===refreshGeneration)measureDisplay()},400);
-            return;
-        }
-		const hz = 1000 * steady.length / steady.reduce((a,b)=>a+b,0);
-		const common = [30,45,48,50,60,72,75,80,90,100,120,144,165,180,240,360];
-		const nearest = common.reduce((a,b)=>Math.abs(a-hz)<Math.abs(b-hz)?a:b);
-		const refresh = Math.abs(nearest-hz) <= 2 ? nearest : Math.max(30, Math.round(hz));
+		measuringRefresh = false;
+		const refresh = estimateRefresh(samples);
+		if (!refresh) {
+			if (retries) refreshTimer=setTimeout(()=>measureDisplay(retries-1),400);
+			return;
+		}
 		if (refresh !== window.smv2Refresh) {
 			window.smv2Refresh = refresh;
 			selectTarget();
@@ -826,6 +894,8 @@ if ((!lowPower || (window.smv2Native && !phone && !safe)) && (preference === 'au
 // Opt-in local capture for machines whose GPU isn't available to the test runner.
 function nativeCapture(){
  const entries=new Float64Array(36000), samples=[];
+ const audit=window.smv2PixelAudit={frames:0, mismatches:0, firstMismatch:null};
+ let gl;
  let cursor=0, next=0;
  addEventListener("keydown", e=>{
   if(e.code!=="KeyY"||!e.altKey||!e.shiftKey||e.repeat)return;
@@ -833,21 +903,33 @@ function nativeCapture(){
   const times=[];
   for(let i=Math.max(0,cursor-entries.length);i<cursor;i++)times.push(entries[i%entries.length]);
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({times,samples})],{type:"application/json"}));
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({times,samples,audit,renderer:window.smv2GPU,
+    marks:performance.getEntriesByType('mark').map(e=>[e.name,e.startTime])})],{type:"application/json"}));
   a.download="native-frames.json";
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1500);
  },true);
  return function(now){
   const d=document.documentElement.dataset;
-  if(d.gameScene!=="game"||document.hidden)return;
+  if(!window.smv2Presented||document.hidden)return;
   entries[cursor++%entries.length]=now;
-  if(now<next)return;
+  const c=gameCanvas;
+  gl ||= c.getContext('webgl2');
+  const rect=c.getBoundingClientRect();
+  const w=observedPixels?.inlineSize ?? Math.round(rect.width*devicePixelRatio);
+  const h=observedPixels?.blockSize ?? Math.round(rect.height*devicePixelRatio);
+  const gpuWidth=gl?.drawingBufferWidth, gpuHeight=gl?.drawingBufferHeight;
+  const mismatch = !w || !h || w!==c.width || h!==c.height || w!==gpuWidth || h!==gpuHeight ||
+   w!==+d.worldWidth || h!==+d.worldHeight || +d.internalScale!==1;
+  audit.frames++;
+  if(mismatch) audit.mismatches++;
+  if(now<next && (!mismatch || audit.firstMismatch))return;
   next=now+1000;
-  const c=document.getElementById('canvas');
-  samples.push({now,width:c.width,height:c.height,dpr:devicePixelRatio,refresh:window.smv2Refresh,
+  samples.push({now,scene:d.gameScene,expected:[w,h],gpu:[gpuWidth,gpuHeight],
+   css:[rect.width,rect.height],width:c.width,height:c.height,dpr:devicePixelRatio,refresh:window.smv2Refresh,
    target:window.smv2TargetFPS,worldWidth:d.worldWidth,worldHeight:d.worldHeight,scale:d.internalScale,
    drawn:d.drawn,fps:d.renderFps,p95:d.renderP95,submission:d.submissionMs,calls:d.drawCalls,primitives:d.primitives});
+  if(mismatch && !audit.firstMismatch)audit.firstMismatch=samples.at(-1);
   if(samples.length>600)samples.shift();
  }
 }
@@ -877,6 +959,37 @@ function trackTargets(gl){
  const invalidate=obj=>{if(obj&&attached.has(obj))for(const fb of attached.get(obj))valid.delete(fb)}
  for(const k of ['texImage2D','texImage3D','texStorage2D','texStorage3D','copyTexImage2D','compressedTexImage2D','compressedTexImage3D','generateMipmap'])
   hook(k,t=>invalidate(bindings[unit]?.[t>=34069&&t<=34074?34067:t]))
+ // WebGL zero-initializes a null allocation. Only during stone.setup's
+ // synchronous creation of the blank facade cache, elide its redundant
+ // 32 MiB in layer writes. Never change regular updates or other arrays.
+ let finishFacade;
+ window.smv2EmptyFacade = count => {
+   finishFacade?.();
+   if (!count || gl.isContextLost()) return;
+   const image = gl.texImage3D, upload = gl.texSubImage3D;
+   const fresh = new Map();
+   gl.texImage3D = function(t,level,internal,w,h,n,border,format,type,pixels) {
+     image.apply(gl,arguments);
+     const texture = bindings[unit]?.[t];
+     if (t!==gl.TEXTURE_2D_ARRAY || !texture) return;
+     if (pixels===null && internal===gl.RGBA8 && n===count && w===h && w===(512>>level))
+       fresh.set(level,texture);
+     else fresh.delete(level);
+   };
+   gl.texSubImage3D = function(t,level,x,y,z,w,h,n,format,type) {
+     if (t===gl.TEXTURE_2D_ARRAY && x===0 && y===0 && z>=0 && z<count && n===1 &&
+         w===h && w===(512>>level) && format===gl.RGBA && type===gl.UNSIGNED_BYTE &&
+         fresh.has(level) && fresh.get(level)===bindings[unit]?.[t]) return;
+     return upload.apply(gl,arguments);
+   };
+   const restore = finishFacade = () => {
+     if (finishFacade!==restore) return;
+     gl.texImage3D=image;
+     gl.texSubImage3D=upload;
+     finishFacade=null;
+   };
+   queueMicrotask(restore);
+ };
  for(const k of ['texParameteri','texParameterf'])hook(k,(t,p)=>{if(p===gl.TEXTURE_BASE_LEVEL||p===gl.TEXTURE_MAX_LEVEL)invalidate(bindings[unit]?.[t])})
  hook('bindRenderbuffer',(_,v)=>rb=v)
  hook('renderbufferStorage',()=>invalidate(rb))
@@ -1002,7 +1115,7 @@ function trackTargets(gl){
  gl.canvas.addEventListener('webglcontextrestored',()=>caps38.clear())
  // Only skip consecutive identical setters for unchanged context state.
  // The combined variants overlap separate RGB/alpha or stencil setters.
- for(const name of ['viewport','scissor','depthMask','depthFunc','frontFace','cullFace','colorMask','polygonOffset','clearColor','clearDepth','clearStencil','blendColor']){
+ for(const name of ['polygonOffset','clearColor','clearDepth','clearStencil','blendColor']){
    const raw=gl[name]
    let valid=false,a,b,c,d
    gl[name]=function(x,y,z,w){
@@ -1020,26 +1133,106 @@ function trackTargets(gl){
 const requestContext=gameCanvas.getContext.bind(gameCanvas)
 gameCanvas.getContext=(k,o)=>k==='webgl2'?trackTargets(requestContext(k,o)):requestContext(k,o)
 
+// Opt in separately. Driver timing can perturb pacing and is not a GPU %.
+// Retire queries in issue order, never read a pending result or block on a fence.
+function gpuCapture(){
+ const stats=window.smv2GPU={status:'waiting',invalid:0,busy:0,frames:[],stalls:[]};
+ const free=[],pending=[];
+ let gl,ext,seq=0;
+ function append(list,row,max){
+   if(list.length>=max)list.shift();
+   list.push(row);
+ }
+ return function timedFrame(fn,t){
+   if(!gl){
+     gl=gameCanvas.getContext('webgl2');
+     if(!gl)return fn(t);
+     ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+     stats.status=ext?'active':'unsupported';
+   }
+   const scene=document.documentElement.dataset.gameScene;
+   let q;
+   if(ext && ++seq%12===0 && !gl.isContextLost()){
+     if(gl.getParameter(ext.GPU_DISJOINT_EXT)){
+       stats.invalid+=pending.length;
+       while(pending.length)free.push(pending.pop().q);
+     }
+     while(pending.length && gl.getQueryParameter(pending[0].q,gl.QUERY_RESULT_AVAILABLE)){
+       const item=pending.shift();
+       const ms=gl.getQueryParameter(item.q,gl.QUERY_RESULT)/1e6;
+       append(stats.frames,{scene:item.scene,t:item.t,gpuMs:ms,cpuMs:item.cpu},3000);
+       free.push(item.q);
+     }
+     if(pending.length<4 && !gl.getQuery(ext.TIME_ELAPSED_EXT,gl.CURRENT_QUERY)){
+       q=free.pop() || gl.createQuery();
+       if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q);
+     }else stats.busy++;
+   }
+   const start=performance.now();
+   try{return fn(t)}
+   finally{
+     const cpu=performance.now()-start;
+     if(q){
+       gl.endQuery(ext.TIME_ELAPSED_EXT);
+       pending.push({q,t,scene,cpu});
+     }
+     if(cpu>1000/(window.smv2Refresh||60))append(stats.stalls,{scene,t,cpu},300);
+   }
+ };
+}
+
 function installFramePacing() {
-	const record = query.get("timings")==="1" ? nativeCapture() : null;
+    const measureGPU=query.get('gpu')==='1'?gpuCapture():null;
+	if (canvasDirty) resizeGameCanvas();
+	const record = measureGPU || query.get("timings")==="1" ? nativeCapture() : null;
 	const request = window.requestAnimationFrame.bind(window);
 	let runner = null, rate = 0, phase = 0, previousRefresh = null, last = null;
+	let fastIntervals = 0, nextCheck = 0;
 	function runFrame(now) {
-		if (record) record(now);
+		if (canvasDirty) resizeGameCanvas();
 		// Use delivered refresh intervals for scaling. A long physics tick
 		// can shift process() inside a frame without losing a refresh.
 		window.smv2FrameInterval = last === null ? 0 : (now - last) * .001;
 		last = now;
-		return runner(now);
+        if(!fixedWorld) window.smv2WorldScale=fitWorld(window.smv2FrameInterval*1000,
+          window.smv2TargetFPS,document.documentElement.dataset.gameScene==='game');
+		const result = measureGPU ? measureGPU(runner,now) : runner(now);
+		if (record) record(now);
+		return result;
 	}
+	let suspended = false;
+	document.addEventListener('visibilitychange', () => {
+		phase = 0;
+		previousRefresh = last = null;
+		// A browser may already have a callback pending when it suspends rAF.
+		if (!document.hidden && suspended) {
+			suspended = false;
+			request(onRefresh);
+		}
+	});
 	function onRefresh(now) {
+		if (document.hidden) {
+			suspended = true;
+			return;
+		}
+		suspended = false;
+		// A monitor move with unchanged dimensions and DPR may emit no
+		// resize. Re-probe when sustained callbacks beat the previous rate.
+		// Never infer a lower refresh from a late gameplay frame.
+		const hz = window.smv2Refresh;
+		const first = previousRefresh === null;
+		const elapsed = first ? 0 : now - previousRefresh;
+		previousRefresh = now;
+		fastIntervals = elapsed > 0 && elapsed * hz < 950 ? fastIntervals + 1 : 0;
+		if (fastIntervals >= 6 && !measuringRefresh && now >= nextCheck) {
+			nextCheck = now + 3000;
+			fastIntervals = 0;
+			measureDisplay();
+		}
 		if (!rate) return runFrame(now);
 		// Count refresh slots, not elapsed nominal milliseconds. Even a
 		// small 60.003 vs 60 Hz offset used to insert periodic 50 ms frames.
-		const hz = window.smv2Refresh;
-		const slots = Math.max(1, Math.round((now - previousRefresh) * hz / 1000));
-		const first = previousRefresh === null;
-		previousRefresh = now;
+		const slots = Math.max(1, Math.round(elapsed * hz / 1000));
 		if (!first) {
 			phase += slots * rate;
 			if (phase < hz) {
@@ -1061,7 +1254,7 @@ function installFramePacing() {
 		return request(callback);
 	};
 	window.smv2PaceFrames = (fps) => {
-		rate = runner && !(window.smv2Native && window.smv2AutoFPS) && fps < window.smv2Refresh ? fps : 0;
+		rate = runner && !window.smv2AutoFPS && fps < window.smv2Refresh ? fps : 0;
 		phase = 0;
 		previousRefresh = null;
 		last = null;
@@ -1070,16 +1263,24 @@ function installFramePacing() {
 	};
 }
 
-// Only the 3D viewport may adapt. Keep HUD pixels at device scale.
+// Fractional browser zoom can make rounded innerWidth * DPR disagree
+// with the physical content box. Only change a backing dimension if it
+// actually changed. Writing either dimension clears the WebGL buffer.
 window.smv2PhoneBudget = () => {};
+let canvasDirty = false, observedPixels = null;
 function resizeGameCanvas() {
+	canvasDirty = false;
 	const scale = devicePixelRatio || 1;
-	const width = Math.max(1, Math.round(innerWidth * scale));
-	const height = Math.max(1, Math.round(innerHeight * scale));
-	if (gameCanvas.width !== width || gameCanvas.height !== height) {
-		gameCanvas.width = width;
-		gameCanvas.height = height;
-	}
+	const box = observedPixels || gameCanvas.getBoundingClientRect();
+	const width = observedPixels ? box.inlineSize : Math.round(box.width * scale);
+	const height = observedPixels ? box.blockSize : Math.round(box.height * scale);
+	if (!width || !height) return;
+	if (gameCanvas.width !== width) gameCanvas.width = width;
+	if (gameCanvas.height !== height) gameCanvas.height = height;
+}
+function invalidateCanvas() {
+	observedPixels = null;
+	canvasDirty = true;
 }
 // Keep controls in the browser so text and edges stay sharp at any 3D scale.
 const settings = document.getElementById('settings');
@@ -1403,7 +1604,7 @@ function updatePanel() {
 	const target = preference==='auto' ? liveRate : window.smv2TargetFPS;
 	const hz = window.smv2Refresh;
 	fpsNote.textContent = Number(preference)>hz ? 'This display is running at '+hz+' Hz. The current target is '+target+' FPS.' :
-		window.smv2Native ? 'Native resolution · '+hz+' Hz display. Auto follows your display.' : 'Adaptive resolution. Lower FPS favors detail. Higher FPS favors motion.';
+		(fixedWorld?'Native resolution · ':'Adaptive 3D · ')+hz+' Hz display. Auto follows your display.';
 }
 window.smv2CitySky = (sky,weather,tempo) => {
 	Object.assign(choices,{sky,weather,skyTempo:tempo});
@@ -1655,10 +1856,19 @@ window.addEventListener('keydown',event=>{
 	event.stopImmediatePropagation();
 },true);
 resizeGameCanvas();
-addEventListener('resize', resizeGameCanvas);
+addEventListener('resize', invalidateCanvas);
+// ResizeObserver runs after rAF. Defer mutations until the next game
+// submission so this callback cannot erase an already-drawn frame.
+const canvasObserver = new ResizeObserver(([entry])=>{
+	observedPixels = entry.devicePixelContentBoxSize?.[0] || null;
+	canvasDirty = true;
+});
+if (typeof ResizeObserverEntry !== 'undefined' && 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype)
+	canvasObserver.observe(gameCanvas,{box:'device-pixel-content-box'});
+else canvasObserver.observe(gameCanvas);
 function watchDensity(){
  matchMedia('(resolution: '+devicePixelRatio+'dppx)').addEventListener('change',()=>{
-   resizeGameCanvas(); watchDensity();
+   invalidateCanvas(); scheduleDisplayCheck(); watchDensity();
  },{once:true});
 }
 watchDensity();
@@ -1697,6 +1907,14 @@ async function download(url, receive, reset, gzipped=false) {
 				priority: receive && !compressed33 ? 'high' : 'auto', cache:attempt ? 'reload' : 'default'});
 			if (!response.ok) throw Error('HTTP ' + response.status);
 			beat();
+			// Whole-file downloads (including the opening suit) may take
+			// longer than 18s on a shared link. Only abort a stalled stream.
+			if (!receive && response.body && typeof TransformStream==='function') {
+				const live = response.body.pipeThrough(new TransformStream({
+					transform(chunk,sink){beat();sink.enqueue(chunk)}
+				}));
+				return await new Response(live).arrayBuffer();
+			}
 			if (!receive || (!gzipped && !response.body)) {
 				const data = await response.arrayBuffer();
 				if (!receive) return data;
@@ -1726,13 +1944,39 @@ async function download(url, receive, reset, gzipped=false) {
 }
 const approach = new Map();
 const packs39={"boot33-1efdf73d465fdbf29b35.pck": [6046954, "1efdf73d465fdbf29b35422ccb427054a9ac82a3b10c1546441d3501b80eb723"], "boot33-261167adc540a26c8b31.pck": [9060000, "261167adc540a26c8b31533e4f4bd46170420e63ce3adad6c282d4e87c04ed2d"], "boot33-3cb1d8020663f12fa2fe.pck": [8116178, "3cb1d8020663f12fa2fe73988a42eb2ee545d7e684a11aa864edc5e7c8c8eb03"], "street34-index.pck": [9994696, "f0b307f2339c25ce26bb058c299d567e9e0625f8e4981ca28793939d0c15c5ef"], "street34-index.phone.pck": [9994696, "f0b307f2339c25ce26bb058c299d567e9e0625f8e4981ca28793939d0c15c5ef"]};
+const compressedPacks=/*COMPRESSED_PACKS*/{};
+// Large packs can take longer than 18 seconds on broadband. Abort only
+// a silent connection, not an advancing response that would restart raw.
+async function earlyPack(part, wire=compressedPacks[part]) {
+ if (!wire || typeof DecompressionStream !== 'function' || typeof TransformStream !== 'function')
+   return download(part);
+ const controller=new AbortController();
+ let timer;
+ function beat(){
+   clearTimeout(timer);
+   timer=setTimeout(()=>controller.abort(),18000);
+ }
+ try {
+   beat();
+   const response=await fetch(assetURL(wire),{signal:controller.signal});
+   if (!response.ok || !response.body) throw Error('Early city pack unavailable');
+   const progress=new TransformStream({
+     transform(chunk,sink){beat();sink.enqueue(chunk)}
+   });
+   return await new Response(response.body.pipeThrough(progress)
+     .pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ } catch {
+   controller.abort();
+   return download(part);
+ } finally {clearTimeout(timer)}
+}
 async function fetchPack(part){
  
  const pending=approach.get(part)
  approach.delete(part)
  const spec=packs39[part]
  for(let attempt=0;attempt<2;attempt++){
-   const data=(!attempt&&pending&&await pending)||await download(part)
+   const data=(!attempt&&pending&&await pending)||await (attempt ? download(part) : earlyPack(part))
    if(!spec)return data
    if(data.byteLength!==spec[0])continue
    if(globalThis.crypto?.subtle){
@@ -1821,12 +2065,10 @@ window.smv2FetchPack = function (part, path, finished) {
 	root.dataset.intro = film;
 	const cast = {glitch:'iron_spider', ballistic:'battle_pass', stealth:'future_foundation'};
 	const firstSuit = phone && safe ? '' : cast[film] || (personalized ? suit : '');
-	root.dataset.gameScene = 'intro';
-	const connection = navigator.connection;
-	const constrained = () => connection?.saveData || connection?.downlink < 5 ||
-		['slow-2g','2g','3g'].includes(connection?.effectiveType);
-	let lightFilm = false;
-	const filmURL = () => assetURL(folder + film + (lightFilm ? '-light.mp4' : '-full.mp4'));
+	const openingSuit = firstSuit || (film === 'snow' ? 'final_swing' : film === 'storm' ? 'tasm1' : film === 'rail' ? 'web_shadows' : '');
+    root.dataset.filmSuit=openingSuit;
+    root.dataset.gameScene = 'intro';
+	const filmURL = () => assetURL(folder + film + '-full.mp4');
 	// Freefall fades up from black. Showing the bright gallery thumbnail
 	// first makes the chrome flash twice while the browser starts decoding.
 	const frame = document.getElementById('intro-frame');
@@ -1837,6 +2079,26 @@ window.smv2FetchPack = function (part, path, finished) {
 	}
 	let ready = false, finished = false, handingOff = false, snowIdle = null;
 	let lastTime = 0, lastFrame = performance.now(), lastProgress = lastFrame;
+	let suspendedFilm = null;
+	let playAttempt = 0;
+	function filmVisibility() {
+		if (finished) return;
+		lastProgress = lastFrame = performance.now();
+		if (document.hidden) {
+			const active = snowIdle || video;
+			if (!active.paused && !active.ended) {
+				suspendedFilm = active;
+				++playAttempt; // Ignore the AbortError from pausing an in-flight play().
+				active.pause();
+			}
+		} else if (suspendedFilm) {
+			const active = suspendedFilm;
+			suspendedFilm = null;
+			if (active === video) replay();
+			else if (active === snowIdle) active.play().catch(() => {});
+		}
+	}
+	document.addEventListener('visibilitychange', filmVisibility);
 	let percent = 0;
 	const meter=document.createElement('span');
 	if(phone){
@@ -1865,18 +2127,22 @@ window.smv2FetchPack = function (part, path, finished) {
 	function handoff() {
 		if (!ready || !finished || handingOff || window.smv2Failed) return;
 		handingOff = true;
+        dissolve?.cancel();
+        cameraMove?.cancel();
 		try {
 			performance.mark("city38-locker-reveal");
-        window.smv2RevealLocker();
+			window.smv2RevealLocker();
 			window.smv2Presented = true;
 			if(phone) try {sessionStorage.removeItem(bootKey)} catch {}
 			root.dataset.gameScene = 'locker';
             requestAnimationFrame(()=>requestAnimationFrame(()=>performance.mark('locker39-paint-boundary')));
 			lockerNotes();
 			intro.classList.add('leaving');
+			intro.style.removeProperty('opacity');
 			gameCanvas.focus({preventScroll:true});
 			clearInterval(watch);
-			setTimeout(() => {
+			// Release film-only buffers after the first uncovered paint opportunity.
+			requestAnimationFrame(() => requestAnimationFrame(() => {
 				if (!window.smv2Failed) intro.hidden = true;
 				if (snowIdle) {
 					snowIdle.pause();
@@ -1890,12 +2156,15 @@ window.smv2FetchPack = function (part, path, finished) {
                 video.srcObject=null;
                 video.preload='none';
 				video.load();
-			}, 360);
+			}));
 		} catch (e) { fail(e); }
 	}
 	function finish() {
 		if (finished) return;
 		finished = true;
+		document.removeEventListener('visibilitychange', filmVisibility);
+		suspendedFilm = null;
+		if (snowIdle) snowIdle.pause();
 		video.pause();
 		document.getElementById('intro-actions').hidden = true;
 		if (video.error || video.readyState < 2) video.classList.remove('playing');
@@ -1911,26 +2180,16 @@ window.smv2FetchPack = function (part, path, finished) {
 		if (finished) return;
 		play.hidden = true;
 		lastFrame = performance.now();
-		try { video.play().catch(blocked); } catch { blocked(); }
+		if (document.hidden) { suspendedFilm = video; return; }
+		const attempt = ++playAttempt;
+		try {
+			video.play().catch(() => { if (attempt === playAttempt) blocked(); });
+		} catch { blocked(); }
 	}
 	function fail(error) {
 		clearInterval(watch);
 		console.error(error);
 		window.smv2Failure(error.message || 'The game could not start. Please retry.');
-	}
-	// Switch at most once. Preserve playback position and never start a
-	// second transfer for a healthy film, an autoplay block or a ready UI.
-	function lighterFilm() {
-		if (window.smv2Native || lightFilm || safe || ready || finished || !play.hidden) return false;
-		const resume = video.currentTime;
-		lightFilm = true;
-		lastTime = 0;
-		video.addEventListener('loadedmetadata', () => {
-			if (!finished && resume > 0 && resume < video.duration) video.currentTime = resume;
-		},{once:true});
-		video.src = filmURL();
-		replay();
-		return true;
 	}
 	const watch = setInterval(() => {
 		const now = performance.now();
@@ -1939,12 +2198,6 @@ window.smv2FetchPack = function (part, path, finished) {
 		if (video.currentTime > lastTime) {
 			lastTime = video.currentTime;
 			lastFrame = now;
-		}
-		if (phone && !lightFilm && !ready && !finished && !video.paused) {
-			const stats = video.getVideoPlaybackQuality?.();
-			const dropping = stats && stats.totalVideoFrames >= 60 &&
-				stats.droppedVideoFrames > stats.totalVideoFrames * .18;
-			if (dropping || (video.readyState < 3 && now-lastFrame > (constrained() ? 1100 : 2500))) lighterFilm();
 		}
 		if (ready && !finished && video.currentSrc && now-lastFrame > 6500) finish();
 		if (phone && !ready && !safe && now-lastProgress > 26000) {
@@ -1978,53 +2231,53 @@ window.smv2FetchPack = function (part, path, finished) {
 			lastFrame = performance.now();
 		}
 		if (snowIdle) finish();
-		if (video.error || video.ended || !play.hidden || (video.currentSrc && video.readyState>=2 && performance.now()-lastFrame>5000)) finish();
+		if (video.error || video.ended || !play.hidden || (!document.hidden && video.currentSrc && video.readyState>=2 && performance.now()-lastFrame>5000)) finish();
 		if (!finished) {
 			skip.disabled = false;
 			skip.hidden = false;
 		}
 		handoff();
 	},{once:true});
-	// The native locker is 16:10, the film is scope. Ease the photographed
-	// crane grip onto the live camera mark as the rider reaches the tower.
-	// Follow the media clock so buffering and looping can't desync the move.
-	function dock(time) {
-		if (finished) return;
-		// Start relative to the last grip so upstream action can change length.
-		if (!Number.isFinite(video.duration)) return;
-		const u = Math.min(1, Math.max(0, (time - (video.duration - 1.34)) / 1.31));
-		if (u > 0 && video.videoHeight) {
-			const k = u*u*(3-2*u);
-			if (!video.style.transform) video.parentElement.style.background = '#060711';
-			const aspect = video.videoWidth / video.videoHeight;
-			const filmHeight = Math.min(innerHeight,innerWidth/aspect);
-			const stageHeight = Math.min(innerHeight,innerWidth/1.6);
-			const centered = film === 'storm' || film === 'fall';
-			const zoom = (centered ? 1 : .983)*stageHeight/filmHeight;
-			const dx = centered ? 0 : (.38*1.6 - .33*aspect*.983)*stageHeight;
-			video.style.transform = 'translate('+k*dx+'px,'+(centered ? 0 : .002*k*stageHeight)+'px) scale('+(1+k*(zoom-1))+')';
-		} else if (video.style.transform) video.style.transform = '';
-	}
-	if (['fall','rail','storm','snow'].includes(film) && !safe) {
-		if (video.requestVideoFrameCallback) {
-			// Until the last approach the scope shot has no browser-side camera
-			// move. Keep it entirely on the compositor during engine startup.
-			let tracking = false;
-			const follow = (_, frame) => {
-				if (finished) return;
-				dock(frame.mediaTime);
-				if (video.currentTime >= video.duration - 2) video.requestVideoFrameCallback(follow);
-				else tracking = false;
-			};
-			video.addEventListener('timeupdate', () => {
-				if (tracking || finished || !Number.isFinite(video.duration)) return;
-				if (video.currentTime >= video.duration - 2) {
-					tracking = true;
-					video.requestVideoFrameCallback(follow);
-				} else if (video.style.transform) dock(video.currentTime);
-			});
-		} else video.addEventListener('timeupdate', () => dock(video.currentTime));
-	}
+    // Animate the scope-to-locker move on the compositor. Reconcile with
+    // the media clock on actual playback changes, never on every decoded frame.
+    // cubic-bezier(1/3,0,2/3,1) is the same smoothstep as the camera path.
+    let cameraMove, dissolve, stalled=false;
+    function syncDock(){
+      if(finished || safe || !video.videoHeight || !Number.isFinite(video.duration))return;
+      const aspect=video.videoWidth/video.videoHeight;
+      const filmHeight=Math.min(innerHeight,innerWidth/aspect);
+      const stageHeight=Math.min(innerHeight,innerWidth/1.6);
+      const centered=film==='storm'||film==='fall';
+      const zoom=(centered?1:.983)*stageHeight/filmHeight;
+      const dx=centered?0:(.38*1.6-.33*aspect*.983)*stageHeight;
+      const dy=centered?0:.002*stageHeight;
+      const timing={fill:'forwards',easing:'cubic-bezier(.333333,0,.666667,1)'};
+      if(!cameraMove){
+        cameraMove=video.animate([
+          {transform:'translate3d(0,0,0) scale(1)'},
+          {transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+zoom+')'}
+        ],{...timing,delay:Math.max(0,video.duration*1000-1340),duration:1310});
+      }
+      if(ready && !dissolve && !window.smv2Failed && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        dissolve=intro.animate([{opacity:1},{opacity:0}],
+          {...timing,delay:Math.max(0,video.duration*1000-320),duration:320});
+      }
+      for(const motion of [cameraMove,dissolve]){
+        if(!motion)continue;
+        motion.currentTime=video.currentTime*1000;
+        motion.playbackRate=video.playbackRate;
+        if(video.paused || video.ended || stalled)motion.pause();
+        else if(motion.playState!=='finished')motion.play();
+      }
+    }
+    video.addEventListener('playing',()=>{stalled=false;syncDock()});
+    video.addEventListener('waiting',()=>{stalled=true;syncDock()});
+    for(const name of ['pause','seeked','ratechange'])video.addEventListener(name,syncDock);
+    addEventListener('resize',()=>{
+      if(!cameraMove || finished)return;
+      cameraMove.cancel();cameraMove=null;syncDock();
+    });
+    addEventListener('smv2-ready',syncDock,{once:true});
 	video.addEventListener('playing', () => {
 		if (finished) { video.pause(); return; }
 		lastFrame = performance.now();
@@ -2033,8 +2286,8 @@ window.smv2FetchPack = function (part, path, finished) {
 	});
 	// Hold the final pose on a slow transfer. Never restart the entire film.
 	video.addEventListener('ended', () => {
-		if (film === 'storm') dock(video.duration);
-		if (ready || finished || film !== 'snow') return finish();
+		syncDock();
+        if (ready || finished || film !== 'snow') return finish();
 		// Stay on the pole if startup outlasts the film. Keep the last full
 		// frame underneath until the optional idle produces a decoded frame.
 		if (film === 'snow') {
@@ -2048,11 +2301,12 @@ window.smv2FetchPack = function (part, path, finished) {
 			},{once:true});
 			video.after(idle);
 			idle.src = assetURL(filmRoot + 'snow-idle.mp4');
-			idle.play().catch(() => {}); // The original frame stays visible.
+			if (document.hidden) suspendedFilm = idle;
+			else idle.play().catch(() => {}); // The original frame stays visible.
 			return;
 		}
 	});
-	video.addEventListener('error',() => { if (!lighterFilm()) finish(); });
+	video.addEventListener('error',finish);
 	play.onclick = replay;
 	skip.onclick = () => { if (ready) finish(); };
 	addEventListener('keydown',event => {
@@ -2067,27 +2321,41 @@ window.smv2FetchPack = function (part, path, finished) {
 	if (!safe) {
 		video.muted = true;
 		if (!phone || film === 'rail' || film === 'storm' || film === 'snow') {
-			const initialLight = lightFilm;
 			let started = false;
 			const start = () => {
-				if (started || finished || lightFilm !== initialLight) return;
+				if (started || finished) return;
 				started = true;
 				replay();
 			};
 			video.addEventListener('canplay', () => {
-				if (started || finished || lightFilm !== initialLight) return;
+				if (started || finished) return;
 				video.style.transition = 'none';
 				video.classList.add('playing');
 				// Let the first frame reach the compositor and accumulate a
 				// short lead over the concurrent pack and WebAssembly requests.
 				const deadline = performance.now() + (phone ? 720 : 950);
-				function bufferedStart() {
+				let previous;
+				function bufferedStart(stamp) {
 					if (started || finished) return;
 					const ranges = video.buffered;
-					if ((ranges.length && ranges.end(0) >= (phone ? 2.5 : Math.min(video.duration,2.5))) || performance.now() >= deadline) start();
-					else setTimeout(bufferedStart,40);
+					const period = stamp - previous;
+					previous = stamp;
+					if ((!ranges.length || ranges.end(0) < Math.min(video.duration,2.5)) &&
+							performance.now() < deadline) {
+						requestAnimationFrame(bufferedStart);
+						return;
+					}
+					// Starting at the beginning of a refresh can make the decoder
+					// advance two source frames before presentation #2. Start the
+					// media clock in the latter half of the refresh instead. No
+					// changes to playbackRate, source timestamps or subsequent frames.
+					const interval = period >= 3 && period <= 24 ? period : 1000/window.smv2Refresh;
+					setTimeout(start, Math.max(0, stamp + .72 * interval - performance.now()));
 				}
-				requestAnimationFrame(bufferedStart);
+				requestAnimationFrame(stamp => {
+					previous = stamp;
+					requestAnimationFrame(bufferedStart);
+				});
 			},{once:true});
 			// Some mobile browsers ignore preload until play() is called.
 			if(phone){
@@ -2102,15 +2370,18 @@ window.smv2FetchPack = function (part, path, finished) {
 			replay();
 		}
 	} else finish();
-	window.beginMidtown(film);
+	// The map bridge is needed by the first Godot scene, not video decode.
+	// Its deferred script runs before DOMContentLoaded.
+	const bridgeReady = window.beginMidtown ? Promise.resolve() :
+		new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
     for(const event of ['smv2-ready','smv2-play'])addEventListener(event,()=>performance.mark('city38-'+event),{once:true});
 
 	// A failed film never blocks script, WebAssembly, or pack loading.
 	try {
 		performance.mark('film39-selected')
-        if(!finished && !safe && video.readyState<2){
+        if(!finished && !safe && video.paused){
           await new Promise(resolve=>{
-            const events=['loadeddata','error','abort','playing']
+            const events=['playing','error','abort']
             const done=()=>{
               clearTimeout(timeout)
               for(const name of events)video.removeEventListener(name,done)
@@ -2124,7 +2395,29 @@ window.smv2FetchPack = function (part, path, finished) {
         }
         performance.mark('film39-engine-transfer')
         document.head.appendChild(loaderHint)
-        document.head.appendChild(wasmHint)
+        // The film, WASM and five simultaneous pack transfers used to divide
+        // a slow connection seven ways. Reserve the decoder's lead first.
+        async function filmLead(fraction) {
+          if (safe || phone || finished || video.error || !video.currentSrc) return;
+          const deadline=performance.now()+6500;
+          while (!finished && !video.error && !video.ended && performance.now()<deadline) {
+            const ranges=video.buffered;
+            if (ranges.length && ranges.end(0)>=video.duration*fraction-.05) break;
+            await new Promise(done=>setTimeout(done,60));
+          }
+        }
+        const filmStart=performance.now();
+        await filmLead(.22);
+        // Keep high bitrate openings ahead of competing transfers.
+        // On fast links use the buffered runway for overlapping engine transfer.
+        // On slow links protect short 60 fps films before starting WASM.
+        if(video.duration && video.duration<16) await filmLead(.98);
+        const leadTime=performance.now()-filmStart;
+        // A short high-bitrate film can saturate the link on its own.
+        // Do not add an engine and a suit stream until it has headroom.
+        if (leadTime>video.duration*85) await filmLead(.94);
+        const fastFilm=leadTime<400;
+        document.head.appendChild(wasmHint);
         const executable = GODOT_CONFIG.executable;
 		const mainPack = executable+'.pck';
 		let wasm = 0, city = 0;
@@ -2132,8 +2425,7 @@ window.smv2FetchPack = function (part, path, finished) {
 		const mobileBytes = 18768930;
 		const compact = phone && mobileBytes && (typeof DecompressionStream==='function' || privateChunks);
 		const packRoot = 'packs-a026391/';
-		const openingSuit = firstSuit || (film === 'snow' ? 'final_swing' : film === 'storm' ? 'tasm1' : film === 'rail' ? 'web_shadows' : '');
-        root.dataset.filmSuit=openingSuit;
+
 		if (openingSuit && openingSuit !== 'peter' && !(phone && safe)) {
 			const part = packRoot+(compact?'phone-':'')+'character-'+openingSuit+'.pck';
 			approach.set(part, download(part).catch(()=>null));
@@ -2141,9 +2433,11 @@ window.smv2FetchPack = function (part, path, finished) {
 		const actionFilm = !safe && (film === 'ballistic' || film === 'stealth');
 		const backdrop = actionFilm ? download(filmRoot+film+'-set.jpg').catch(()=>null) : null;
 		performance.mark("city38-boot-request");
-        const packRequest = bootPack(compact?executable+'.phone.pck':mainPack,compact?mobileBytes:GODOT_CONFIG.fileSizes[mainPack], ratio => {
-			city=ratio; report();
-		});
+        const packRequest = filmLead(fastFilm ? .45 : .94).then(()=>bootPack(
+            compact?executable+'.phone.pck':mainPack,
+            compact?mobileBytes:GODOT_CONFIG.fileSizes[mainPack],
+            ratio=>{city=ratio; report()}
+        ));
 		packRequest.catch(()=>{}); // Awaited below once the engine script is available.
 		await new Promise((resolve,reject) => {
 			const script = document.createElement('script');
@@ -2185,49 +2479,44 @@ window.smv2FetchPack = function (part, path, finished) {
             });
         }
         performance.mark("city38-engine-init");
-        const runtime = engine.init(binary.slice(0,-5)).then(() => { wasm=1; report(); });
-		const preload = packRequest.then(bytes=>engine.preloadFile(bytes,mainPack));
+        const runtime = engine.init(binary.slice(0,-5)).then(() => { performance.mark('city38-wasm-ready'); wasm=1; report(); });
+		const preload = packRequest.then(bytes=>engine.preloadFile(bytes,mainPack))
+            .then(()=>performance.mark('city38-pack-ready'));
 		performance.mark("city38-await-runtime");
-        await Promise.all([runtime,preload,Promise.resolve(backdrop).then(data=>data && engine.preloadFile(data,'/tmp/locker-set.jpg'))]);
-		if (window.smv2Failed) return;
-		progress('Preparing city',.91);
-		// The crane and departure path straddle regions 0,-1 and 0,-2.
-		// Overlap these requests with scene construction, without blocking it.
 		window.streetPack34=compact?'street34-index.phone.pck':'street34-index.pck';
 		const streetFiles={"street34-index.pck": "street-compressed.bin", "street34-index.phone.pck": "street-compressed.bin"};
 		const file34=window.streetPack34;
 		const plan39=compact?{"population": {"file": "boot33-261167adc540a26c8b31.pck"}, "contacts": {"file": "boot33-3cb1d8020663f12fa2fe.pck"}}:{"population": {"file": "boot33-261167adc540a26c8b31.pck"}, "contacts": {"file": "boot33-3cb1d8020663f12fa2fe.pck"}};
+        window.printPaper=/*PAPER_PACK*/null;
         window.contacts39=plan39.contacts.file;
         window.population39=plan39.population.file;
         window.beginStreetPack39=()=>{
           if(approach.has(file34))return;
           performance.mark('locker39-request-street');
           for(const {file} of Object.values(plan39)){
-            approach.set(file,download(file).catch(()=>null))
+            approach.set(file,earlyPack(file).catch(()=>null))
           }
-          approach.set(file34,(typeof DecompressionStream==='function' && typeof AbortSignal.timeout==='function' ?
-		  fetch(assetURL(streetFiles[file34]),{signal:AbortSignal.timeout(18000)}).then(response=>{
-            if(!response.ok||!response.body)throw Error('Street pack unavailable')
-            return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-          }) :
-		  download(file34)).catch(()=>null));
+          approach.set(file34,earlyPack(file34,streetFiles[file34]).catch(()=>null));
         };
-		const firstPacks = [];
-
-		for (const file of firstPacks) {
-			approach.set(packRoot+file,download(packRoot+file).catch(()=>null));
-		}
-		// Ensure media playback is on the compositor before the first
-        // synchronous WebAssembly scene load. Never gate a skipped or failed film.
-        if(!phone&&!safe&&!finished&&video.readyState>=2&&play.hidden){
-          await new Promise(resolve=>{
-            const guard=setTimeout(resolve,320);
-            if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(()=>{
-              video.requestVideoFrameCallback(()=>{clearTimeout(guard);resolve()})
-            })
-          })
-        }
+        // Avoid serial tunnel round trips for street dependencies. On slow
+        // connections grant boot transfers priority until the movie is safe.
+        const filmBuffered=filmLead(.98);
+        if(!phone) filmBuffered.then(()=>{if(!window.smv2Failed)window.beginStreetPack39()});
+        // Start the tile worker once the compressed boot pack has arrived.
+        // It can decode the opening view while WASM compiles, without
+        // competing with a short film that is still buffering.
+        const openingView=Promise.all([bridgeReady,preload,Promise.race([runtime,filmBuffered])]).then(()=>{
+          window.beginMidtown(film);
+          if(!phone)window.beginStreet34();
+        });
+        await Promise.all([runtime,preload,openingView,Promise.resolve(backdrop).then(data=>data && engine.preloadFile(data,'/tmp/locker-set.jpg'))]);
+		if (window.smv2Failed) return;
+        if (!phone) window.beginStreetPack39();
+		progress('Preparing city',.91);
+		// The media pipeline was primed before engine.init. Do not wait for
+		// another pair of film frames after the engine and boot pack arrive.
         await new Promise(requestAnimationFrame);
+
         installFramePacing();
 		performance.mark("city38-engine-start");
         window.smv2Stop38=()=>{try{engine.requestQuit()}catch{}};

@@ -98,6 +98,7 @@ func _init(host):
 	street.global_position=origin
 	street.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	street.build()
+	for strand in street.wires: strand.set_cinematic_suit(h.index)
 	var district=preload("res://opening_facades.gd").new(2,menu.game.city._sun.global_basis.z)
 	for block in street.blocks:district.finish(block)
 	for lamp in [menu.game.city._sun,menu.game.city._fill]:

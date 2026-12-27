@@ -116,9 +116,16 @@ func cars(at:Vector3,radius:float)->Array:
 	var radius2=radius*radius
 	for car in traffic.cars:
 		if car.pos.distance_squared_to(p)<radius2:out.append(car_point(car,-1))
-	var a=traffic.parked
-	for j in traffic.display:
-		if p.distance_squared_to(Vector2(a[j].x,a[j].y))<radius2:out.append(car_point(null,j))
+	var start:=0
+	var positions:PackedVector3Array=traffic.stall_positions
+	var indices:PackedInt32Array=traffic.display
+	for group:Vector4 in traffic.stall_groups:
+		var end:=mini(start+traffic.STALL_BLOCK,indices.size())
+		if p.distance_squared_to(Vector2(group.x,group.z))<(radius+group.w)*(radius+group.w):
+			for j in range(start,end):
+				var stall:=positions[j]
+				if p.distance_squared_to(Vector2(stall.x,stall.z))<radius2:out.append(car_point(null,indices[j]))
+		start=end
 	return out
 
 func curve(a:Vector3,b:Vector3,lift:float,u:float,finish:=Vector3.ZERO)->Vector3:
@@ -332,12 +339,17 @@ func assisted(kind:String,contact:Vector3,commit:bool,requested:String="")->Dict
 		grip_view=ray
 		grip_from=eye
 		var options=[]
+		var view_basis:=cam.global_basis.transposed()
+		var half_height:=tan(deg_to_rad(cam.fov)*.5)
+		var rider:Vector3=actor.position
 		for bar in actor.street.skyline.grips.bars:
 			if requested!="" and bar[2]!=requested:continue
 			var pivot:Vector3=bar[0]
-			var dist=pivot.distance_to(actor.position)
+			var dist:=pivot.distance_to(rider)
 			if dist<1.5 or dist>50.:continue
-			var offset=score(pivot)
+			var v:Vector3=view_basis*(pivot-eye)
+			if v.z>=-.2:continue
+			var offset:=Vector2(v.x,v.y).length()/(-v.z*2.*half_height)
 			if offset>margin("pole",dist)+(.022 if bar[2]==assist_id else 0.):continue
 			if not cam.is_position_in_frustum(pivot):continue
 			options.append([offset+dist*.0009-(.015 if bar[2]==assist_id else 0.),bar])

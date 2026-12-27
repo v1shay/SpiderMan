@@ -72,6 +72,11 @@ func finish_mat(color,cut):
 	m.set_shader_parameter("cut",cut)
 	m.set_shader_parameter("weather_tex",weather_tex)
 	return m
+# Proxies share four immutable finishes and this city's weather texture.
+# Keep streamed materials separate because receive() assigns their textures.
+const PROXY_COLORS = [Color("93989b"), Color("565861"), Color("535959"), Color("695948")]
+var proxy_finishes := {}
+
 func proxy(id,model,unit,kind):
 	var key=id*4+kind
 	if fallback.has(key):return fallback[key]
@@ -80,7 +85,13 @@ func proxy(id,model,unit,kind):
 	var pts=lightweight.get(key)
 	if pts==null:
 		if model[0]!=null:
-			pts=model[0].get_faces()
+			if kind==0:
+				# Rooftop shells are partitioned in source order. Draw the same
+				# complete mesh regardless of whether physics or art arrived first.
+				pts=PackedVector3Array()
+				for shape in model[0]:pts.append_array(shape.get_faces())
+			else:
+				pts=model[0].get_faces()
 		else:
 			# Reproduce shell33 scaling exactly without constructing a collision tree.
 			pts=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*unit),Vector3.ZERO)*model[-1].to_vector3_array()
@@ -96,8 +107,9 @@ func proxy(id,model,unit,kind):
 	a[Mesh.ARRAY_NORMAL]=normals
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
-	var mat=finish_mat([Color("93989b"),Color("565861"),Color("535959"),Color("695948")][kind],false)
-	mesh.surface_set_material(0,mat)
+	if not proxy_finishes.has(kind):
+		proxy_finishes[kind] = finish_mat(PROXY_COLORS[kind],false)
+	mesh.surface_set_material(0,proxy_finishes[kind])
 	mesh.set_meta("proxy_vertices",pts)
 	mesh.set_meta("proxy_normals",normals)
 	mesh.set_meta("finish",kind)
@@ -209,15 +221,42 @@ func replace(record,mesh):
 	if not node:return
 	var box=mesh.get_aabb()
 	var off=box.position+box.size*Vector3(.5,0.,.5)
-	var mm=node.multimesh
-	mm.mesh=mesh
-	for j in record[1].size():
-		var t:Transform3D=record[1][j]
-		t.origin-=t.basis*off
-		mm.set_instance_transform(j,t)
+	# Keep the original far proxy as the shared visibility parent. Split only
+	# dense upgraded batches so a single visible lamp cannot draw a whole
+	# block behind the camera. Signal phase data stays in its original order.
+	var transforms:Array=record[1]
+	if record.size()==4:
+		var slices=[]
+		if transforms.size()>=8 and not node.multimesh.use_custom_data and not node.visibility_parent.is_empty() and record[3].size.length_squared()>64.*64.:
+			var groups={}
+			for pose:Transform3D in transforms:
+				var cell=Vector2i(floori(pose.origin.x/64.),floori(pose.origin.z/64.))
+				groups.get_or_add(cell,[]).append(pose)
+			for poses in groups.values():
+				var batch=node
+				if not slices.is_empty():
+					batch=MultiMeshInstance3D.new()
+					batch.cast_shadow=node.cast_shadow
+					batch.multimesh=MultiMesh.new()
+					batch.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+					node.get_parent().add_child(batch)
+					batch.visibility_parent=node.visibility_parent
+				slices.append([batch,poses])
+		else:slices.append([node,transforms])
+		record.append(slices)
+	for slice in record[4]:
+		var mm=slice[0].multimesh
+		mm.mesh=mesh
+		if mm.instance_count!=slice[1].size():mm.instance_count=slice[1].size()
+		for j in slice[1].size():
+			var t:Transform3D=slice[1][j]
+			t.origin-=t.basis*off
+			mm.set_instance_transform(j,t)
 func receive(msg):
 	if msg.type=="paving":
-		var img=Image.create_from_data(int(msg.width),int(msg.height),false,Image.FORMAT_RGBA8,JavaScriptBridge.js_buffer_to_packed_byte_array(msg.data))
+		# web/paving.mjs packs only the sampled channel for linear roughness.
+		var format := Image.FORMAT_R8 if msg.name == "Rough" else Image.FORMAT_RGBA8
+		var img=Image.create_from_data(int(msg.width),int(msg.height),false,format,JavaScriptBridge.js_buffer_to_packed_byte_array(msg.data))
 		if img:
 			img.generate_mipmaps()
 			var tex=ImageTexture.create_from_image(img)
@@ -273,6 +312,7 @@ func receive(msg):
 		var pack=finishes[j]
 		var mat=finish_mat(pack[0],pack[1])
 		if pack[2].size():
+			mat.set_shader_parameter("textured",true)
 			var im=Image.new()
 			if painted and pack[2][0]==0:
 				var alias41=msg.paints[layer].reuse

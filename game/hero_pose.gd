@@ -2,6 +2,8 @@ extends Node3D
 
 signal footstep(strength: float)
 
+const Takes = preload("res://traversal_takes.gd")
+var takes := Takes.new()
 const VenomMotion = preload("res://venom_motion.gd")
 const VenomTraversal = preload("res://venom_traversal.gd")
 const StreetCloth = preload("res://street_cloth.gd")
@@ -545,15 +547,21 @@ func play_motion(key: String, rate := 1.0, restart := false, source_override := 
 	var phase := -1.0
 	if mode_changed and current == key and not restart and player.current_animation_length > 0.0:
 		phase = player.current_animation_position / player.current_animation_length
-	var use_venom := gameplay and not key.begins_with("thread_") and (venom_only or (_use_venom(key) if source_override < 0 else source_override == 1))
+	var take := takes.resolve(self, key, source_override)
+	var use_venom := take.is_empty() and gameplay and not key.begins_with("thread_") and (venom_only or (_use_venom(key) if source_override < 0 else source_override == 1))
 	var next_venom := str(VenomTraversal.profile(key)[0]) if use_venom else ""
+	if not take.is_empty(): next_venom = take[0]
 	if mode_changed and current == key and not restart and current_venom == next_venom:
 		_playing_venom_only = venom_only
 		player.speed_scale = _motion_rate(key, rate)
 		return
 	var motion_name := key.replace("/", "_")
 	var animation: Animation
-	if use_venom:
+	if not take.is_empty():
+		var mirrored := take_mirror(key)
+		motion_name = take_name(key, take, mirrored)
+		animation = prepare_take(key, take, mirrored)
+	elif use_venom:
 		var left := _venom_mirror(key)
 		motion_name = _venom_motion_name(key, left)
 		animation = prepare_venom(key, left)
@@ -566,12 +574,12 @@ func play_motion(key: String, rate := 1.0, restart := false, source_override := 
 	if GAIT.has(key) and GAIT.has(current) and player.current_animation_length > 0.0:
 		matched_phase = match_foot_phase(current, key, next_venom)
 	var start_time := 0.0
-	if not current.is_empty() and (key in SWING_RELEASES or key in SWING_ENTRIES) and key != "run_swing" and (
+	if take.is_empty() and not current.is_empty() and (key in SWING_RELEASES or key in SWING_ENTRIES) and key != "run_swing" and (
 			key not in SWING_STARTS and not (use_venom and key in SWING_RELEASES)):
 		start_time = match_transition_pose(animation).y
 	# Both parts of Wire Swing Jump share the same authored boundary frame.
 	var same_take := (key == "swing_backflip" and current in SWING_RELEASES
-		and next_venom == "WireSwingJump" and current_venom == next_venom)
+		and next_venom in ["WireSwingJump","Spiderman_WireSwingJump"] and current_venom == next_venom)
 	if key in ZIP_MOTIONS and current in ZIP_MOTIONS and next_venom != "" and next_venom == current_venom:
 		same_take = is_equal_approx(VenomTraversal.profile(current)[2],VenomTraversal.profile(key)[1])
 	var blend := .085 if key in ["jump", "run_jump"] else .15
@@ -607,6 +615,7 @@ func play_motion(key: String, rate := 1.0, restart := false, source_override := 
 		player.seek(start_time)
 	current = key
 	current_venom = next_venom
+	takes.active = "" if take.is_empty() else next_venom
 	if gameplay:
 		_playing_venom_only = venom_only
 	if key.begins_with(VenomMotion.KEY):
@@ -670,7 +679,8 @@ func _venom_roll() -> float:
 	return float(posmod(hash([index, _venom_sequence, 71]), 1009)) / 1009.0
 
 func _use_venom(key: String) -> bool:
-	# The mixed roster uses the original walking cycles and relaxed free fall.
+	# Keep a stable contact cycle at each speed band.
+	if key in ["jog","sprint_stride"] and venom_enabled: return true
 	if key in WALKS or key == "fall":
 		return false
 	if not venom_enabled or (not VenomTraversal.CLIPS.has(key) and not VenomTraversal.CLIPS.has(key.trim_suffix("_mirror"))):
@@ -727,8 +737,34 @@ func prepare_venom(key: String, mirrored := false) -> Animation:
 	prepared.add_animation(motion_name, clip)
 	return clip
 
+func take_mirror(key: String) -> bool:
+	if key in SWING_ENTRIES or key in SWING_RELEASES or key in SWING_BODIES or key == "swing_backflip":
+		return web_left
+	return key.ends_with("_mirror")
+
+func take_name(key: String, take: Array, mirrored: bool) -> String:
+	return "catalog_" + key + "_" + str(take[0]) + ("_left" if mirrored else "")
+
+func prepare_take(key: String, take: Array, mirrored: bool) -> Animation:
+	var id := take_name(key, take, mirrored)
+	if prepared.has_animation(id): return prepared.get_animation(id)
+	var original := Takes.BANK.get_animation(take[0])
+	var span := Vector3(take[1]*original.length, take[2]*original.length, original.length)
+	if AIR_SEGMENTS.has(key): span.z = AIR_SEGMENTS[key].z
+	var clip := VenomMotion.retarget_span(self, original, span, mirrored)
+	clip.loop_mode = Animation.LOOP_LINEAR if key in GAIT else Animation.LOOP_NONE
+	keep_in_place(clip, key)
+	prepared.add_animation(id, clip)
+	return clip
+
+func audition(key: String, source := -1) -> Animation:
+	var take := takes.resolve(self, key, source)
+	if not take.is_empty(): return prepare_take(key, take, take_mirror(key))
+	if source == 1: return prepare_venom(key, _venom_mirror(key))
+	return prepare_motion(key)
+
 func _gait(key: String, authored: String) -> Vector3:
-	return VenomTraversal.GAITS.get(authored, GAIT.get(key, Vector3.ZERO))
+	return Takes.FEET.get(authored, VenomTraversal.GAITS.get(authored, GAIT.get(key, Vector3.ZERO)))
 
 func _motion_rate(key: String, rate: float) -> float:
 	if current_venom.is_empty() or not GAIT.has(key):
@@ -754,7 +790,7 @@ func pick_motion(group: String, candidates: Array, preferences: Dictionary = {},
 	var best: String = candidates[0]
 	var best_score := -INF
 	for candidate: String in candidates:
-		var motion := prepare_motion(candidate)
+		var motion := audition(candidate)
 		if motion == null:
 			continue
 		var recency := recent.find(motion_source(candidate))
@@ -1051,11 +1087,12 @@ func shape_swing_hands(dt: float, anchor: Vector3, load: float, pose: Vector4, s
 	var guard := 1. - smoothstep(1.4, 2.4, clearance)
 	guard = maxf(guard, smoothstep(.15, 1.8, offset.dot(up) / maxf(span, .001)))
 	var sweep := outward * (.94 - .36 * pose.w) - up * (.58 - .24 * pose.z) - forward * (.25 + .55 * pose.w - .20 * pose.x)
-	var weight := engagement * maxf(guard, .26)
+	var together := takes.active in ["Spiderman_WireSwing","Biohazard_WebSwing3"]
+	var weight := 0. if together else engagement * maxf(guard, .26)
 	aim_joint(arm, limb_direction(arm, elbow), sweep, weight)
 	aim_joint(elbow, limb_direction(elbow, wrist), outward * .58 - up * (.79 + .16 * steer) - forward * .23, weight)
 	# A paired catch must be reachable from both shoulders, even under side load.
-	var paired := current in ["swing_reach", "swing_catch", "swing_hang", "swing_fold"]
+	var paired := (together and current in SWING_BODIES) or current in ["swing_reach", "swing_catch", "swing_hang", "swing_fold"]
 	_support_grip = move_toward(_support_grip, float(paired), dt * 7.)
 	if _support_grip > 0.:
 		_pair_grip(anchor, load, engagement, arm, elbow, wrist, center, outward, up, forward)
@@ -1238,7 +1275,8 @@ func shape_swing(pose: Vector4, web_shape: Vector2, expression: Vector3) -> void
 		wide_reach = .36
 	elif current in ["swing_tuck", "swing_hang", "kick_tuck"]:
 		wide_reach = .15
-	aim_joint(free_arm, limb_direction(free_arm, free_elbow), reach, (.22 + pull * .31 + wide_reach) * pose.y)
+	if takes.active not in ["Spiderman_WireSwing","Biohazard_WebSwing3"]:
+		aim_joint(free_arm, limb_direction(free_arm, free_elbow), reach, (.22 + pull * .31 + wide_reach) * pose.y)
 	var leg := bone("RightUpLeg" if web_left else "LeftUpLeg")
 	var trailing_leg := bone("LeftUpLeg" if web_left else "RightUpLeg")
 	var leg_weight := .47 if current in ["swing_high_leg", "swing_high_leg_mirror"] else 1.0

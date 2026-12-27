@@ -28,7 +28,7 @@ void fragment() {
 		float twist = UV.x * 9.92 + UV.y * .93 + sin(UV.y * .42);
 		float ridge = sin(twist);
 		float sheen = pow(max(0., ridge), 8.) * .28 + pow(1. - abs(dot(NORMAL, VIEW)), 3.);
-		ALBEDO = vec3(.011,.009,.024) + vec3(.12,.16,.23) * sheen;
-		EMISSION = vec3(.07,.11,.19) * sheen;
+		ALBEDO = carnage ? vec3(.24,.009,.006) + vec3(.58,.06,.034)*sheen : vec3(.011,.009,.024) + vec3(.12,.16,.23) * sheen;
+		EMISSION = (carnage ? vec3(.34,.018,.009) : vec3(.07,.11,.19)) * sheen;
 	}
 }

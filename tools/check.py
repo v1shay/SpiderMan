@@ -20,6 +20,15 @@ def check():
     launched = re.findall(r'boot33-[a-f0-9]{20}\.[a-z]+',html)
     for name in launched:
         require(digest(contents(name))[:20] == name[7:27], name)
+    desktop = re.search(r"loaderHint\.href=compressed33\?'(boot33-[a-f0-9]{20}\.js)'", html)
+    require(desktop, 'Missing desktop runtime')
+    loader = contents(desktop[1])
+    require(loader.count(b'GL.retireSlot(GL.') == 7 and b'table.available.pop()' in loader,
+            'Desktop runtime is missing GL slot recycling')
+    require(b'get("swap")!=="copy"' in loader, 'Desktop presentation fallback missing')
+    engine_wire = re.search(r"compressed33\?'(boot33-[a-f0-9]{20}\.bin)'",html)
+    require(engine_wire and gzip.decompress(contents(engine_wire[1])) == contents('index.wasm'),
+            'Compressed engine mismatch')
     parts = json.loads(re.search(r'const parts33=(.+);',html)[1])
     for phone in (False, True):
         expected = pack(phone)
@@ -34,10 +43,20 @@ def check():
         for path in json.loads(manifest.read_bytes()).values():
             if isinstance(path,str):
                 require((OUT/path).is_file(),path)
+    require('suit-dock' not in html, 'Obsolete browser locker')
     specs=json.loads(re.search(r'const packs39=(.+);',html)[1])
     for name,(length,sha) in specs.items():
         data=contents(name)
         require(len(data)==length and digest(data)==sha,name)
+    paper=json.loads(re.search(r'window.printPaper=(.+);',html)[1])
+    require(paper in specs and b'midtown/news.bin' in contents(paper), 'Print style material')
+    for plan in re.search(r'const plan39=compact\?(.+):([{}].+);',html).groups():
+        contacts=json.loads(plan)['contacts']['file']
+        require(contacts in specs and b'midtown/news.bin' not in contents(contacts), 'Contacts should exclude print art')
+    compressed=json.loads(re.search(r'const compressedPacks=(.+);',html)[1])
+    require(set(compressed)=={key for key in specs if key.startswith('boot33-')}, 'Early city pack list')
+    for name,wire in compressed.items():
+        require(gzip.decompress(contents(wire))==contents(name),wire)
     for name in ['index.wasm','index.mobile.wasm']:
         require(contents(name)[:4]==b'\0asm',name)
     for film in ('snow','storm','rail','fall'):

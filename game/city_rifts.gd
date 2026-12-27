@@ -7,7 +7,7 @@ const RADIUS := 4.35
 const CHEST := Vector3.UP * 1.21
 const GATE_LAYER := 1 << 17
 const STYLES := 12
-enum State { WAIT, WARM, CAPTURE, OPEN, EXIT, CLOSE }
+enum State { WAIT, WARM, PAPER, CAPTURE, OPEN, EXIT, CLOSE }
 var state := State.WAIT
 var age := 0.
 var clock := 0.
@@ -137,6 +137,13 @@ func _capture() -> void:
 	if looks.back()==game.print_pass.mode and looks.size()>1:looks.reverse()
 	style=looks.pop_back()
 	if style==game.print_pass.mode:style=(style+1)%game.print_pass.IDS.size()
+	if game.print_pass.IDS[style]==5:
+		state=State.PAPER
+		var loaded=await preview.ensure_paper()
+		if state!=State.PAPER:return
+		if not loaded:
+			_reset()
+			return
 	preview.apply(style)
 	paint.set_shader_parameter("design",design)
 	paint.set_shader_parameter("style",game.print_pass.IDS[style])

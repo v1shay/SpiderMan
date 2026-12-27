@@ -48,6 +48,10 @@ var pgrid:=PackedInt32Array()
 var fgrid:=PackedInt32Array()
 var published_cells38:=PackedByteArray()
 var display:=PackedInt32Array()
+# Consecutive stalls share a street cell. Bound the actual coordinates
+# (including supplemental lots) and preserve the original submission order.
+const STALL_BLOCK:=16
+var stall_groups:=PackedVector4Array()
 var stall_positions:=PackedVector3Array()
 var stall_axes:=PackedVector3Array()
 var stall_zones:=PackedInt32Array()
@@ -222,6 +226,7 @@ func refresh(pos:Vector3,full:bool):
 	collect39()
 	rebuild_grid(true)
 	display.clear()
+	stall_groups.clear()
 	if cell.x<0:return
 	var active:Dictionary={}
 	budget=0
@@ -253,6 +258,15 @@ func refresh(pos:Vector3,full:bool):
 		stall_positions[i]=Vector3(parked[j].x,HEIGHT,parked[j].y)
 		stall_axes[i]=Vector3(parked[j].z,0,parked[j].w)
 		stall_zones[i]=zones39[j]
+	for start in range(0,display.size(),STALL_BLOCK):
+		var lo:=stall_positions[start]
+		var hi:=lo
+		for i in range(start+1,mini(start+STALL_BLOCK,display.size())):
+			lo=lo.min(stall_positions[i])
+			hi=hi.max(stall_positions[i])
+		var center:=(lo+hi)*.5
+		var radius:=center.distance_to(hi)+.125
+		stall_groups.append(Vector4(center.x,center.y,center.z,radius))
 	loaded=active
 	if full and visual:draw_cars(1.)
 func feed():
@@ -423,8 +437,15 @@ func draw_cars(alpha:float):
 		var p:=c.last.lerp(c.pos,alpha)
 		var dir:=c.before.lerp(c.dir,alpha)
 		fleet.put(Vector3(p.x,HEIGHT,p.y),Vector3(dir.x,0,dir.y),c.id,int(edges[c.lane+6]),false,c.brake)
-	for i in display.size():
-		fleet.put(stall_positions[i],stall_axes[i],display[i],stall_zones[i],true,false)
+	var start:=0
+	for group:Vector4 in stall_groups:
+		var end:=mini(start+STALL_BLOCK,display.size())
+		if fleet.may_submit_stalls(group):
+			for i in range(start,end):
+				fleet.put(stall_positions[i],stall_axes[i],display[i],stall_zones[i],true,false)
+		else:
+			fleet.submitted+=end-start
+		start=end
 	fleet.finish()
 func _process(dt:float):
 	if not visual:return

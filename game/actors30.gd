@@ -65,10 +65,13 @@ func publish():
 		pixels=scratch38
 		if pixels.is_empty():pixels.resize(64*128*4)
 	var height39:=Vector2(bottom31,top31)
-	if corner39!=corner or bounds39!=height39 or bound_count39!=surfaces.size():
+	var rebind := bound_count39 != surfaces.size()
+	var moved := rebind or corner39 != corner
+	var resized := rebind or bounds39 != height39
+	if moved or resized:
+		for mat in surfaces:
+			if moved:mat.set_shader_parameter("actor_corner",corner)
+			if resized:mat.set_shader_parameter("actor_y31",height39)
 		corner39=corner
 		bounds39=height39
 		bound_count39=surfaces.size()
-		for mat in surfaces:
-			mat.set_shader_parameter("actor_corner",corner)
-			mat.set_shader_parameter("actor_y31",height39)

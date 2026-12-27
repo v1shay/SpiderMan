@@ -1,5 +1,5 @@
 extends RefCounted
-# One buffer upload per district. Motion and distance tests are vertex work.
+# Groups cover the full swept paths of their vehicles or walkers. Motion and distance tests are vertex work.
 var paints=ShaderMaterial.new()
 var shells=[]
 var last_time=-1.
@@ -31,11 +31,10 @@ func setup():
 func mount(raw:PackedByteArray,row):
 	if shells.is_empty():setup()
 	var root=Node3D.new()
-	var cut=raw.decode_u32(0)
 	var offset=4
-	for i in 2:
-		var n=cut if i==0 else (raw.size()-offset)/64
-		if n<=0:continue
+	for record in range(0,int(row.length),8):
+		var i=int(row[record])
+		var n=int(row[record+1])
 		var batch=MultiMesh.new()
 		batch.transform_format=MultiMesh.TRANSFORM_3D
 		batch.use_custom_data=true
@@ -46,8 +45,11 @@ func mount(raw:PackedByteArray,row):
 		var node=MultiMeshInstance3D.new()
 		node.multimesh=batch
 		node.material_override=paints
-		var j=i*6
+		var j=record+2
 		node.custom_aabb=AABB(Vector3(row[j],row[j+1],row[j+2]),Vector3(row[j+3],row[j+4],row[j+5]))
+		# The shader collapses every vertex beyond 1040 m. Reject the
+		# entire batch only when even the near edge is outside that range.
+		node.visibility_range_end=1040.+node.custom_aabb.size.length()*.5
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(node)
 	return root

@@ -537,6 +537,9 @@ func is_recovering_from_crane() -> bool:
 func is_in_opening_fall() -> bool:
 	return _crane_freefall and not grounded and not preview_mode and not wall_run.active
 
+func _uses_carnage() -> bool:
+	return Hero.CHARACTERS[hero.index] == Hero.Suits.CARNAGE
+
 func _uses_symbiote() -> bool:
 	return Hero.CHARACTERS[hero.index] in ["black_suited", "symbiote_blend", "symbiote_ps5", "ultimate_black"]
 
@@ -544,6 +547,7 @@ func make_strand(silk: StandardMaterial3D, width_scale := 1.) -> WebRig3D:
 	var strand := Web.instantiate() as WebRig3D
 	strand.display_material = silk
 	strand.symbiote_active = _uses_symbiote
+	strand.carnage_active = _uses_carnage
 	strand.strand_scale = width_scale
 	strand.solver_iterations = 14
 	strand.attached_slack_limit = 1.027
@@ -710,7 +714,7 @@ func _step_slingshot(dt: float, controls: Dictionary) -> bool:
 		if sling.pins.size() == 1:
 			hero.play_motion("sling_pull" if sling.single_left else "sling_pull_mirror",1.,true,1)
 		else:
-			hero.play_motion("jump_charge", 1., true, 0)
+			hero.play_motion("jump_charge", 1., true, Hero.Takes.DRAW)
 	if ui_pointer or _floor_distance > GROUNDED_CLEARANCE:
 		sling.reset()
 		return false
@@ -2225,6 +2229,7 @@ func catch_web(pick: Dictionary, heading_hint: Vector3 = Vector3.ZERO) -> void:
 	var opening_cast := _first_cast
 	_first_cast = false
 	_wire_arc = hero.venom_swing()
+	hero.takes.catch_line(velocity.length(), _floor_distance, lateral / maxf(1., rope_length), chaining, dive_entry, ground_entry)
 	_entry_clip = cast
 	if dive_entry:
 		_entry_clip="swing_dive_catch"
@@ -2416,7 +2421,7 @@ func _plan_release_tricks(exit: Vector3, swing_pace: float, boosted: bool) -> vo
 	var room := Arc.time_to_ground(_floor_distance, exit.y) - .34
 	var apex := maxf(0.0, exit.y) / G
 	# A short rising hop needs room to settle into the apex pose.
-	var paired := (_paired_release and room >= _release_pose_time + TRICK_MIN_TIME
+	var paired := (_paired_release and hero.takes.family != "invert" and room >= _release_pose_time + TRICK_MIN_TIME
 		and (exit.y <= 0.0 or apex >= _release_pose_time + .42))
 	if _floor_distance < 5.0 or (not paired and (swing_pace < 20.0 or not (rising or driving))):
 		return
@@ -2510,7 +2515,7 @@ func _plan_release_tricks(exit: Vector3, swing_pace: float, boosted: bool) -> vo
 			"authored": authored, "paired": paired_flip})
 		used_sources.append(Hero.CLIPS[clip])
 		previous = clip
-		outgoing = hero.prepare_venom(clip, hero.web_left) if authored==1 else hero.prepare_motion(clip)
+		outgoing = hero.audition(clip, authored)
 
 func _continues_rotation(before: String, after: String) -> bool:
 	# A tuck can open or twist, but never reverse angular direction in air.
@@ -2617,6 +2622,12 @@ func _flight_motion() -> String:
 	return "fall"
 
 func _gait_motion(group: String, candidates: Array, wait: float, preferences: Dictionary) -> String:
+	if hero.venom_enabled and not hero.venom_only:
+		if group == "walk": return "walk"
+		# Keep the faster stride through small speed variations until a plant.
+		var pace := horizontal(velocity).length()
+		if hero.current in candidates and not hero.near_foot_plant(): return hero.current
+		return "sprint_stride" if pace > (8.1 if hero.current == "sprint_stride" else 9.2) else "sprint"
 	if hero.current in candidates and (hero.motion_age < wait or not hero.near_foot_plant()):
 		return hero.current
 	return hero.pick_motion(group, candidates, preferences, false)

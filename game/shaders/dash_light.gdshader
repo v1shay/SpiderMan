@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec3 fuel : source_color;
 uniform float clock;
 uniform float soot;
+uniform bool carnage = false;
 uniform float ripple;
 
 float hash(vec2 p) {
@@ -31,6 +32,9 @@ void fragment() {
 		float gloss=exp(-86.*(ridge+.32)*(ridge+.32))*(.31+.25*cos(phase*1.6));
 		float rim=smoothstep(.64,.96,abs(x))*(.12+.08*sin(phase));
 		color=mix(vec3(.08,.105,.14),vec3(.012,.015,.023),smoothstep(-.2,1.2,life))+vec3(.65,.78,1.)*(gloss+rim);
+		if (carnage) {
+			color=mix(vec3(.49,.026,.012),vec3(.05,.002,.003),smoothstep(-.2,1.2,life))+vec3(1.,.21,.09)*(gloss+rim);
+		}
 		alpha=heat*(1.-smoothstep(.87,1.,abs(x)));
 	} else if (UV2.x > 1.5) {
 		// Sparks stretch along their own ballistic velocity.

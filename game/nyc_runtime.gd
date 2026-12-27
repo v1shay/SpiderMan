@@ -56,6 +56,10 @@ func _physics_process(dt):
 			shuttle=null
 		else:shuttle.advance(dt)
 func start(g):
+	# start() is called during the film, before prepare_opening(). Keep
+	# partial batches out of _process and avoid a single synchronous task
+	# monopolizing the browser during texture decode and scene construction.
+	set_process(false)
 	host=g
 	focus=g.starter.HIPS
 	player=g.player
@@ -89,6 +93,7 @@ func start(g):
 		stops[row[4]].views.append(row)
 	city.roof_floor=focus
 	city.street_floor=focus
+	await get_tree().process_frame
 	var env=WorldEnvironment.new()
 	env.environment=world
 	add_child(env)
@@ -109,6 +114,7 @@ func start(g):
 		var map=ImageTexture.create_from_image(Image.create_from_data(row[1],row[2],false,row[3],raw))
 		lawns.set_shader_parameter(row[0],map)
 		if row[0]=="soil":ground.set_shader_parameter("soil",map)
+		await get_tree().process_frame
 	player.camera.far=1150.
 	var sea=MeshInstance3D.new()
 	sea.mesh=ocean_mesh()
@@ -122,10 +128,12 @@ func start(g):
 	skim_material.set_shader_parameter("inland",ImageTexture.create_from_image(inland))
 	var dry=FileAccess.get_file_as_bytes("res://dry.bin").decompress(1638*1638,FileAccess.COMPRESSION_DEFLATE)
 	skim_material.set_shader_parameter("dry",ImageTexture.create_from_image(Image.create_from_data(1638,1638,false,Image.FORMAT_R8,dry)))
+	await get_tree().process_frame
 	var raster=FileAccess.get_file_as_bytes("res://skyline28.bin").decompress(16777216,FileAccess.COMPRESSION_DEFLATE)
 	var city_height=ImageTexture.create_from_image(Image.create_from_data(4096,4096,false,Image.FORMAT_R8,raster))
 	for target in [skim_material,lawns]:target.set_shader_parameter("distant_height",city_height)
 	sea.material_override=skim_material
+	await get_tree().process_frame
 	for surface in [clay,skim_material,lawns]:
 		surface.set_shader_parameter("heights",field)
 	add_child(sea)
@@ -152,6 +160,7 @@ func start(g):
 			var tex=ImageTexture.create_from_image(img)
 			materials[i].set_shader_parameter(channel,tex)
 			if i==1:materials[2].set_shader_parameter(channel,tex)
+			await get_tree().process_frame
 	for m in [ground,lawns]:m.set_shader_parameter("concrete",materials[1].get_shader_parameter("Diffuse"))
 	print_pass.setup(player.camera,1<<17,visual)
 	var s=city.skyline
@@ -162,11 +171,13 @@ func start(g):
 	add_child(art)
 	art.setup(city,link)
 	art.stone.setup(clay,link)
+	await get_tree().process_frame
 	add_child(traffic)
 	traffic.setup()
 	traffic.fleet._shader.set_shader_parameter("heights",field)
 	traffic.player_here=true
 	player.actions.traffic=traffic
+	await get_tree().process_frame
 	add_child(people)
 	people.window=link
 	people.setup()
@@ -187,14 +198,28 @@ func start(g):
 	city.street_floor=Vector3(-3244.366,.04,-4049.955)
 	add_child(rifts)
 	rifts.setup(self)
+	set_process(true)
 	# Startup tiles are independently streamed during the intro. The locker
 	# becomes interactive only once its immediate landing corridor is available.
+# Keep the double-sided standard shader alive for streamed meshes.
+var two_sided_surface:=StandardMaterial3D.new()
+# Both emissive surface variants first become visible during departure.
+# Keep a reference to each until the streamed meshes take over.
+var opening_emissive: Array[StandardMaterial3D]=[]
 func warm_street():
+	two_sided_surface.cull_mode=BaseMaterial3D.CULL_DISABLED
+	# The temporary rim light changes the renderer-wide directional-light
+	# shader key even at zero energy or with a portrait-only layer mask.
+	# Compile all street and portal passes with the actual gameplay light set.
+	var portrait=host.starter.side_flip if host.starter.side_flip else host.starter.ballistic
+	var rim:DirectionalLight3D=portrait.rim if portrait else null
+	var restore_rim:=rim!=null and rim.visible
+	if restore_rim:rim.hide()
 	var draws=[]
 	rifts._build()
 	# Keep the exact materials alive through gameplay, including standard
 	# materials whose shader variants are freed with the last instance.
-	for effect in [preload("res://grove.gdshader"),preload("res://crossing.gdshader"),preload("res://solid.gdshader"),preload("res://finish.gdshader"),ground,lawns,materials[0],clay,preload("res://mechanic_lens.gdshader"),preload("res://native_film.gdshader"),player.flow.fx.ink,city.skyline.grips.batches[0].mesh.material,
+	for effect in [two_sided_surface,preload("res://grove.gdshader"),preload("res://crossing.gdshader"),preload("res://solid.gdshader"),preload("res://finish.gdshader"),ground,lawns,materials[0],clay,preload("res://mechanic_lens.gdshader"),preload("res://native_film.gdshader"),player.flow.fx.ink,city.skyline.grips.batches[0].mesh.material,
 			preload("res://shaders/web_strand_core.gdshader"),preload("res://shaders/web_strand_wrap.gdshader"),
 			preload("res://shaders/dash_light.gdshader"),preload("res://atmos/precipitation.gdshader"),
 			preload("res://vent_air.gdshader"),preload("res://web_wings.gdshader"),
@@ -273,6 +298,24 @@ func warm_street():
 			await RenderingServer.frame_post_draw
 			draws[-1].hide()
 			draws[-2].hide()
+	for with_ao in [false,true]:
+		var finish=StandardMaterial3D.new()
+		finish.cull_mode=BaseMaterial3D.CULL_DISABLED
+		finish.emission_enabled=true
+		finish.ao_enabled=with_ao
+		if with_ao:
+			# Match the imported packed roughness channel and emissive operation.
+			finish.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+			finish.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
+		opening_emissive.append(finish)
+		var chip=MeshInstance3D.new()
+		chip.mesh=QuadMesh.new()
+		chip.material_override=finish
+		chip.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		camera.add_child(chip)
+		chip.position=Vector3(0.,0.,-2.)
+		chip.scale=Vector3.ONE*.02
+		draws.append(chip)
 	rifts.lens.global_transform=camera.global_transform
 	rifts.view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	rifts.gate.global_transform=camera.global_transform.translated_local(Vector3(0.,0.,-3.))
@@ -289,19 +332,14 @@ func warm_street():
 	camera.add_child(street_light)
 	street_light.position=Vector3(0.,0.,-4.)
 	street_light.force_update_transform()
-	# Allow the scene broad phase to pair the new light before hiding the sun.
+	# Pair the local light with the runtime's persistent shadowed sun.
+	# Both the street and portal cameras share this world, even at night.
 	await RenderingServer.frame_post_draw
 	rifts.lens.global_transform=camera.global_transform
 	rifts.view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
-	# Omni-only base pass (no directional light in the base pass).
-	var sun_visible=sun.visible
-	sun.visible=false
-	rifts.lens.global_transform=camera.global_transform
-	rifts.view.render_target_update_mode=SubViewport.UPDATE_ONCE
-	await RenderingServer.frame_post_draw
-	sun.visible=sun_visible
 	street_light.free()
+	if restore_rim:rim.show()
 	for node in draws:node.free()
 
 func _start_flights():
@@ -331,8 +369,15 @@ func prepare_opening():
 	window.smv2CitySky(atlas.current,atlas.weather,host._nyc_tempo)
 	window.beginStreet34()
 	await warm_street()
-	while not link.downloaded or not link.done():
-		await get_tree().process_frame
+	JavaScriptBridge.eval("performance.mark('locker39-shaders-ready')")
+	# A late tile should not trigger repeated hidden world+portal draws.
+	# Ingestion and the bridge drain both run in _process.
+	if not link.downloaded or not link.done():
+		RenderingServer.render_loop_enabled=false
+		while not link.downloaded or not link.done():
+			await get_tree().process_frame
+		RenderingServer.render_loop_enabled=true
+	JavaScriptBridge.eval("performance.mark('locker39-tiles-ready')")
 	last=Vector2.INF
 	player.grind.rails.refresh(player.position)
 	var original=player.grind.candidate
@@ -343,12 +388,21 @@ func prepare_opening():
 	player.test_move(player.global_transform,player.look*8.,check,.075)
 	player.move_and_collide(Vector3.DOWN*.04,true)
 	await RenderingServer.frame_post_draw
+var opening_staged:=false
+var opening_mounted:=false
+func _mount_opening():
+	if opening_mounted:return
+	city.skyline.update_at(player.position,true)
+	opening_mounted=true
 func expand_street34():
 	if not boot:return
 	boot=false
-	city.skyline.update_at(player.position,true)
+	if opening_staged:_mount_opening()
 func release_opening():
 	expand_street34()
+	# Never give control to the player with an incomplete safety window,
+	# including an immediate Enter or an unusually slow departure frame.
+	_mount_opening()
 	ready_for_play=true
 	atlas.running=host._nyc_tempo>0
 	atlas.apply(self,camera,0.)
@@ -486,6 +540,7 @@ func ingest(msg):
 		link.recycle(msg.data,msg.geometry)
 		for m in ray_actors.surfaces:
 			m.set_shader_parameter("field_origin",Vector2(msg.ox,msg.oz))
+			m.set_shader_parameter("field_caps",Vector2(msg.ceiling,msg.deckCeiling) if msg.ceiling!=null else Vector2(65536.,256.))
 			m.set_shader_parameter("grid_ready",mesh_bytes.size()==1048576)
 			m.set_shader_parameter("rays",true)
 		return
@@ -620,6 +675,9 @@ var previous_speed39:=0.0
 var last_direction38:=Vector2.ZERO
 func _process(dt):
 	if not link:return
+	if not ready_for_play and not opening_staged and host.ready_for_play and not host._hold_web_locker:
+		opening_staged=city.skyline.stage_opening(player.position)
+		if opening_staged and not boot:_mount_opening()
 	paused=host.paused or (host.quick_locker!=null and host.quick_locker.open)
 	if paused38!=paused:
 		paused38=paused

@@ -87,7 +87,8 @@ func advance(p,dt:float,at:Vector3,vent:Vector3,lift:float,skim:float):
 	var metal:=tag in ["iron_spider","gold_unmasked","hybrid"]
 	var comic:=tag in ["ultimate_1610","battle_pass","web_shadows"]
 	var tint:=Color("c6efff")
-	if black:tint=Color("100f22")
+	if p._uses_carnage():tint=Color("b5251c")
+	elif black:tint=Color("100f22")
 	elif electric:tint=Color("ffb435")
 	elif metal:tint=Color("fff394")
 	elif comic:tint=Color("ff425a")

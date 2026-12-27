@@ -21,6 +21,7 @@ export class RoofField {
     this.ox=ox;this.oz=oz;this.dirty=false
     const out=this.free || new Float32Array(512*512)
     if(this.free){this.free=null;out.fill(0)}
+    let ceiling=0
     for(const [r,v] of this.tiles.values()){
       if(r[1]>ox+512||r[2]>oz+512||r[3]<ox||r[4]<oz)continue
       for(let i=0;i<v.length;i+=9){
@@ -37,11 +38,11 @@ export class RoofField {
           for(let k=left;k<=right;k++,a+=stepA,b+=stepB){
             if(a< -1e-8||b< -1e-8||a+b>1.00000001)continue
             const o=j*512+k,h=v[i+7]+a*d1+b*d2
-            if(h>out[o])out[o]=h
+            if(h>out[o]){out[o]=h;if(h>ceiling)ceiling=h}
           }
         }
       }
     }
-    return {type:'height',ox,oz,data:out}
+    return {type:'height',ox,oz,data:out,ceiling:Math.ceil(ceiling)+1}
   }
 }

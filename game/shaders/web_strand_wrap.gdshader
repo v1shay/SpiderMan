@@ -31,7 +31,7 @@ void fragment() {
 			discard;
 		}
 		float glint = pow(max(0., 1. - abs(d - width * .56) * 23.), 3.);
-		ALBEDO = vec3(.009,.007,.018) + vec3(.18,.24,.35) * glint;
+		ALBEDO = carnage ? vec3(.12,.004,.005) + vec3(.67,.035,.016)*glint : vec3(.009,.007,.018) + vec3(.18,.24,.35) * glint;
 	} else {
 		vec2 masks = texture(wraps, UV).rg;
 		float fiber = mix(masks.r, masks.g, profile_plane);

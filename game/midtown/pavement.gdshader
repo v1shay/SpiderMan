@@ -46,16 +46,24 @@ void fragment(){
  float yellow=kind==-2?1.:0.;
  float mark=kind<0?smoothstep(-.46,-.06,chips+min(l,.23)-flaw*.6):0.;
  float grit=clamp(.032+l*.58,.035,.23);
- vec3 base=mix(vec3(grit)*vec3(.87,.936,1.02),diffuse,.24)*.78;
- base*=1.-flaw*.78;
- vec3 paint=mix(vec3(.78,.74,.66),vec3(1.,.51,.021),yellow);
- base=mix(base,paint*(.8+chips*.22),mark*.91);
- vec2 m=p-vec2(6.91,7.45);
- float d=length(m);
- float rim=stripe(d-.405,.018)+stripe(d-.345,.012);
- float stud=stripe(fract((m.x+m.y)*14.)-.5,.13)*stripe(fract((m.y-m.x)*14.)-.5,.29);
- float iron=stripe(d,.431);
- base=mix(base,vec3(.061,.05,.044)*(.61+stud*.7+rim*1.7+chips*.31),iron);
+ // Slabs and curbs replace the road finish completely. Only wet slabs
+ // use the manhole mask, which still controls puddles and the tide line.
+ vec3 base=vec3(0.);
+ float iron=0.;
+ if(kind<=0 || wet>0.){
+   vec2 m=p-vec2(6.91,7.45);
+   float d=length(m);
+   iron=stripe(d,.431);
+   if(kind<=0){
+     base=mix(vec3(grit)*vec3(.87,.936,1.02),diffuse,.24)*.78;
+     base*=1.-flaw*.78;
+     vec3 paint=mix(vec3(.78,.74,.66),vec3(1.,.51,.021),yellow);
+     base=mix(base,paint*(.8+chips*.22),mark*.91);
+     float rim=stripe(d-.405,.018)+stripe(d-.345,.012);
+     float stud=stripe(fract((m.x+m.y)*14.)-.5,.13)*stripe(fract((m.y-m.x)*14.)-.5,.29);
+     base=mix(base,vec3(.061,.05,.044)*(.61+stud*.7+rim*1.7+chips*.31),iron);
+   }
+ }
  // Wheel paths, darker tar repairs and faded mineral patches.
  float track=min(abs(fract((p.x-.5)/3.12)-.5),abs(fract((p.y-.7)/3.12)-.5));
  float tire=kind==0?(1.-smoothstep(.024,.085,abs(track-.19)))*smoothstep(.04,.42,snoise(p*.122)):0.;
@@ -105,19 +113,20 @@ void fragment(){
 
  }
  float slab_joint=0.;
- float basin=0.;
+ float basin=0.,water=0.,film=0.,tide=0.;
+ if(wet>0.){
  if(wet>.001&&kind!=2)basin=snoise(p*vec2(.64,.98)+vec2(12.,4.))*.51+.21*grain_at(p*2.35)+.06*grain_at(p*6.)+.038*chips;
- float water=smoothstep(.76-wet*.96-.22*(1.-fade),.84-wet*.96+.22*(1.-fade),basin)*smoothstep(0.,.25,wet)*(1.-iron);
+ water=smoothstep(.76-wet*.96-.22*(1.-fade),.84-wet*.96+.22*(1.-fade),basin)*smoothstep(0.,.25,wet)*(1.-iron);
  water*=.36+.64*fade;
  if(kind==0)water*=1.-.31*tire;
- float film=smoothstep(.08,.96,wet);
- float tide=(1.-smoothstep(.01,.08,abs(basin-(.79-wet*.96))))*wet;
+ film=smoothstep(.08,.96,wet);
+ tide=(1.-smoothstep(.01,.08,abs(basin-(.79-wet*.96))))*wet;
  
  if(wet>.08){
  float pool=max(1.-smoothstep(.14,1.,length((p-vec2(11.83,8.24))*vec2(.55,1.7))),1.-smoothstep(.12,1.,length((p-vec2(-7.72,11.51))*vec2(1.65,.57))));
  water=max(water,pool*smoothstep(.08,.68,wet));
  }
- float tactile=0.;
+ }
  if(kind>0){
   vec2 slab=fract(p/1.52);
   float seam=min(min(slab.x,1.-slab.x),min(slab.y,1.-slab.y));
@@ -129,13 +138,7 @@ void fragment(){
   slab_joint=joint;
   base*=1.-.51*joint;
   base*=1.-.38*flaw;
-  tactile=0.;
-  vec2 dotpos=fract(p/.061)-.5;
-  float dome=1.-smoothstep(.142,.234,length(dotpos));
-  vec3 warning=vec3(.51,.159,.019)*(.78+.14*chips+.37*dome-.27*stripe(length(dotpos)-.226,.035));
-  base=mix(base,warning,tactile);
-  if(kind==2)base*=.43;
-  water*=kind==1?.51*(1.-tactile):0.;
+  water*=kind==1?.51:0.;
   iron=0.;mark=1.;
  }
  float graphic=mode==1?.42:mode==5?.52:mode==6?.59:mode==4?.76:mode==7?.53:1.;

@@ -900,6 +900,49 @@ func point_support_valid(target: Dictionary) -> bool:
 	var floor := _top(stand, stand.y + .14, stand.y - .18)
 	return not floor.is_empty() and floor.collider == support and absf(stand.y - float(floor.position.y)) < .11
 
+# Long point-launch probes can cross several city tiles. A single diagonal
+# capsule cast makes the physics broad phase visit the whole bounding box.
+# Reject a solid obstruction through the middle of the capsule first, then
+# cover the same path in contiguous short sweeps. Keep the original sweep
+# for local contacts and ambiguous grazes. Never reuse a prior frame's hit.
+func _approach_clear(from: Vector3, to: Vector3, tucked := false) -> bool:
+	var distance := from.distance_to(to)
+	# A descending path can immediately cross the roof beneath the feet
+	# even when the chest ray clears the ledge. Probe inside the capsule.
+	if to.y < from.y and distance > 1.5:
+		var heel := Vector3.UP * .026
+		if not _hit(from + heel, to + heel).is_empty():
+			return false
+	if distance <= 2.5:
+		return _tuck_swept(from, to) if tucked else _swept(from, to)
+	var center := Vector3.UP * .47 if tucked else _collider.position
+	var hit := _hit(from + center, to + center)
+	if not hit.is_empty():
+		var contact: Vector3 = hit.position
+		if contact.distance_squared_to(from + center) > 1. and contact.distance_squared_to(to + center) > 1.:
+			return false
+	# Long Godot test_move casts and casts ending exactly on a segment
+	# boundary can disagree at grazing contacts. Confirm clear standing
+	# paths on a second partition and resolve ambiguity with the full cast.
+	if tucked:
+		return _probe_segments(from, to, ceili(distance / 8.), true)
+	var clear := _probe_segments(from, to, ceili(distance / 2.5), false)
+	if clear and distance > 12. and not _probe_segments(from, to, ceili(distance / 8.), false):
+		return _swept(from, to)
+	return clear
+
+func _probe_segments(from: Vector3, to: Vector3, segments: int, tucked: bool) -> bool:
+	var last := from
+	for i in range(1, segments + 1):
+		var next := to if i == segments else from.lerp(to, float(i) / segments)
+		if tucked:
+			if not _tuck_swept(last, next):
+				return _tuck_swept(from, to)
+		elif not _swept(last, next):
+			return false
+		last = next
+	return true
+
 func point_launch_path(target: Dictionary) -> Dictionary:
 	var from := rider.global_position
 	var stand: Vector3 = target.stand
@@ -909,15 +952,15 @@ func point_launch_path(target: Dictionary) -> Dictionary:
 		var shelf := stand + Vector3.UP * .20
 		var outside := shelf + outward * .70
 		if not _tuck_swept(shelf, stand):return {}
-		if from.y > shelf.y + .32 and _tuck_swept(from, shelf):
+		if from.y > shelf.y + .32 and _approach_clear(from, shelf, true):
 			return {"in": PackedVector3Array([from, shelf, stand]), "tucked": true}
 		if not _tuck_swept(outside, shelf):
 			return {}
-		if _tuck_swept(from, outside):
+		if _approach_clear(from, outside, true):
 			return {"in": PackedVector3Array([from, outside, shelf, stand]), "tucked": true}
 		var gate := outside + outward * .52
 		gate.y = clampf(from.y, stand.y - 2.1, shelf.y)
-		if _tuck_swept(from, gate) and _tuck_swept(gate, outside):
+		if _approach_clear(from, gate, true) and _tuck_swept(gate, outside):
 			return {"in": PackedVector3Array([from, gate, outside, shelf, stand]), "tucked": true}
 		return {}
 	if not _fits(stand):
@@ -928,18 +971,18 @@ func point_launch_path(target: Dictionary) -> Dictionary:
 	var approach := edge + outward * .86 + overhead
 	if not _fits(above) or not _swept(above, stand):
 		var tucked := stand + Vector3.UP * .23
-		if _tuck_swept(from,approach) and _tuck_swept(approach,tucked) and _tuck_swept(tucked,stand):
+		if _approach_clear(from, approach, true) and _tuck_swept(approach,tucked) and _tuck_swept(tucked,stand):
 			return {"in": PackedVector3Array([from,approach,tucked,stand]),"tucked":true}
 		return {}
 	# Skip the outside waypoint if an elevated approach already clears the lip.
-	if from.y >= above.y and _swept(from, above):
+	if from.y >= above.y and _approach_clear(from, above):
 		return {"in": PackedVector3Array([from, above, stand])}
 	if not _swept(approach, above):
 		return {}
-	if _swept(from, approach):
+	if _approach_clear(from, approach):
 		return {"in": PackedVector3Array([from, approach, above, stand])}
 	var lower := edge + outward * 1.65 + overhead
-	if _swept(from, lower) and _swept(lower, approach):
+	if _approach_clear(from, lower) and _swept(lower, approach):
 		return {"in": PackedVector3Array([from, lower, approach, above, stand])}
 	return {}
 

@@ -375,7 +375,7 @@ export class DeckTiles {
 
 // Ray acceleration structure. Cull tiles before copying geometry into the
 // moving 256 m window. Each 4 m cell references actual triangle records.
-function descending40(a,b){return b-a}
+function descending40(a,b){return (b&1048575)-(a&1048575)}
 export class TriangleGrid {
  tiles=new Map()
  add(id,row,raw){
@@ -442,7 +442,11 @@ export class TriangleGrid {
     out[tail*4+10]=vz
     out[tail*4+11]=-(vx*x+vy*y+vz*z)
     // Integers through 24 bits round trip exactly in a float32 texture.
-    const ref=tail+65536*kind+(Math.max(y,by,cy)>1?524288:0)
+    // Bits 20..23 mark occupied height bands. Expand at both ends to
+    // cover plane/barycentric rounding in the fragment shader.
+    const low=Math.min(y,by,cy)-.125,high=Math.max(y,by,cy)+.125
+    const bands=(low<=2?1:0)|(low<=10&&high>=2?2:0)|(low<=32&&high>=10?4:0)|(high>=32?8:0)
+    const ref=tail+65536*kind+(Math.max(y,by,cy)>1?524288:0)+bands*1048576
     // Project onto all three edge normals to reject cells outside a
     // triangle, including the line projections of vertical walls.
     const outside=(dx,dz,u,w,a,c)=>{
@@ -461,18 +465,40 @@ export class TriangleGrid {
     }
    }
   }
+  // Keep the first and exclusive last index for each low height band.
+  // The existing ID ordering determines ties, so keep all intervening IDs.
+  const starts=new Int32Array(3),ends=new Int32Array(3)
   let cursor=16384
   for(let i=0;i<cells.length;i++){
    const ids=cells[i]
    // Separate ground triangles so high rays skip street furniture.
    if(ids.length>1)ids.sort(descending40)
    let high=0
-   while(high<ids.length&&ids[high]>=524288)high++
+   while(high<ids.length&&(ids[high]&524288)!==0)high++
    out[i*4+3]=ids.length?tops39[i]:0
    out[i*4+2]=high
    out[i*4]=cursor
    out[i*4+1]=ids.length
-   if(ids.length)out.set(ids,cursor)
+   if(ids.length){
+    out.set(ids,cursor)
+    if(ids.length<64){
+     starts.fill(63)
+     ends.fill(0)
+     for(let j=0;j<ids.length;j++){
+      const mask=ids[j]>>>20
+      for(let band=0;band<3;band++)if(mask&(1<<band)){
+       if(starts[band]===63)starts[band]=j
+       ends[band]=j+1
+      }
+     }
+     // 24 exact bits per float. X = cursor:18 + first2:6.
+     // Y = count:6 + first0:6 + end0:6 + end2:6.
+     // Z = high count:6 + first1:6 + end1:6. Bit 23 means raw counts.
+     out[i*4]+=starts[2]<<18
+     out[i*4+1]+=(starts[0]<<6)|(ends[0]<<12)|(ends[2]<<18)
+     out[i*4+2]+=(starts[1]<<6)|(ends[1]<<12)
+    }else out[i*4+2]+=8388608
+   }
    cursor+=ids.length
   }
   return {out,omitted,count:(65536-tail)/3,refs}
@@ -500,8 +526,15 @@ if(typeof self!=='undefined'&&typeof document==='undefined'){
           deck[j+1]=Math.max(deck[j+1],layer[j+1])
         }
       }
-      if(deck)for(let i=0;i<h.data.length;i++)
-        if(!h.data[i] && deck[2*i])h.data[i]=-(256*deck[2*i]+deck[2*i+1])
+      // Compute the actual overpass ceiling in the same pass that packs the spans.
+      h.deckCeiling=1
+      if(deck)for(let i=0;i<h.data.length;i++){
+        if(!h.data[i] && deck[2*i]){
+          h.data[i]=-(256*deck[2*i]+deck[2*i+1])
+          h.deckCeiling=Math.max(h.deckCeiling,deck[2*i+1]+1)
+        }
+      }
+      h.ceiling=Math.max(h.ceiling,h.deckCeiling)
       const g=triangles.render(h.ox+128,h.oz+128)
       h.geometry=g.out
       h.omitted=g.omitted
@@ -688,11 +721,11 @@ export function indexStreet(raw){
  return {data:raw.subarray(0,(count*5+n)*4),count}
 }
 
-export function indexCity(raw){
+export function indexCity(raw, output){
  const src=new Uint32Array(raw.buffer,raw.byteOffset,raw.byteLength/4)
  const n=src.length/7
  if(!Number.isInteger(n)||n<48)return null
- const dst=new Uint32Array(n*7),indices=scratch40(n,false)
+ const dst=output??new Uint32Array(n*7),indices=scratch40(n,false)
  const table=scratch40(1<<Math.ceil(Math.log2(n*2)),true),mask=table.length-1
  let count=0
  for(let i=0;i<n;i++){
@@ -717,11 +750,14 @@ export function indexCity(raw){
  dst.copyWithin(3*count,3*n,3*n+2*count)
  dst.copyWithin(5*count,5*n,5*n+2*count)
  dst.set(indices,7*count)
- return {data:new Uint8Array(dst.buffer,0,(7*count+n)*4),count}
+ return {data:new Uint8Array(dst.buffer,dst.byteOffset,(7*count+n)*4),count}
 }
 
 // Split dense tiles before upload. Never split a triangle, quantize positions,
 // or change winding. Physics and reflection fields consume the original tile.
+// Reuse one bounded input buffer across sectors. Output is transferred to
+// Godot, so write indexed data into its final position, never into scratch.
+let sectorScratch = new Uint32Array(0)
 export function sectors33(raw){
  const n=raw.byteLength/28
  if(n<12000||n%3)return null
@@ -738,7 +774,11 @@ export function sectors33(raw){
  let offset=0,total=0
  for(const indices of groups.values()){
   const m=indices.length*3
-  let dst=new Uint32Array(m*7),j=0
+  const words=m*7
+  if(words<=262144 && sectorScratch.length<words)
+    sectorScratch=new Uint32Array(2**Math.ceil(Math.log2(words)))
+  const dst=words<=sectorScratch.length?sectorScratch.subarray(0,words):new Uint32Array(words)
+  let j=0
   for(const i of indices){
    for(let a=0;a<9;a++)dst[3*j+a]=src[3*i+a]
    for(let a=0;a<6;a++){
@@ -747,10 +787,11 @@ export function sectors33(raw){
    }
    j+=3
   }
-  const indexed=indexCity(new Uint8Array(dst.buffer))
-  if(indexed)dst=new Uint32Array(indexed.data.buffer,0,indexed.data.length/4)
-  meta.push(indexed?indexed.count:m,dst.length)
-  data.set(dst,offset);offset+=dst.length;total+=m
+  const indexed=indexCity(new Uint8Array(dst.buffer,0,dst.byteLength),data.subarray(offset,offset+words))
+  const used=indexed?indexed.data.byteLength/4:words
+  if(!indexed)data.set(dst,offset)
+  meta.push(indexed?indexed.count:m,used)
+  offset+=used;total+=m
  }
  if(total!==n)throw Error('Invalid city partition')
  return {data:new Uint8Array(data.buffer,0,offset*4),meta}
@@ -763,18 +804,39 @@ export function sweep40(raw,stalls){
  const cut=new DataView(raw.buffer,raw.byteOffset,4).getUint32(0,true)*16
  if(cut>v.length)throw Error('Invalid traffic count')
  const bounds=[]
- for(let k=0;k<2;k++){
+ // Group complete instance records by travel midpoint. Keep the two
+ // populations separate and leave the trailing parking records untouched.
+ const bits=new Uint32Array(v.buffer,v.byteOffset,v.length)
+ function split(k,start,end,depth){
+   if(start===end)return
    let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity
-   const end=k?v.length:cut
-   for(let i=k?cut:0;i<end;i+=16){
+   for(let i=start;i<end;i+=16){
      const a=v[i+3],b=v[i+7],c=v[i+11],s=v[i+12]
      const u=a-s*v[i+2],w=c-s*v[i+10]
      x=Math.min(x,a,u);X=Math.max(X,a,u)
      y=Math.min(y,b);Y=Math.max(Y,b)
      z=Math.min(z,c,w);Z=Math.max(Z,c,w)
    }
-   if(x===Infinity)bounds.push(0,0,0,0,0,0)
-   else bounds.push(x-6,y-2,z-6,X-x+12,Y-y+6,Z-z+12)
+   if(depth<2 && end-start>=16*128 && Math.max(X-x,Z-z)>180){
+     const axis=X-x>Z-z?3:11
+     const mid=axis===3?(X+x)/2:(Z+z)/2
+     let next=start
+     for(let i=start;i<end;i+=16){
+       if(v[i+axis]-.5*v[i+12]*v[i+axis-1]>=mid)continue
+       if(next!==i)for(let j=0;j<16;j++){
+         const t=bits[next+j];bits[next+j]=bits[i+j];bits[i+j]=t
+       }
+       next+=16
+     }
+     if(next-start>=16*24 && end-next>=16*24){
+       split(k,start,next,depth+1)
+       split(k,next,end,depth+1)
+       return
+     }
+   }
+   bounds.push(k,(end-start)/16,x-6,y-2,z-6,X-x+12,Y-y+6,Z-z+12)
  }
+ split(0,0,cut,0)
+ split(1,cut,v.length,0)
  return bounds
 }

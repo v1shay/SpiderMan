@@ -60,6 +60,7 @@ func _init(host):
 	street.global_position=origin
 	street.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	street.build()
+	for strand in street.wires: strand.set_cinematic_suit(h.index)
 	street.add_child(edge)
 	edge.light_color=Color("9acfff")
 	edge.light_cull_mask=2

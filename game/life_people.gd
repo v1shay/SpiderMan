@@ -299,6 +299,7 @@ func _draw():
 	standing=0
 	used.fill(0)
 	var cam=get_viewport().get_camera_3d()
+	var camera_at:Vector3=cam.global_position if cam else Vector3.ZERO
 	var frustum=cam!=null and cam.projection==Camera3D.PROJECTION_PERSPECTIVE
 	var inverse=Transform3D.IDENTITY
 	var bounds=Vector2.ONE
@@ -313,7 +314,7 @@ func _draw():
 	for path:Pathway in nearby:
 		if count+path.group.size()+path.visitors.size()>MAX_PEOPLE:break
 		if path.distance>REACH*REACH:break
-		if frustum and path.center.distance_squared_to(cam.global_position)>path.radius38:continue
+		if frustum and path.center.distance_squared_to(camera_at)>path.radius38:continue
 		if frustum:
 			var local=inverse*path.center
 			var pad=path.pad38
@@ -324,14 +325,19 @@ func _draw():
 		var elapsed38=age*path.speed
 		for p in path.group:
 			var t=fposmod(elapsed38+p.start,path.circuit)
-			var direction=1. if t<half_loop else -1.
+			var direction:=1. if t<half_loop else -1.
 			if direction<0.:t-=half_loop
-			var angle=maxf(0.,(t-path.run)/path.turn)*PI
-			var along=path.length-.28-path.radius-(path.run-minf(path.run,t) if direction>0. else minf(path.run,t))
-			along+=direction*sin(angle)*path.radius
-			var aim=(_along(path,along+.23)-_along(path,along-.23)).normalized()
-			var pos=_along(path,along)+aim.cross(Vector3.UP)*(direction*path.radius*cos(angle))
-			_place(p,pos,(aim*direction).rotated(Vector3.UP,angle))
+			var angle:=0.
+			var side:=direction*path.radius
+			var along:=path.length-.28-path.radius-(path.run-minf(path.run,t) if direction>0. else minf(path.run,t))
+			if t>path.run:
+				angle=(t-path.run)/path.turn*PI
+				along+=direction*sin(angle)*path.radius
+				side*=cos(angle)
+			var aim:=(_along(path,along+.23)-_along(path,along-.23)).normalized()
+			var pos=_along(path,along)+aim.cross(Vector3.UP)*side
+			var forward:=aim*direction
+			_place(p,pos,forward.rotated(Vector3.UP,angle) if angle>0. else forward)
 	if contacts.visible_instance_count!=shadow_count:contacts.visible_instance_count=shadow_count
 	for i in batches.size():
 		if batches[i]!=null and batches[i].visible_instance_count!=used[i]:

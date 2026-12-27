@@ -29,10 +29,27 @@ vec3 actor_return(vec3 p,vec3 dir,vec2 cell,float until){
 }
 uniform bool enable_city_bounce=true;
 uniform vec2 field_origin;
+uniform vec2 field_caps=vec2(65536.,256.);
 uniform sampler2D triangles31:filter_nearest,repeat_disable;
 uniform bool grid_ready=false;
 vec4 triangle_word(int k){
  return texelFetch(triangles31,ivec2(k&255,k>>8),0);
+}
+vec2 plane_candidate(int ref_id,int bands,vec3 o,vec3 d,float start,float limit){
+ if(((ref_id>>20)&bands)==0)return vec2(limit,0.);
+ vec4 plane=triangle_word(ref_id&65535);
+ float scale=dot(d,plane.xyz);
+ if(abs(scale)<.00001)return vec2(limit,0.);
+ float dist=-(dot(o,plane.xyz)+plane.w)/scale;
+ return vec2(dist<=start?limit:dist,abs(plane.y));
+}
+void resolve_face(int ref_id,vec2 candidate,vec3 o,vec3 d,inout vec3 result){
+ if(candidate.x>=result.x)return;
+ int id=ref_id&65535;
+ vec4 point=vec4(o+d*candidate.x,1.);
+ float u=dot(triangle_word(id+1),point);
+ float v=dot(triangle_word(id+2),point);
+ if(u>=0.&&u<=1.&&v>=0.&&u+v<=1.)result=vec3(candidate.x,float((ref_id>>16)&7),candidate.y);
 }
 // Test the surface plane first. Fetch barycentric equations only for
 // candidates inside this segment and closer than the current hit.
@@ -42,25 +59,36 @@ vec3 mesh_hit(vec3 p,vec3 d,float lo,float hi){
  if(!grid_ready||any(lessThan(bin,vec2(0.)))||any(greaterThanEqual(bin,vec2(64.))))return vec3(-1.);
  vec4 header=triangle_word(int(bin.x)+64*int(bin.y));
  if(header.y==0. || p.y+min(d.y*(lo-.8),d.y*(hi+.8))>header.w+.05)return vec3(-1.);
- if(p.y+min(d.y*lo,d.y*hi)>1.8)header.y=header.z;
+
+ // Conservative interval for every accepted hit, including the padded ends.
+ float start=max(.12,lo-.8);
+ vec2 ends=p.y+d.y*vec2(start,hi+.8);
+ float bottom=min(ends.x,ends.y),top=max(ends.x,ends.y);
+ int bands=(bottom<=2.?1:0)|(bottom<=10.&&top>=2.?2:0)|(bottom<=32.&&top>=10.?4:0)|(top>=32.?8:0);
  vec3 result=vec3(hi+.8,-1.,0.);
- int first=int(header.x);
- int end=first+int(header.y);
- vec4 ids=vec4(0.);
- for(int k=first;k<end;k++){
-  if(k==first||(k&3)==0)ids=triangle_word(k>>2);
-  int packed_id=int(ids[k&3]);
-  int id=packed_id&65535;
-  vec4 plane=triangle_word(id);
-  float scale=dot(d,plane.xyz);
-  if(abs(scale)<.00001)continue;
-  float dist=-(dot(o,plane.xyz)+plane.w)/scale;
-  if(dist<=max(.12,lo-.8)||dist>=result.x)continue;
-  vec4 point=vec4(o+d*dist,1.);
-  float u=dot(triangle_word(id+1),point);
-  if(u<0.||u>1.)continue;
-  float v=dot(triangle_word(id+2),point);
-  if(v>=0.&&u+v<=1.)result=vec3(dist,float((packed_id>>16)&7),abs(plane.y));
+ // web/window.mjs stores bounds in the unused high bits of small
+ // cell headers. Only a single covered band can use that shortcut.
+ int first=int(header.x)&262143;
+ bool elevated=p.y+min(d.y*lo,d.y*hi)>1.8;
+ int count=int(elevated?header.z:header.y);
+ int end=first+(count&8388607);
+ if(header.z<8388608.){
+   end=first+(count&63);
+   if(bands==1||bands==2||bands==4){
+     int limits=bands==4?((int(header.x)>>18)+((int(header.y)>>18)<<6)):(int(bands==1?header.y:header.z)>>6);
+     end=min(end,first+((limits>>6)&63));
+     first+=limits&63;
+   }
+ }
+ // Issue independent plane loads in pairs. Resolve in original order
+ // so coincident hits keep their original material and normal.
+ for(int k=first&(-2);k<end;k+=2){
+  ivec4 ids=ivec4(triangle_word(k>>2));
+  ivec2 pair=(k&2)==0?ids.xy:ids.zw;
+  vec2 a=plane_candidate(k>=first?pair.x:0,bands,o,d,start,result.x);
+  vec2 b=plane_candidate(k+1<end?pair.y:0,bands,o,d,start,result.x);
+  resolve_face(pair.x,a,o,d,result);
+  resolve_face(pair.y,b,o,d,result);
  }
  return result;
 }
@@ -70,7 +98,7 @@ float cover_at(vec2 uv, float y){
 }
 float canyon_shade(vec3 pos, vec3 normal){
  vec2 uv=(pos.xz-field_origin+.5)/512.;
- if(!rays||max(abs(uv.x-.5),abs(uv.y-.5))>.47)return 1.;
+ if(!rays||pos.y>=field_caps.x||max(abs(uv.x-.5),abs(uv.y-.5))>.47)return 1.;
  // Sample a hemisphere facing away from the surface to avoid self-occlusion.
  uv+=normal.xz*(4./512.);
  vec2 t=abs(normal.y)>.82?vec2(1.,0.):vec2(normal.z,-normal.x);
@@ -90,21 +118,41 @@ vec3 city_bounce(vec3 p,vec3 dir,vec3 fallback){
  vec2 origin=(p.xz-field_origin+.5)/512.;
  if(!enable_city_bounce||!rays||max(abs(origin.x-.5),abs(origin.y-.5))>.48)return fallback;
  vec2 step_uv=dir.xz*(1./512.);
+ // Stop the march first. Run one shared narrow phase after all rays
+ // leave the loop, even when neighboring rays reach the road on different steps.
+ int surface_kind=0;
  float prev=0.,t=1.8,h=0.;
  float safe40=(.498-max(abs(origin.x-.5),abs(origin.y-.5)))*512.;
  float end_y=p.y+dir.y*50.;
  bool near_actor=min(end_y,p.y)<=actor_y31.y && max(end_y,p.y)>=actor_y31.x;
+ // Last sample is at 141.923 m. Above all potential returns, the
+ // exact answer is the supplied sky (or distant-water reflection).
+ float low_y=min(p.y,p.y+142.*dir.y);
+ if(!near_actor && low_y>field_caps.x)return fallback;
+ // Above all overpasses and actors, fetch pairs in parallel. Preserve
+ // the scalar recurrence, first hit and refinement bracket. A 142 m
+ // margin keeps the entire segment within the streamed field.
+ if(!near_actor && low_y>field_caps.y && safe40>142.){
+  for(int i=0;i<7;i++){
+   float next_t=t*1.23+1.93;
+   h=textureLod(heights,origin+step_uv*t,0.).r;
+   float next_h=textureLod(heights,origin+step_uv*next_t,0.).r;
+   if(h>p.y+dir.y*t)break;
+   if(next_h>p.y+dir.y*next_t){prev=t;t=next_t;h=next_h;break;}
+   if(i==6)return fallback;
+   prev=next_t;t=next_t*1.23+1.93;
+  }
+ }else{
  for(int i=0;i<14;i++){
   vec2 uv=origin+step_uv*t;
   float y=p.y+dir.y*t;
   if(t>=safe40 && max(abs(uv.x-.5),abs(uv.y-.5))>.499)return fallback;
   if(y<-.6){
    float ground_t=-p.y/min(-.0001,dir.y);
-   vec3 road=mesh_hit(p,dir,max(0.,ground_t-1.),ground_t+1.);
-   vec3 color=vec3(.029,.04,.061);
-   if(road.y==2.||road.y==3.)color=vec3(.17,.16,.15);
-   if(road.y==4.)color=vec3(.045,.104,.038);
-   return mix(color,horizon,.055);
+   prev=max(0.,ground_t-1.);
+   t=ground_t+1.;
+   surface_kind=1;
+   break;
   }
   h=textureLod(heights,uv,0.).r;
   if(h>max(1.,y))break;
@@ -129,13 +177,20 @@ vec3 city_bounce(vec3 p,vec3 dir,vec3 fallback){
   prev=t;
   t=t*1.23+1.93;
  }
+ }
    float lo=prev,hi=t;
-   for(int j=0;j<3;j++){
+   if(surface_kind==0)for(int j=0;j<3;j++){
     float m=(lo+hi)*.5;
     float ht=textureLod(heights,origin+step_uv*m,0.).r;
     if(ht>max(1.,p.y+dir.y*m)){hi=m;h=ht;}else{lo=m;}
    }
    vec3 face=mesh_hit(p,dir,lo,hi);
+   if(surface_kind==1){
+   vec3 color=vec3(.029,.04,.061);
+   if(face.y==2.||face.y==3.)color=vec3(.17,.16,.15);
+   if(face.y==4.)color=vec3(.045,.104,.038);
+   return mix(color,horizon,.055);
+   }
    if(face.y>=0.)hi=face.x;
    else{
     for(int j=0;j<2;j++){

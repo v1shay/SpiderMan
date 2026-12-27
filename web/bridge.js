@@ -153,7 +153,14 @@ window.addEventListener("smv2-ready",()=>{
 window.beginMidtown=(film)=>{
  const high=film==='fall'||film==='storm'
  window.openingDeck=high?[-3194,162.6949,-3435]:[-3384,121.7233,-3907]
- window.beginStreet34=()=>window.CityWindow.move(openingDeck[0]+7.8,openingDeck[2]+.58,0,0,null,null,true)
+ // The initial request may finish before the scene attaches its reader.
+ // Keep its queued tiles and idle notification for the first Godot drain.
+ let openingRequested=false
+ window.beginStreet34=()=>{
+   if(openingRequested)return
+   openingRequested=true
+   window.CityWindow.move(openingDeck[0]+7.8,openingDeck[2]+.58,0,0,null,null,true)
+ }
 }
 document.addEventListener('contextmenu',e=>e.preventDefault())
 })()

@@ -39,7 +39,9 @@ func _pool(mesh:Mesh,material:Material,label:String,cast:bool,custom:bool)->void
 	mm.transform_format=MultiMesh.TRANSFORM_3D
 	mm.use_custom_data=custom
 	mm.mesh=mesh
-	mm.instance_count=LIMIT
+	# LIMIT is shared by all 39 model/tier combinations. Reserve by
+	# expected density so the renderer needn't stream 39 full fleets.
+	mm.instance_count=[16,32,128][_batches.size()%3] if custom else 256
 	mm.visible_instance_count=0
 	var node:=MultiMeshInstance3D.new()
 	node.name=label
@@ -49,6 +51,18 @@ func _pool(mesh:Mesh,material:Material,label:String,cast:bool,custom:bool)->void
 	node.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(node)
 	_batches.append(mm)
+
+func _grow_pool(index:int)->void:
+	# Called only when every old slot has already been written or reused
+	# this frame. Preserve transforms and paint, including cached parked cars.
+	var batch:=_batches[index]
+	var size:=mini(LIMIT,batch.instance_count*2)
+	var packed:=batch.buffer
+	packed.resize(size*(16 if batch.use_custom_data else 12))
+	batch.instance_count=size
+	batch.buffer=packed
+	# Resizing may reset visible_instance_count. Force finish() to publish it.
+	_previous[index]=-1
 
 func setup()->void:
 	if _initialized:return
@@ -129,6 +143,17 @@ func _paint(model:int,seed_id:int,parked:bool,braking:bool)->Color:
 	paint.a=0. if parked else (1. if braking else .5)
 	return paint
 
+func may_submit_stalls(group:Vector4)->bool:
+	var center:=Vector3(group.x,group.y,group.z)
+	var r:=group.w
+	if center.distance_squared_to(_center)>(280.+r)*(280.+r):return false
+	# Offscreen cars also feed the mirror field. Keep the complete 82 m
+	# square while writing it, regardless of the current camera direction.
+	if not _perspective:return true
+	if ray_actors and ray_actors.writing and absf(center.x-_center.x)<82.+r and absf(center.z-_center.z)<82.+r:return true
+	var q:=_inverse*center
+	return q.z<=5.+r and absf(q.x)<=_view.x*(4.+r-q.z)+5.+r and absf(q.y)<=_view.y*(4.+r-q.z)+5.+r
+
 func put(pos:Vector3,dir:Vector3,seed_id:int,district:int,parked:bool,braking:bool)->void:
 	submitted+=1
 	if count>=LIMIT:return
@@ -175,6 +200,7 @@ func put(pos:Vector3,dir:Vector3,seed_id:int,district:int,parked:bool,braking:bo
 		stream_link.model(40000+i)
 	var batch:=_batches[i]
 	var slot:=_used[i]
+	if slot==batch.instance_count:_grow_pool(i)
 	var at39:=i*LIMIT+slot
 	if not parked or slots39[at39]!=seed_id:
 		slots39[at39]=seed_id if parked else -1
@@ -185,6 +211,7 @@ func put(pos:Vector3,dir:Vector3,seed_id:int,district:int,parked:bool,braking:bo
 	count+=1
 	triangles+=_fleet[model][4][tier]
 	if range_sq<150.*150.:
+		if _used[_shadow]==_batches[_shadow].instance_count:_grow_pool(_shadow)
 		if parked:
 			var shadow39:=_shadow*LIMIT+_used[_shadow]
 			if slots39[shadow39]!=seed_id:
