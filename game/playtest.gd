@@ -1616,6 +1616,12 @@ func _show_traversal_prompts(dt: float) -> void:
 		grind_prompt.hide()
 		var scheme := player.scheme
 		point_prompt.at(camera,Vector3.INF if charging else scheme.contact,"^" if phone else "@",scheme.NAMES.get(scheme.action,""))
+		# Leave room for the combat reticle and charge ring, including in midair.
+		if training and training.active and point_prompt.visible:
+			var aim: Vector2 = point_prompt.get_parent().size * training.RETICLE
+			var offset: Vector2 = point_prompt.position + point_prompt.size*.5 - aim
+			if absf(offset.x) < 120. and offset.y > -92. and offset.y < 85.:
+				point_prompt.position.y = aim.y - 125.
 	else:
 		var ledge := moves.select_point()
 		var zip := moves.zip_candidate if moves.can_zip() else {}

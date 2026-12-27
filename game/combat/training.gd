@@ -9,7 +9,11 @@ const SITE := Vector3(-3174., 56.82, -3344.)
 const ENTER := 54.
 const EXIT := 80.
 const FRESH_MS := 250
-const BUFFER_MS := 320
+const BUFFER_MS := 125
+const Rhythm = preload("res://combat/rhythm.gd")
+const RETICLE := Vector2(.5, .45)
+const BARRAGE_RADIUS := 8.
+const BARRAGE_PULSES := 6
 const LINK_TIME := 1.15
 const WEB_SPEED := 95.
 # A press shorter than this is one shot. Longer keeps the line.
@@ -39,15 +43,29 @@ var last := ""
 var caption := ""
 var move := ""
 var place := ""
-var turns := {}
+var rhythm := Rhythm.new()
+var held_ms := 0
+var queued_direction := 0
+var queued_target: Target
+var queued_ms := 0
+var queued_aim := Vector3.FORWARD
+var level := 0
+var intent := ""
+var cast_left := true
+var pulse := 0
+var burst_ends := PackedVector3Array()
+var strands: Array[WebRig3D] = []
+var caught: Array[Target] = []
 var age := 0.
 var duration := 0.
 var impact := 0.
 var contact := false
+var spent_hit := false
 var limb := ""
 var previous_tip := Vector3.ZERO
 var forward := Vector3.FORWARD
-var closing := 0.
+var attack_origin := Vector3.ZERO
+var approach := Vector3.ZERO
 var lunge_left := 0.
 var stance := false
 # Hitstop holds the striker and the struck body together for a few frames.
@@ -132,7 +150,7 @@ func warm(camera: Camera3D) -> void:
 	var stage := Node3D.new()
 	camera.add_child(stage)
 	stage.position = Vector3(0., -1., -3.5)
-	for overlay in [null, Target.glare]:
+	for overlay in [null, Target.glare, Target.wrap]:
 		var sample: Node3D = Target.HENRY.instantiate()
 		stage.add_child(sample)
 		var skin: MeshInstance3D = sample.get_node("Turn/Skeleton3D/Body")
@@ -152,7 +170,7 @@ func warm(camera: Camera3D) -> void:
 	# The renderer pairs a new light with the mesh one frame later.
 	for frame in 2: await RenderingServer.frame_post_draw
 	for take in Moves.TAKES:
-		if Moves.TAKES[take][6] or take in ["Yank","Stance"]:
+		if Moves.TAKES[take][6] or take in ["Yank","Stance","Barrage"]:
 			Moves.prepare(body.hero, take, false)
 			await get_tree().process_frame
 	strand.clear_visual()
@@ -169,14 +187,25 @@ func blocked() -> bool:
 		or body.preview_mode or body.ui_pointer or (host.quick_locker and host.quick_locker.open))
 
 func handle(event: InputEvent) -> void:
-	if not active or not (event is InputEventKey) or event.echo or not event.pressed or blocked(): return
+	if not active or not (event is InputEventKey) or event.echo or blocked(): return
 	var now := Time.get_ticks_msec()
+	if not event.pressed:
+		if event.keycode == KEY_R and rhythm.charging:
+			rhythm.charging = false
+			if pending != KEY_R and move != "Barrage":
+				queued_ms = clampi(now-rhythm.pressed_at, 0, Rhythm.FULL)
+				queued_direction = branch
+				queued_target = branch_target
+				queued_aim = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
+				_queue(KEY_R, now)
+			host.get_viewport().set_input_as_handled()
+		return
 	match event.keycode:
 		KEY_W, KEY_A, KEY_S, KEY_D:
 			last_direction = event.keycode
 			last_press = now
 			# Sample the target before a movement key starts steering the body.
-			direction_target = _melee_target() if body.grounded else null
+			direction_target = _front_target()
 			return
 		KEY_1: easy = not easy
 		KEY_2:
@@ -184,16 +213,22 @@ func handle(event: InputEvent) -> void:
 			for i in targets.size(): targets[i].set_heavy((i == 1) != heavy)
 		KEY_3:
 			cancel()
+			rhythm = Rhythm.new()
 			for dummy in targets: dummy.reset()
 		KEY_4: outlines = not outlines
 		KEY_T:
 			if web == Web.LINE: pull_wanted = true
-			elif web != Web.PULLING: _queue(KEY_T, now)
+			elif rhythm.shot <= 0. and web not in [Web.FLYING, Web.PULLING] and move != "Twip":
+				_queue(KEY_T, now)
+		KEY_U:
+			if rhythm.ultimate <= 0. and not rhythm.charging: _queue(KEY_U, now)
 		KEY_R:
+			if move == "Barrage" or rhythm.charging: return
+			rhythm.charging = true
+			rhythm.pressed_at = now
 			branch = last_direction if now - last_press <= FRESH_MS else 0
 			branch_target = direction_target if branch else null
 			last_press = -1000
-			_queue(KEY_R, now)
 		_: return
 	host.get_viewport().set_input_as_handled()
 
@@ -225,6 +260,9 @@ func enter() -> void:
 
 func leave() -> void:
 	cancel()
+	for silk in strands: silk.queue_free()
+	strands.clear()
+	rhythm = Rhythm.new()
 	for dummy in targets: dummy.queue_free()
 	targets.clear()
 	focus = null
@@ -235,6 +273,9 @@ func leave() -> void:
 	body.camera.v_offset = 0.
 
 func _finish_move() -> void:
+	if move == "Barrage":
+		for silk in strands: silk.clear_visual()
+		caught.clear()
 	body.hero.training_heading = Vector3.ZERO
 	stance = false
 	victim = null
@@ -266,7 +307,8 @@ func cancel() -> void:
 	branch_target = null
 	last_press = -1000
 	combo_left = 0.
-	turns.clear()
+	rhythm.charging = false
+	queued_target = null
 
 func _can_attack() -> bool:
 	return not (body.wall_run.active or body.access.active() or body.grind.active
@@ -289,9 +331,11 @@ func _physics_process(dt: float) -> void:
 	if not active:
 		if distance < ENTER: enter()
 		if not active: return
+	rhythm.tick(dt)
+	if rhythm.charging and not Input.is_key_pressed(KEY_R):
+		rhythm.charging = false
 	if freeze > 0.:
 		freeze = maxf(0., freeze-dt)
-		queued_until += roundi(dt*1000.)
 		for dummy in targets:
 			if dummy == struck: dummy.hold(dt)
 			else: dummy.step(dt, body.global_position)
@@ -316,7 +360,7 @@ func _physics_process(dt: float) -> void:
 	elif pending == KEY_R and web == Web.PULLING:
 		# Hold the press until the reeled target is close enough to meet.
 		queued_until = Time.get_ticks_msec() + BUFFER_MS
-		if tether.global_position.distance_to(body.global_position) < 4.2: _request()
+		if tether.global_position.distance_to(body.global_position) < 1.45: _request()
 	elif pending and Time.get_ticks_msec() > queued_until: pending = 0
 	elif pending and _ready_for_next(): _request()
 	_hold_stance(dt)
@@ -325,7 +369,8 @@ func _ready_for_next() -> bool:
 	if move == "": return true
 	if move == "Yank": return web != Web.PULLING or age > .1
 	if move == "Twip": return web != Web.NONE
-	return age >= (lerpf(impact, duration, .38) if contact else duration*.8)
+	if move == "Barrage": return false
+	return contact and not spent_hit and age >= lerpf(impact, duration, .55)
 
 func _brake(dt: float) -> void:
 	var keep := exp(-16.*dt)
@@ -346,8 +391,9 @@ func _hold_stance(dt: float) -> void:
 
 func _select_target() -> void:
 	var camera: Camera3D = body.camera
-	var eye := camera.global_position + camera.global_basis.x*camera.h_offset
-	var view := -camera.global_basis.z
+	var pixel := camera.get_viewport().get_visible_rect().size * RETICLE
+	var eye := camera.project_ray_origin(pixel)
+	var view := camera.project_ray_normal(pixel)
 	focus = null
 	var best := INF
 	for dummy in targets:
@@ -358,8 +404,8 @@ func _select_target() -> void:
 		if along < .1 or dist > 34.: continue
 		var offset := eye + view * along - center
 		var error := Vector2(Vector2(offset.x,offset.z).length(),maxf(0.,absf(offset.y)-.76)).length()
-		var tolerance := .39 + along * (.11 if easy else .018)
-		if easy and dist < 2. and delta.normalized().dot(body.facing) > .25: tolerance = maxf(tolerance, 2.)
+		var tolerance := .39 + along * (.044 if easy else .008)
+		if easy and dist < 2. and delta.normalized().dot(body.facing) > .65: tolerance = maxf(tolerance, .7)
 		if Hitbox.sweep(dummy.rig, eye, eye + view*(along+1.5), .05) >= 0: error = 0.
 		if error > tolerance: continue
 		var score := error + dist * .045
@@ -367,18 +413,35 @@ func _select_target() -> void:
 		focus = dummy
 		best = score
 
+# At punching range the over-the-shoulder reticle can sit beside the target.
+# Remember the opponent straight ahead before an A/D/S press turns the body.
+func _front_target() -> Target:
+	var view: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
+	var closest: Target
+	var best := 2.5
+	for dummy in targets:
+		var delta: Vector3 = dummy.global_position-body.global_position
+		var flat := delta.slide(Vector3.UP)
+		if absf(delta.y) > 1. or flat.length() > best: continue
+		if flat.normalized().dot(view) < .8: continue
+		best = flat.length()
+		closest = dummy
+	return closest
+
 ## Easy finds whoever the player is steering or looking at within a lunge.
 ## Hard needs him under the reticle or squarely in front, from much closer.
 func _melee_target() -> Target:
-	var reach := (4.2 if body.grounded else 6.) if easy else 2.5
-	var wish: Vector3 = body._move_intent if body._move_intent.length_squared() > .02 else -body.camera.global_basis.z
+	var reach := (2.5 if body.grounded else 3.3) if easy else 2.1
+	var wish := queued_aim
+	if not queued_direction and body._move_intent.length_squared() > .02:
+		wish = body._move_intent
 	wish = wish.slide(Vector3.UP).normalized()
 	var found: Target = null
 	var best := INF
 	for dummy in targets:
 		var delta: Vector3 = dummy.global_position - body.global_position
 		var flat := delta.slide(Vector3.UP)
-		if not easy and dummy != focus and flat.normalized().dot(body.facing) < .7: continue
+		if flat.normalized().dot(wish) < (.42 if easy else .78) and dummy != focus: continue
 		if flat.length() > reach or absf(delta.y) > (2.6 if body.grounded else 5.): continue
 		var score := flat.length() - 1.4*flat.normalized().dot(wish) - (1. if dummy == focus else 0.)
 		if score >= best or not _ray(body.global_position+Vector3.UP, dummy.global_position+Vector3.UP).is_empty(): continue
@@ -392,7 +455,7 @@ func _place(delta: Vector3) -> String:
 	var v: Vector3 = body.velocity
 	if victim:
 		if web == Web.PULLING and victim.heavy: return "zip"
-		if victim.pulled or victim.state == "stun": return "pull"
+		if victim.pulled or (victim.state == "stun" and victim.bound <= 0.): return "pull"
 		if victim.downed():
 			# Read how high his body will be when the strike arrives.
 			var height: float = victim.core().y - body.global_position.y
@@ -414,9 +477,10 @@ func _place(delta: Vector3) -> String:
 ## Where the web goes. The reticle picks the part. Easy falls back to the chest.
 func _aim_web() -> void:
 	var camera: Camera3D = body.camera
-	var eye := camera.global_position + camera.global_basis.x*camera.h_offset
-	var view := -camera.global_basis.z
-	victim = focus if focus else (_melee_target() if easy else null)
+	var pixel := camera.get_viewport().get_visible_rect().size * RETICLE
+	var eye := camera.project_ray_origin(pixel)
+	var view := camera.project_ray_normal(pixel)
+	victim = focus
 	cast_point = eye + view*34.
 	if victim:
 		var along := (victim.chest()-eye).dot(view)
@@ -431,40 +495,91 @@ func _aim_web() -> void:
 func _request() -> void:
 	var key := pending
 	pending = 0
+	if key == KEY_R and not rhythm.spend(Rhythm.tier(queued_ms)): return
+	if key == KEY_T and rhythm.shot > 0.: return
+	if key == KEY_U and rhythm.ultimate > 0.: return
 	_finish_move()
 	forward = body.facing
-	var mirror := false
+	age = 0.
+	contact = false
+	spent_hit = false
+	if key == KEY_U:
+		_drop_web()
+		_begin_barrage()
+		return
 	if key == KEY_T:
-		move = "Twip"
 		_drop_web()
 		_aim_web()
 		held_for = 0.
 		holding = Input.is_key_pressed(KEY_T)
-	else:
-		victim = tether if web == Web.PULLING else _melee_target()
-		var delta: Vector3 = victim.global_position - body.global_position if victim else body.facing
-		place = _place(delta)
-		var direction := branch if victim and victim == branch_target else 0
-		move = Moves.strike(place, direction, chain, last, turns)
-		mirror = direction == KEY_A or (place == "side" and swing_side)
-		limb = Moves.limb_of(move, mirror)
-		from_joint = limb.replace("Hand","ForeArm").replace("Foot","Leg")
-		# Bank the arrival speed before the lunge and brake reshape it.
-		closing = maxf(0., body.velocity.dot(delta.normalized())) if victim else 0.
-		lunge_left = 5. if easy else 1.1
-	var flat: Vector3 = (victim.global_position - body.global_position if victim else cast_point - body.global_position if key == KEY_T else forward).slide(Vector3.UP)
-	if flat.length() > .05: forward = flat.normalized()
-	if forward.is_zero_approx(): forward = Vector3.FORWARD
+		move = "Twip"
+		var flat: Vector3 = (cast_point-body.global_position).slide(Vector3.UP)
+		if flat.length() > .05: forward = flat.normalized()
+		_play_cast()
+		return
+
+	held_ms = queued_ms
+	level = Rhythm.tier(held_ms)
+	var on_line := web == Web.PULLING
+	victim = tether if on_line else _melee_target()
+	var delta: Vector3 = victim.global_position - body.global_position if victim else body.facing
+	place = _place(delta)
+	var direction := queued_direction if victim and victim == queued_target else 0
+	var group := Moves.family(place, direction)
+	# A left input must never mirror a later aerial follow-up.
+	var mirror := (group == "hook" and direction == KEY_A) or (group == "side" and swing_side)
+	move = Moves.strike(group, level, chain, last)
+	# A change of pose, target state or range is not a fresh player input.
+	var chosen_direction := direction if group in ["up","back","hook"] else 0
+	intent = Rhythm.key(chosen_direction, level, on_line)
+	limb = Moves.limb_of(move, mirror)
+	from_joint = limb.replace("Hand","ForeArm").replace("Foot","Leg")
+	attack_origin = body.global_position
+	approach = body.velocity
+	# Only the initial facing can be assisted. No tracking during the swing.
+	forward = queued_aim
+	var flat := delta.slide(Vector3.UP).normalized()
+	if victim and level < 3 and not flat.is_zero_approx() and (on_line or (easy and flat.dot(forward) > .42)):
+		forward = flat
+	if forward.is_zero_approx(): forward = body.facing
+	lunge_left = 0.
+	if level < 3 and (easy or on_line):
+		lunge_left = .55 if level < 2 else .28
 	Moves.play(body.hero, move, mirror, forward)
-	age = 0.
-	duration = body.hero.player.current_animation_length
+	var rate: float = [1.13, 1., .84, .72][level]
+	body.hero.player.speed_scale = rate
+	impact = Moves.impact_time(move)/rate
+	duration = maxf(body.hero.player.current_animation_length/rate, impact+Rhythm.RECOVERY[level])
+	previous_tip = _joint(limb)
+	var clip: Animation = body.hero.player.get_animation(body.hero.player.current_animation)
+	if not clip.has_meta("tip"): clip.set_meta("tip", Moves.tip(body.hero, clip, limb, Moves.impact_time(move)))
+	tip_at = clip.get_meta("tip")
+
+func _play_cast() -> void:
+	var hero = body.hero
+	cast_left = true
+	var high: bool = cast_point.y > body.global_position.y+2.
+	if high or (not body.grounded and body.velocity.y >= 0.):
+		# Use the forward WireAttack cut for takeoff. The suit's ordinary
+		# swing cast raises both arms overhead and only fits elevated targets.
+		var name_key := "zip_cast_over" if high else "venom_zip_cast_quick"
+		var clip: Animation = hero.prepare_motion(name_key) if high else hero.prepare_venom("zip_cast_quick")
+		if clip:
+			hero.training_heading = forward
+			hero.current = name_key
+			hero.current_venom = ""
+			hero.player.speed_scale = 1.
+			hero.player.play("motion/"+name_key, .04)
+			hero.player.seek(0., true)
+			duration = clip.length
+			impact = duration*.84
+			# Follow the hand extending most toward the shot in this suit.
+			cast_left = Moves.tip(hero, clip, "LeftHand", impact).z >= Moves.tip(hero, clip, "RightHand", impact).z
+			return
+	cast_left = body.grounded
+	Moves.play(hero, move, not cast_left, forward)
+	duration = hero.player.current_animation_length
 	impact = Moves.impact_time(move)
-	contact = false
-	if key == KEY_R:
-		previous_tip = _joint(limb)
-		var clip: Animation = body.hero.player.get_animation(body.hero.player.current_animation)
-		if not clip.has_meta("tip"): clip.set_meta("tip", Moves.tip(body.hero, clip, limb, impact))
-		tip_at = clip.get_meta("tip")
 
 func _joint(label: String) -> Vector3:
 	var rig: Skeleton3D = body.hero.rig
@@ -477,9 +592,13 @@ func _advance(dt: float) -> void:
 	# if several physics ticks run during one browser frame.
 	body.hero.player.advance(dt)
 	match move:
+		"Barrage":
+			_step_barrage()
 		"Twip":
 			if web == Web.NONE and age >= impact and not contact:
 				contact = true
+				_aim_web()
+				rhythm.shot = Rhythm.SHOT_WAIT
 				web = Web.FLYING
 				web_age = 0.
 				web_flight = clampf(body.global_position.distance_to(cast_point)/WEB_SPEED, .03, .35)
@@ -501,11 +620,11 @@ func _face(dummy: Target) -> void:
 		body.hero.training_heading = forward
 
 func _melee(dt: float) -> void:
-	if body.grounded and place not in ["juggle","catch"]: _brake(dt)
-	if victim and not contact and age - dt < impact: _lunge(dt)
+	if level < 3 and body.grounded and place not in ["juggle","catch"]: _brake(dt)
+	if victim and lunge_left > 0. and not contact and age - dt < impact: _lunge(dt)
 	var tip := _joint(limb)
-	if not contact and age >= impact - .04 and age - dt <= impact + .10:
-		var size := (.13 if limb.ends_with("Foot") else .10) + (.20 if easy else .10)
+	if not contact and age >= impact - .035 and age - dt <= impact + .075:
+		var size := (.13 if limb.ends_with("Foot") else .10) + (.12 if easy else .07)
 		var root := _joint(from_joint)
 		for dummy in targets:
 			var skip := Hitbox.intent(tip.y - dummy.global_position.y, age - impact) if not dummy.downed() else 0
@@ -518,27 +637,14 @@ func _melee(dt: float) -> void:
 			break
 	previous_tip = tip
 
-## Steer so the fist or foot arrives on his actual hitbox. The aim is the
-## middle of his trunk in the pose he is in, so a bent or falling body is met.
+# A short step along the committed heading. No lateral or vertical snapping.
 func _lunge(dt: float) -> void:
-	var loose := victim.downed()
-	var aim := victim.core()
-	var flat: Vector3 = (aim - body.global_position).slide(Vector3.UP)
-	if flat.length() > .05:
-		forward = flat.normalized()
-		body.hero.training_heading = forward
-	var share := dt / maxf(dt, impact - age + dt)
-	var reach: float = tip_at.z + (.05 if loose else .1)
-	var stride := clampf((flat.length()-reach)*share, -32.*dt, minf(32.*dt, lunge_left))
-	lunge_left -= maxf(0., stride)
-	# Mirrored hooks and rising blows land well off the centre line.
-	var side := clampf(-tip_at.x*share, -4.*dt, 4.*dt)
-	var motion := forward*stride + Vector3.UP.cross(forward)*side
-	if easy and (not body.grounded or place in ["juggle","catch"]):
-		var height := aim.y - tip_at.y if loose else victim.global_position.y + clampf(tip_at.y,.7,1.4) - tip_at.y
-		motion.y = clampf((height-body.global_position.y)*share, -20.*dt, 16.*dt)
-	if body.grounded: motion.y = maxf(0., motion.y)
-	_carry(motion)
+	var to_target: Vector3 = victim.core()-body.global_position
+	var remaining := to_target.dot(forward)-tip_at.z-.08
+	if remaining <= 0. or to_target.slide(Vector3.UP).normalized().dot(forward) < .8: return
+	var stride := minf(lunge_left, minf(5.*dt, remaining*dt/maxf(dt, impact-age+dt)))
+	lunge_left -= stride
+	_carry(forward*stride)
 
 ## Move and slide along whatever is touched. Without the slide, grazing the roof
 ## by a centimetre would stop a lunge dead and leave the strike short.
@@ -553,26 +659,41 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	contact = true
 	var take: Array = Moves.TAKES[move]
 	var zone: int = Hitbox.PARTS[part][3]
+	# Fast swings can start outside target selection range. Reward the
+	# approach to the body actually struck, even when no target was selected.
+	var closing := approach.dot((dummy.global_position-attack_origin).normalized())
 	var speed := maxf(closing, dummy.pull_approach.length())
 	if dummy == tether and dummy.heavy: speed = maxf(speed, REEL_SPEED)
-	var damage := Moves.damage(take[6], speed, dummy.primed, Hitbox.SCALE[zone])
+	var scale_hit := rhythm.confirm(intent)
+	var base := Rhythm.power(take[6], held_ms)
+	var damage := roundi(Moves.damage(base, speed, dummy.primed, Hitbox.SCALE[zone])*scale_hit)
+	if damage == 0:
+		spent_hit = true
+		caption = "VARY YOUR STRIKES"
+		combo_left = .7
+		if dummy == tether:
+			tether.release_pull()
+			_let_go()
+		return
 	dummy.primed = false
 	var reaction: String = take[10]
 	var push := forward * minf(17., take[9] + speed*.2)
 	match reaction:
 		"launch": push.y = 8.2
 		"down": push.y = -4. if move == "Axe kick" else 3.6
-	dummy.hit(damage, push, reaction, zone)
+	if scale_hit < .8: reaction = "light"
+	dummy.hit(damage, push*scale_hit, reaction, zone)
 	if dummy == tether: _let_go()
 	chain += 1
 	total += damage
 	combo_left = LINK_TIME
 	last = move
-	caption = move.to_upper() + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
+	caption = Rhythm.LABEL[level] + "  " + move.to_upper() + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
+	if scale_hit < 1.: caption += "   REPEAT %d%%" % roundi(scale_hit*100.)
 	_impact(dummy, at, take[8] + minf(.05, speed*.0015) + (.02 if zone == Hitbox.HEAD else 0.), damage/30.)
-	# An air strike hangs for the follow-up. A swing keeps its momentum.
-	if (not body.grounded and body.anchor.is_empty() and place != "swing") or place == "juggle":
-		body.velocity = Vector3(body.velocity.x*.3, maxf(body.velocity.y*.2, 3.4), body.velocity.z*.3)
+	# A single lift permits a follow-up without discarding horizontal travel.
+	if place == "juggle" and scale_hit >= .8:
+		body.velocity.y = maxf(body.velocity.y, 3.4)
 
 func _impact(dummy: Target, at: Vector3, stop: float, strength: float) -> void:
 	freeze = stop
@@ -596,7 +717,7 @@ func _clear_to(dummy: Target) -> bool:
 
 ## The shot has arrived. Test the path it flew against every hitbox.
 func _strike_web() -> void:
-	var from: Vector3 = body.hero.wrist_position(true)
+	var from: Vector3 = body.hero.wrist_position(cast_left)
 	var shot := (cast_point-from).normalized()
 	shot_end = cast_point
 	web = Web.LOOSE
@@ -620,7 +741,7 @@ func _strike_web() -> void:
 	combo_left = maxf(combo_left, LINK_TIME)
 	caption = "TWIP" + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
 	_impact(found, shot_end, .05, .15)
-	if holding:
+	if found.bound <= 0. and (holding or held_for >= HOLD_TIME):
 		tether = found
 		web = Web.LINE
 		line_left = LINE_TIME
@@ -645,6 +766,7 @@ func _step_web(dt: float) -> void:
 	if web == Web.NONE: return
 	web_age += dt
 	if tether and not _clear_to(tether):
+		tether.release_pull()
 		_let_go()
 		return
 	match web:
@@ -675,7 +797,8 @@ func _reel_self(dt: float) -> void:
 	var delta: Vector3 = tether.global_position - body.global_position
 	var gap := delta.length() - 1.25
 	if gap < .1 or web_age > 2.4:
-		tether.stun(.7)
+		if gap < .1 and pending == KEY_R: return
+		if gap < .1: tether.stun(.7)
 		body.velocity = Vector3.ZERO
 		_let_go()
 		return
@@ -693,8 +816,8 @@ func _process(dt: float) -> void:
 	var throw := shake*shake*.10
 	var beat := Time.get_ticks_msec()*.001
 	# Step the view over his shoulder in a fight, or his back hides every hit.
-	var close := combo_left > 0. or move != "" or (focus != null and focus.global_position.distance_to(body.global_position) < 5.)
-	shoulder = move_toward(shoulder, .85 if close and body.grounded else 0., dt*2.2)
+	var close: bool = body.global_position.distance_squared_to(SITE) < 34.*34. or move != ""
+	shoulder = move_toward(shoulder, .81 if close else 0., dt*4.2)
 	camera.h_offset = shoulder + throw*sin(beat*83.)
 	camera.v_offset = throw*sin(beat*71.+1.3)
 	burst_age += dt
@@ -703,8 +826,10 @@ func _process(dt: float) -> void:
 		var size := burst_size*(.55+.75*sqrt(burst_age/.13))
 		burst.global_basis = camera.global_basis.rotated(camera.global_basis.z, burst_roll).scaled(Vector3.ONE*size)
 		burst.transparency = smoothstep(.06, .13, burst_age)
+	if move == "Barrage":
+		_draw_barrage()
 	if web == Web.NONE: return
-	var wrist: Vector3 = body.hero.wrist_position(true)
+	var wrist: Vector3 = body.hero.wrist_position(cast_left)
 	var end := tether.web_point() if tether else shot_end
 	match web:
 		# A short bolt of web, not a rope growing out of the wrist.
@@ -754,3 +879,49 @@ func _draw_outlines() -> void:
 					mesh.surface_add_vertex(pair[0])
 					mesh.surface_add_vertex(pair[1])
 	mesh.surface_end()
+
+# One damage event per pulse and target, independent of the visible strands.
+func _begin_barrage() -> void:
+	move = "Barrage"
+	rhythm.ultimate = Rhythm.BARRAGE_WAIT
+	pulse = 0
+	burst_ends.clear()
+	Moves.play(body.hero, move, false, forward)
+	duration = body.hero.player.current_animation_length
+	if strands.is_empty():
+		for i in 8:
+			var silk := Silk.new()
+			silk.render_thin_strand = true
+			add_child(silk)
+			silk.set_physics_process(false)
+			strands.append(silk)
+
+func _in_barrage(dummy: Target) -> bool:
+	return body.global_position.distance_squared_to(dummy.global_position) <= BARRAGE_RADIUS*BARRAGE_RADIUS and _clear_to(dummy)
+
+func _step_barrage() -> void:
+	if pulse < BARRAGE_PULSES and age >= .16+.25*pulse:
+		pulse += 1
+		burst_ends.clear()
+		for dummy in targets:
+			if not _in_barrage(dummy): continue
+			dummy.hit(8, Vector3.ZERO, "web")
+			if not caught.has(dummy): caught.append(dummy)
+			chain += 1
+			total += 8
+			caption = "WEB BARRAGE"
+			combo_left = LINK_TIME
+			burst_ends.append(dummy.chest())
+		var center: Vector3 = body.global_position+Vector3.UP
+		var radial: Vector3 = (body.hero.wrist_position(true)-center).slide(Vector3.UP).normalized()
+		for i in range(burst_ends.size(), strands.size()):
+			var end := center+radial.rotated(Vector3.UP, TAU*i/8.)*BARRAGE_RADIUS
+			burst_ends.append(_ray(center,end).get("position",end))
+	if age >= duration:
+		for dummy in caught:
+			if _in_barrage(dummy): dummy.restrain()
+		_finish_move()
+
+func _draw_barrage() -> void:
+	for i in burst_ends.size():
+		strands[i].prepare_surface(body.hero.wrist_position(i%2 == 0), burst_ends[i])

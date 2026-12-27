@@ -33,6 +33,8 @@ func _draw() -> void:
 			if offset.is_zero_approx(): offset = Vector2.DOWN*size.y
 		var safe := center-Vector2(139,144)*scale_ui
 		var pin := center+offset/maxf(1.,maxf(absf(offset.x)/maxf(1.,safe.x),absf(offset.y)/maxf(1.,safe.y)))
+		if arena.active and (pin-size*arena.RETICLE).abs().x < 145.*scale_ui and absf(pin.y-size.y*arena.RETICLE.y) < 65.*scale_ui:
+			pin.y = size.y*arena.RETICLE.y-85.*scale_ui
 		_label(pin,"COMBAT TRAINING   %d m"%roundi(distance),AQUA,14,true)
 		var arrow := pin+Vector2.DOWN*22.*scale_ui
 		draw_polyline(PackedVector2Array([arrow+Vector2(-7,-4)*scale_ui,arrow+Vector2(0,3)*scale_ui,arrow+Vector2(7,-4)*scale_ui]),AQUA,3.*scale_ui,true)
@@ -45,13 +47,26 @@ func _draw() -> void:
 		var p := camera.unproject_position(top)*ratio
 		var title := "HEAVY" if dummy.heavy else "LIGHT"
 		var tint := AQUA if dummy == arena.focus else Color.WHITE
-		if dummy.mark > 0.:
+		if dummy.bound > 0.:
+			title += "   BOUND %.1f"%dummy.bound
+			tint = AQUA
+		elif dummy.mark > 0.:
 			title += "   WEBBED %.1f"%dummy.mark
 			tint = GOLD if dummy.primed else AQUA
 		_label(p,title,tint,13,true)
 		if dummy.flash > 0.: _label(p+Vector2.UP*34.*scale_ui,("HEAD  −%d" if dummy.last_zone == 0 else "−%d")%dummy.last_damage,GOLD,17)
-	draw_circle(center,4.*scale_ui,INK)
-	draw_circle(center,2.5*scale_ui,AQUA if arena.focus else Color.WHITE)
+	var aim: Vector2 = size*arena.RETICLE
+	var meter = arena.rhythm
+	draw_circle(aim,4.*scale_ui,INK)
+	draw_circle(aim,2.5*scale_ui,AQUA if arena.focus else Color.WHITE)
+	if meter.shot > 0.:
+		draw_arc(aim,9.*scale_ui,-PI*.5,TAU*(1.-meter.shot)-PI*.5,32,AQUA,2.*scale_ui,true)
+	if meter.charging:
+		var held: int = Time.get_ticks_msec()-meter.pressed_at
+		var tier: int = meter.tier(held)
+		var color := Color("ff785e") if tier == 3 else (GOLD if tier == 2 else AQUA)
+		draw_arc(aim,15.*scale_ui,-PI*.5,TAU*minf(1.,held/float(meter.FULL))-PI*.5,48,color,3.*scale_ui,true)
+		_label(aim+Vector2.DOWN*40.*scale_ui,meter.LABEL[tier],color,13)
 	if arena.web == arena.Web.LINE:
 		_label(Vector2(center.x,68*scale_ui),"WEB LINE     T  "+("Zip to him" if arena.tether.heavy else "Pull him in")+"     R  Pull and strike",GOLD,16,true)
 	elif arena.caption != "" and arena.chain == 0:
@@ -59,6 +74,14 @@ func _draw() -> void:
 	elif arena.caption != "":
 		var hits := "HIT" if arena.chain == 1 else "HITS"
 		_label(Vector2(center.x,68*scale_ui),"%s     %d %s     %d DMG"%[arena.caption,arena.chain,hits,arena.total],GOLD,16,true)
+	var start := Vector2(center.x-135.*scale_ui,size.y-94.*scale_ui)
+	var fill := Vector2(270.,5.)*scale_ui
+	draw_rect(Rect2(start,fill), INK)
+	fill.x *= meter.stamina/100.
+	draw_rect(Rect2(start,fill), GOLD if meter.stamina < 30. else AQUA)
+	var ready := "READY" if meter.ultimate <= 0. else "%.1fs"%meter.ultimate
+	var energy := "LOW STAMINA" if meter.exhaustion > 0. else "STAMINA  %d"%int(meter.stamina)
+	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"        U  Barrage  "+ready,GOLD if meter.exhaustion > 0. else AQUA,13)
 	var mode := "EASY" if arena.easy else "HARD"
-	_label(Vector2(center.x,size.y-68*scale_ui),"R  Strike     T  Web shot     Hold T  Web line, then T again to pull",Color.WHITE,14)
+	_label(Vector2(center.x,size.y-68*scale_ui),"R  Tap or hold, release to strike     T  Shot     Hold T  Line",Color.WHITE,14)
 	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes      WASD + R  Combo"%mode,AQUA,13,true)

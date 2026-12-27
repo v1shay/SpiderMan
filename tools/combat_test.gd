@@ -1,6 +1,7 @@
 extends SceneTree
 ## From the repository root, with a Godot 4 debug/editor executable:
 ## godot --headless --path game --script "$PWD/tools/combat_test.gd"
+const Rhythm = preload("res://combat/rhythm.gd")
 const Moves = preload("res://combat/moves.gd")
 const Target = preload("res://combat/target.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
@@ -39,6 +40,7 @@ func run() -> void:
 	root.add_child(henry)
 	henry.setup(Vector3.ZERO, false)
 	_hitbox(henry)
+	_rhythm()
 	_pools()
 	_contacts(henry)
 	_states(henry)
@@ -72,20 +74,51 @@ func _hitbox(henry: Target) -> void:
 		for i in 5000: Hitbox.sweep(henry.rig, row[1], row[2], .1)
 		print("Hitbox query, %s: %.2f us" % [row[0], (Time.get_ticks_usec()-start)/5000.])
 
+func _rhythm() -> void:
+	var meter := Rhythm.new()
+	for pair in [[0,0],[149,0],[150,1],[399,1],[400,2],[649,2],[650,3],[9999,3]]:
+		check(Rhythm.tier(pair[0]) == pair[1], "Charge boundary %s" % pair[0])
+	for base in [12,20,32]:
+		check(Rhythm.power(base,0) < Rhythm.power(base,150) and Rhythm.power(base,399) < Rhythm.power(base,400) and Rhythm.power(base,400) < Rhythm.power(base,650), "Power increases with commitment")
+	check(Rhythm.key(KEY_A,0,false) != Rhythm.key(KEY_D,0,false), "Opposite hooks are distinct")
+	check(Rhythm.key(0,2,false) == Rhythm.key(0,3,false), "Full and heavy share fatigue")
+	check(Rhythm.key(0,0,false) != Rhythm.key(0,0,true), "A line follow-up is distinct")
+	for i in 7:
+		check(is_equal_approx(meter.confirm(Rhythm.key(0,0,false)), maxf(0.,1.-i*.2)), "Repeated input %d" % i)
+	check(meter.confirm(Rhythm.key(KEY_D,1,false)) == 1., "Change attack")
+	meter.tick(1.5)
+	check(meter.confirm(Rhythm.key(KEY_D,1,false)) == 1., "Rest restores impact")
+	for i in 3: check(meter.spend(3), "Heavy stamina")
+	check(not meter.spend(2) and meter.stamina == 10., "Refuse exhausted heavy")
+	meter.shot = Rhythm.SHOT_WAIT
+	meter.tick(.7)
+	check(meter.shot > 0. and meter.stamina == 10., "Wait before regen and new web")
+	meter.tick(.31)
+	check(meter.shot == 0. and meter.stamina > 10., "Web ready, stamina regenerates")
+	meter.tick(5.)
+	check(meter.stamina == 100., "Stamina cap")
+	meter.ultimate = Rhythm.BARRAGE_WAIT
+	meter.tick(29.)
+	check(meter.ultimate == 1., "Barrage waits thirty seconds")
+	meter.tick(1.)
+	check(meter.ultimate == 0., "Barrage ready")
+
 func _pools() -> void:
-	for place in Moves.POOLS:
-		var turns := {}
-		var last := ""
-		var seen := {}
-		for press in 12:
-			var move := Moves.strike(place, 0, press, last, turns)
-			check(Moves.TAKES.has(move) and Moves.TAKES[move][6] > 0, "%s has %s" % [place, move])
-			check(move != last, "%s repeats %s" % [place, move])
-			seen[move] = true
-			last = move
-		check(seen.size() >= Moves.POOLS[place].size(), place + " plays its whole pool")
+	for place in Moves.SETS:
+		for level in 4:
+			var pool: Array = Moves.SETS[place][mini(level,2)]
+			var last := ""
+			var seen := {}
+			for press in 12:
+				var move := Moves.strike(place, level, press, last)
+				check(move in pool and Moves.TAKES[move][6] > 0, "%s has %s" % [place, move])
+				check(pool.size() == 1 or move != last, "%s repeats %s" % [place, move])
+				seen[move] = true
+				last = move
+			check(seen.size() == pool.size(), place + " plays its whole pool")
 	for key in Moves.DIRECTIONS:
-		check(Moves.strike("close", key, 0, "", {}) == Moves.DIRECTIONS[key][0], "Direction %s" % key)
+		check(Moves.family("close",key) == Moves.DIRECTIONS[key], "Direction %s" % key)
+		check(Moves.family("juggle",key) == "juggle", "Aerial context takes priority")
 	check(Moves.spot(1., 0., false, false) == "close" and Moves.spot(2., 0., false, false) == "mid" and Moves.spot(3.5, 0., false, false) == "far", "Distance bands")
 	check(Moves.spot(1., 1., true, true) == "below" and Moves.spot(1., 0., true, false) == "behind" and Moves.spot(1., 0., false, true) == "side", "Angles")
 	check(Moves.damage(20, 0., false, 1.5) == 30 and Moves.damage(25, 100., true) == 58 and Moves.damage(25, -9., false) == 25, "Damage")
@@ -97,7 +130,7 @@ func _contacts(henry: Target) -> void:
 	for mirror in [false, true]:
 		for move in Moves.TAKES:
 			var take: Array = Moves.TAKES[move]
-			var source: Animation = Moves.BANK.get_animation(take[0])
+			var source: Animation = Moves.source(take)
 			check(source.length + .001 >= maxf(take[1], take[2])/30., move + " source length")
 			if not take[6] or move == "Twip": continue
 			check(Moves.impact_time(move) < .27, move + " starts fast enough")
@@ -111,8 +144,8 @@ func _contacts(henry: Target) -> void:
 			striker.rig.force_update_all_bone_transforms()
 			var tip_at := Moves.tip(striker, bank.get_animation(move), limb, Moves.impact_time(move))
 			check(tip_at.distance_to(striker.joint(limb)) < .01, "%s tip is measured from the clip" % move)
-			for place in Moves.POOLS:
-				if move not in Moves.POOLS[place]: continue
+			for place in Moves.SETS:
+				if move not in Moves.SETS[place][0] + Moves.SETS[place][1] + Moves.SETS[place][2]: continue
 				var down: bool = place == "down"
 				# A dragged body is bent over, so test the pull against that pose too.
 				pose(henry, {"down":"Fall", "catch":"Fall", "juggle":"Fall", "pull":"Stagger"}.get(place, "Guard"), {"down":1., "catch":.4, "juggle":.2, "pull":.35}.get(place, 0.))
@@ -126,7 +159,7 @@ func _contacts(henry: Target) -> void:
 				elif place == "below": striker.position.y = -.5
 				var fist := .13 if limb.ends_with("Foot") else .10
 				var spot := striker.position
-				for row in [["easy", .20, 0.], ["hard", .10, 0.], ["out of range", .20, 1.9 if place == "down" else 1.]]:
+				for row in [["easy", .12, 0.], ["hard", .07, 0.], ["out of range", .12, 1.9 if place == "down" else 1.]]:
 					striker.position = spot + Vector3.FORWARD*row[2]
 					var met := _swing(henry, striker, move, limb, fist + row[1], loose)
 					if row[2]: check(met < 0, "%s hits him from a metre too far, %s" % [move, place])
@@ -138,8 +171,8 @@ func _contacts(henry: Target) -> void:
 ## The game's own contact window, one physics tick at a time.
 func _swing(henry: Target, striker: Striker, move: String, limb: String, size: float, loose: bool) -> int:
 	var old := Vector3.INF
-	var late := -.05
-	while late < .10:
+	var late := -.035
+	while late < .075:
 		striker.actor.seek(Moves.impact_time(move)+late, true)
 		striker.rig.force_update_all_bone_transforms()
 		var tip := striker.joint(limb)
@@ -179,3 +212,12 @@ func _states(henry: Target) -> void:
 	check(henry.state == "stun" and henry.velocity.is_zero_approx(), "Arrives stunned")
 	henry.step(Target.WEB_TIME, Vector3.ONE)
 	check(not henry.splat.visible and not henry.primed, "Web expires")
+
+	henry.restrain()
+	henry.hit(12, Vector3.RIGHT * 10., "heavy")
+	check(henry.bound == 2. and henry.velocity.is_zero_approx(), "Barrage holds through subsequent hits")
+	henry.step(2.1, Vector3.ONE)
+	check(henry.bound == 0., "Barrage releases")
+	henry.restrain()
+	henry.reset()
+	check(henry.bound == 0., "Reset releases restraint")

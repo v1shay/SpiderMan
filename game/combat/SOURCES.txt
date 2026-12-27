@@ -20,3 +20,9 @@ silk.res
 tools/combat holds the scripts that made these files from the GLBs. Their input
 paths point at a scratch folder and need editing before another run.
 tools/fixtures/striker.scn is a Mixamo body used only by tools/combat_test.gd.
+
+technique.res
+  Existing Adobe Mixamo takes from the training bank at 314e7aa, stored in
+  the same neutral joint coordinates. Use tools/combat/pick_technique.gd to
+  extract only the listed takes from game/combat/moves.res at that revision.
+  The airborne and high web casts reuse the selected suit's prepared library.

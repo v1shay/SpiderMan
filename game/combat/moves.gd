@@ -2,6 +2,7 @@ extends RefCounted
 ## Strike and reaction windows, in frames of the original 30 fps takes. The
 ## existing rig adapter fits the selected keys to each suit. See SOURCES.txt.
 const Motion = preload("res://venom_motion.gd")
+const TECHNIQUE = preload("res://combat/technique.res")
 const BANK = preload("res://combat/moves.res")
 # Source, first frame, last frame, seconds, impact frame, limb, damage,
 # reach in meters at impact, hitstop seconds, knockback speed, reaction.
@@ -25,42 +26,51 @@ const TAKES = {
 	"Swing kick": ["spot_skill05_03", 4, 20, .48, 9, "RightFoot", 30, 1.14, .13, 11., "down"],
 	"Axe kick": ["homemade_atk_03", 17, 30, .46, 23.8, "LeftFoot", 30, .60, .13, 3., "down"],
 	"Intercept": ["homemade_atk_02", 7, 22, .46, 10.6, "RightFoot", 32, 1.25, .15, 12., "down"],
+	"Quick lead": ["Lead_Jab", 4, 22, .28, 11, "LeftHand", 12, .95, .045, 2., "light"],
+	"Low jab": ["Lead_Jab_2", 6, 34, .32, 15, "LeftHand", 14, .9, .045, 2., "light"],
+	"Straight": ["Punching", 2, 24, .30, 11, "RightHand", 16, 1., .05, 2.2, "light"],
+	"Long cross": ["Cross_Punch", 22, 46, .37, 34, "RightHand", 19, 1., .07, 3., "light"],
+	"Power hook": ["Hook_Punch", 20, 50, .46, 34, "RightHand", 25, 1., .09, 5., "heavy"],
+	"Short hook": ["Right_Hook", 2, 27, .35, 10, "RightHand", 19, 1., .07, 4., "light"],
+	"Leg sweep": ["Leg_Sweep", 10, 56, .54, 31, "RightFoot", 22, 1., .09, 4., "down"],
+	"Side kick": ["Side_Kick", 9, 43, .50, 21, "RightFoot", 24, 1., .10, 8., "down"],
+	"Leaping uppercut": ["Surprise_Uppercut", 22, 46, .50, 34, "RightHand", 28, 1., .10, 2., "launch"],
+	"Flying kick": ["Flying_Kick", 6, 22, .45, 13, "LeftFoot", 26, 1., .10, 9., "down"],
+	"Barrage": ["Spin_In_Place", 3, 34, 1.75, 0, "", 0, 0., 0., 0., ""],
 	# The web arm thrown out straight, then the same take drawn back.
 	"Twip": ["spot_skill02", 53, 56.3, .19, 56, "LeftHand", 5, 0., .04, 5., "web"],
 	"Yank": ["spot_skill02", 56.3, 52, .26, 0, "", 0, 0., 0., 0., ""],
 	"Stance": ["gwen_wait", 0, 32, 1.07, 0, "", 0, 0., 0., 0., ""],
 }
-# R draws from the pool for where the player is standing. A new take needs one
-# row above and its name here. Each pool plays through before it repeats.
-const POOLS = {
-	"close": ["Cross", "Jab", "Hook", "Body hook", "Drive", "Haymaker"],
-	"mid": ["Drive", "Push kick", "Haymaker", "Palm slam"],
-	"far": ["Intercept", "Cartwheel kick", "Push kick", "Windmill"],
-	"finish": ["Push kick", "Windmill", "Rising kick", "Palm slam", "Cartwheel kick"],
-	"behind": ["Roundhouse", "Sweep", "Haymaker", "Windmill"],
-	"side": ["Roundhouse", "Cartwheel kick", "Body hook"],
-	"above": ["Axe kick", "Swing kick"],
-	"below": ["Rising blow", "Rising kick"],
-	"swing": ["Swing kick", "Intercept"],
-	"juggle": ["Rising blow", "Flip kick", "Rising kick"],
-	"catch": ["Haymaker", "Push kick", "Drive"],
-	"down": ["Sweep", "Palm slam"],
-	# Bent double on the line, or standing his ground while the player flies in.
-	"pull": ["Haymaker", "Palm slam", "Drive"],
-	"zip": ["Intercept", "Swing kick"],
+# Each row is light / medium / heavy. A fully charged strike uses a heavy take.
+# The first entries preserve the established directional and approach cues.
+const SETS = {
+	"close": [["Cross","Jab","Quick lead","Low jab","Straight"], ["Drive","Long cross","Hook","Body hook","Short hook"], ["Haymaker","Power hook","Palm slam"]],
+	"mid": [["Straight","Quick lead","Cross","Jab","Low jab"], ["Long cross","Drive","Side kick","Push kick","Body hook"], ["Push kick","Haymaker","Side kick"]],
+	"far": [["Straight","Cross"], ["Drive","Side kick"], ["Intercept","Push kick"]],
+	"behind": [["Low jab","Straight"], ["Body hook","Roundhouse"], ["Windmill","Haymaker"]],
+	"side": [["Short hook","Hook"], ["Roundhouse","Body hook","Side kick"], ["Cartwheel kick","Windmill"]],
+	"above": [["Axe kick"], ["Swing kick","Axe kick"], ["Axe kick","Palm slam"]],
+	"below": [["Rising blow"], ["Rising kick","Uppercut"], ["Leaping uppercut","Rising kick"]],
+	"swing": [["Swing kick","Intercept"], ["Flying kick","Swing kick"], ["Intercept","Flying kick"]],
+	"juggle": [["Rising blow","Flip kick"], ["Flip kick","Rising kick"], ["Rising kick","Flip kick"]],
+	"catch": [["Straight","Jab"], ["Drive","Push kick"], ["Haymaker","Power hook"]],
+	"down": [["Sweep"], ["Leg sweep","Sweep"], ["Palm slam"]],
+	"pull": [["Low jab"], ["Drive","Body hook"], ["Haymaker","Palm slam"]],
+	"zip": [["Intercept","Swing kick"], ["Swing kick","Flying kick"], ["Intercept","Flying kick"]],
+	"up": [["Uppercut","Rising blow"], ["Rising kick","Uppercut","Rising blow"], ["Leaping uppercut","Rising kick"]],
+	"hook": [["Hook","Body hook","Short hook"], ["Body hook","Short hook","Hook","Power hook","Cartwheel kick"], ["Cartwheel kick","Power hook","Haymaker"]],
+	"back": [["Push kick","Sweep"], ["Sweep","Side kick","Leg sweep","Push kick","Roundhouse"], ["Side kick","Windmill","Push kick"]],
 }
-const DIRECTIONS = {
-	KEY_W: ["Uppercut", "Rising kick"],
-	KEY_A: ["Hook", "Body hook", "Cartwheel kick"],
-	KEY_D: ["Hook", "Body hook", "Cartwheel kick"],
-	KEY_S: ["Push kick", "Sweep"],
-}
-const COMBO := 4
+const DIRECTIONS = {KEY_W:"up", KEY_A:"hook", KEY_D:"hook", KEY_S:"back"}
+
+static func source(take: Array) -> Animation:
+	return (TECHNIQUE if TECHNIQUE.has_animation(take[0]) else BANK).get_animation(take[0])
 
 static func fit(actor, move: String, mirror := false) -> Animation:
 	var take: Array = TAKES[move]
-	var source: Animation = BANK.get_animation(take[0])
-	return Motion.retarget_span(actor, source, Vector3(take[1]/30., take[2]/30., take[3]), mirror)
+	var original := source(take)
+	return Motion.retarget_span(actor, original, Vector3(take[1]/30., take[2]/30., take[3]), mirror)
 
 static func impact_time(move: String) -> float:
 	var take: Array = TAKES[move]
@@ -115,20 +125,16 @@ static func spot(gap: float, rise: float, behind: bool, crossing: bool) -> Strin
 	if gap > 2.7: return "far"
 	return "mid" if gap > 1.75 else "close"
 
-## `turns` remembers where each pool got to. `count` is hits already landed.
-static func strike(place: String, direction: int, count: int, last: String, turns: Dictionary) -> String:
-	var pool: Array = POOLS[place]
-	var key: Variant = place
+static func family(place: String, direction: int) -> String:
 	if direction and place in ["close","mid","far","side","behind"]:
-		pool = DIRECTIONS[direction]
-		key = direction
-	elif count % (COMBO+1) == COMBO and place in ["close","mid","behind","side"]:
-		pool = POOLS.finish
-		key = "finish"
-	var turn: int = turns.get(key, 0)
-	if pool[turn % pool.size()] == last: turn += 1
-	turns[key] = turn + 1
-	return pool[turn % pool.size()]
+		return DIRECTIONS[direction]
+	return place
+
+static func strike(group: String, level: int, count: int, last: String) -> String:
+	var options: Array = SETS[group][mini(level, 2)]
+	var index := count % options.size()
+	if options[index] == last: index = (index+1) % options.size()
+	return options[index]
 
 static func damage(base: int, closing_speed: float, marked: bool, zone := 1.) -> int:
 	return roundi(base*zone) + roundi(base * .6 * clampf(closing_speed / 36., 0., 1.)) + (18 if marked else 0)

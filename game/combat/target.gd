@@ -9,6 +9,7 @@ const HOLD := .95
 # Shared, so the shaders compiled behind the opening survive leaving the roof.
 static var skin := _skin()
 static var patch := _silk()
+static var wrap := _wrap_material()
 static var glare := _glare()
 static var patch_mesh := _patch_mesh()
 var model: Node3D
@@ -22,6 +23,7 @@ var heavy := false
 var state := "guard"
 var clock := 0.
 var mark := 0.
+var bound := 0.
 var primed := false
 var pop := 0.
 var web_size := 1.
@@ -62,6 +64,13 @@ static func _silk() -> StandardMaterial3D:
 	silk.emission = Color(.85, .96, 1.)
 	silk.emission_energy_multiplier = 1.5
 	silk.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return silk
+
+static func _wrap_material() -> StandardMaterial3D:
+	var silk := _silk()
+	silk.uv1_scale = Vector3(6.,6.,1.)
+	silk.grow = true
+	silk.grow_amount = .012
 	return silk
 
 static func _glare() -> StandardMaterial3D:
@@ -136,6 +145,7 @@ func reset() -> void:
 	velocity = Vector3.ZERO
 	pull_approach = Vector3.ZERO
 	mark = 0.
+	bound = 0.
 	primed = false
 	last_damage = 0
 	flash = 0.
@@ -163,7 +173,7 @@ func web_point() -> Vector3:
 	return web_disc.global_position if mark > 0. else chest()
 
 func _dress() -> void:
-	mesh.material_overlay = glare if glow > 0. else null
+	mesh.material_overlay = wrap if bound > 0. else (glare if glow > 0. else null)
 	splat.visible = mark > 0.
 
 ## Stick a web to the part that was hit, facing back along the shot.
@@ -182,7 +192,13 @@ func web(part: int, at: Vector3, shot: Vector3) -> void:
 	web_disc.transform = Transform3D(web_spin.scaled_local(Vector3.ONE*.1), joint.affine_inverse() * (at + back*.03))
 	_dress()
 
+func restrain() -> void:
+	bound = 2.
+	stun(bound)
+	_dress()
+
 func begin_pull() -> void:
+	if bound > 0.: return
 	pulled = true
 	pull_age = 0.
 	velocity = Vector3.ZERO
@@ -210,6 +226,9 @@ func hit(amount: int, impulse: Vector3, reaction: String, zone := Hitbox.BODY) -
 	shudder = 1.
 	idle = 0.
 	hits += 1
+	if bound > 0.:
+		_dress()
+		return
 	pulled = false
 	velocity = impulse * (.5 if heavy else 1.)
 	var away := impulse.slide(Vector3.UP)
@@ -257,6 +276,9 @@ func _grow_web(dt: float) -> void:
 
 func step(dt: float, player_pos: Vector3) -> void:
 	previous = global_position
+	if bound > 0.:
+		bound = maxf(0.,bound-dt)
+		_dress()
 	pull_approach = pull_approach.move_toward(Vector3.ZERO, dt*60.)
 	flash = maxf(0., flash-dt)
 	if glow > 0. or mark > 0.:
