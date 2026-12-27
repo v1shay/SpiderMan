@@ -4,7 +4,7 @@ Make rooftop fights reward aim, timing and movement. A skilled player should be 
 
 ## Rooftop playtest
 
-Open the fall route, press Enter at the locker and follow the Combat Training marker. Use 1 for Easy or Hard, 2 to swap light and heavy targets, 3 to reset and 4 to view contact capsules.
+Open the fall route, press Enter at the locker and follow the Combat Training marker. Use 1 for Easy or Hard, 2 to swap light and heavy targets, 3 to reset, 4 to view contact capsules and AI decisions, and 5 to cycle the crew size from one to four.
 
 | Hold R, then release | Stamina | Base damage | Minimum recovery after impact on a miss |
 | --- | ---: | ---: | ---: |
@@ -17,7 +17,7 @@ Full power locks the camera heading at release. Run into the strike to carry mom
 
 Press W, A, D or S within 250 ms before pressing R while facing the target for rising strikes, left or right hooks, or kicks and sweeps. Holding a movement key longer lets the approach determine the attack. Aerial, grounded-target and web follow-ups take priority. Close neutral has five light and five medium choices. Some directions share clips and have fewer options. The restored takes come from the previous training bank. See `game/combat/SOURCES.txt`.
 
-Repeat the same melee input for 100%, 80%, 60%, 40%, 20% and then zero damage and knockback. A different landed direction, power class or line attack resets the penalty. Heavy and full count together. Rest for 1.5 seconds to reset. Misses cost stamina. The 100-point meter recovers 25 per second after 0.8 seconds of rest. Traversal, including evasive movement and ordinary flips, remains free.
+Each henchman learns independently. Repeating an attack against him scales damage to 100%, 80%, 60%, 40%, 20% and then zero. He can recognize the windup even if you miss. Change direction, power class or line use to give him something different to defend against. Heavy and full count together. Each different attack or two seconds of rest lowers his memory of earlier attacks by one step. Misses cost stamina. The 100-point meter recovers 25 per second after 0.8 seconds of rest. Traversal, including evasive movement and ordinary flips, remains free.
 
 The aim dot sits at 45% of screen height. Tap T to shoot from the ground or during a jump. New shots recharge in one second, even on a miss. A hit primes the next melee strike for 18 extra damage before repeat scaling. Hold T for a line. Press T again to pull a light target or zip to a heavy one. Release R on the line to follow with a strike. The rising cast uses the existing WireAttack excerpt, descent uses a mirrored Twip and elevated shots use the overhead cast.
 
@@ -34,6 +34,8 @@ U activates Web Barrage. The other five options below remain proposals. Reuse st
 | Acrobat Rush · `Basic_SideHandSpring_RM` | Aim a handspring through two kick contacts and finish beyond the target. Step sideways to evade. | 1.25 s | 22 + 30 = 52 | 24 s |
 | Rapid Strikes · `spot_skill02` | Stay close for four short punches and time the final blow. Backstep before the finisher. | 1.4 s | 4 × 8 + 20 = 52 | 22 s |
 
-## Scope
+## Fighting the crew
 
-This playtest is isolated to the combat training branch based on `b96c166`. Henry remains a reactive training target here. Villain behavior and the ultimate selection menu are separate tasks. Use `tools/combat_test.gd` for timing, stamina, hitbox, animation and restraint checks. Validate moving contacts in the running game as well.
+Henry can shoot, chase and strike. Move after he locks his aim to dodge. A first bullet halves your maximum health until the roof is clear. A second ends the run. If a shot knocks you off the roof, catch yourself before landing. A fresh crew arrives seven seconds after you clear the roof.
+
+Run `tools/combat_test.gd` for timing, stamina, hitbox, animation and restraint checks and `tools/henchman_test.gd` for enemy behavior, learning and balance. Validate moving contacts in the running game as well.

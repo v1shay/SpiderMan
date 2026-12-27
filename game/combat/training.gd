@@ -4,6 +4,12 @@ const Target = preload("res://combat/target.gd")
 const Moves = preload("res://combat/moves.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
 const Display = preload("res://combat/display.gd")
+const Henchman = preload("res://combat/henchman.gd")
+const Squad = preload("res://combat/squad.gd")
+const Health = preload("res://combat/player_health.gd")
+const CREW_MOST := 4
+# Seconds of quiet after the roof is cleared before the next crew arrives.
+const REMATCH := 7.
 const Silk = preload("res://web_rig.gd")
 const SITE := Vector3(-3174., 56.82, -3344.)
 const ENTER := 54.
@@ -94,6 +100,12 @@ var holding := false
 var shot_end := Vector3.ZERO
 var outline: MeshInstance3D
 var outlines := false
+var squad: Squad
+var health := Health.new()
+# Beaten henchmen lie here, out of reach of every strike and web.
+var beaten: Array[Target] = []
+var crew := 2
+var cleared := 0.
 var cast_point := Vector3.ZERO
 
 static var burst_mesh := _burst_mesh()
@@ -139,6 +151,66 @@ func setup(game) -> void:
 	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(burst)
 	burst.hide()
+	health.setup(self)
+	squad = Squad.new()
+	add_child(squad)
+	squad.setup(self)
+
+func threat() -> float:
+	return squad.threat if active and not health.state == "dead" else 0.
+
+## False while he is on his back, so nobody shoots or kicks a man who is down.
+func player_open() -> bool:
+	return health.open()
+
+func hurt(kind: String, amount: int, way: Vector3, at: Vector3) -> void:
+	if not health.hurt(kind, amount, way): return
+	burst.global_position = at
+	burst_age = 0.
+	burst_size = .8 if kind == "bullet" else .5
+	burst_roll = randf()*TAU
+	shake = 1.3 if kind == "bullet" else .8
+
+## The run is over. Back to the roof with a fresh crew.
+func restart() -> void:
+	rhythm = Rhythm.new()
+	health.reset()
+	_clear_crew()
+	host.nyc.teleport(SITE + Vector3(0., .3, 9.), 0.)
+	active = false
+
+func _clear_crew() -> void:
+	cancel()
+	for silk in strands: silk.queue_free()
+	strands.clear()
+	squad.clear()
+	for dummy in targets + beaten: dummy.queue_free()
+	targets.clear()
+	beaten.clear()
+	focus = null
+	cleared = 0.
+
+## Take the beaten out of the fight. Clearing the roof treats his wounds.
+func _count_down(dt: float) -> void:
+	for i in range(targets.size()-1, -1, -1):
+		var who := targets[i]
+		if not who.dead or who == struck: continue
+		if tether == who: _drop_web()
+		if focus == who: focus = null
+		if victim == who and contact: victim = null
+		if victim == who: continue
+		squad.leave(who)
+		targets.remove_at(i)
+		beaten.append(who)
+		if targets.is_empty():
+			cleared = REMATCH
+			health.treat()
+	for who in beaten: who.step(dt, body.global_position)
+	if cleared > 0.:
+		cleared = maxf(0., cleared-dt)
+		if cleared == 0.:
+			_clear_crew()
+			enter()
 
 func warm(camera: Camera3D) -> void:
 	# Draw Henry, his webbing, the impact star and the full HUD behind the
@@ -156,7 +228,7 @@ func warm(camera: Camera3D) -> void:
 		var skin: MeshInstance3D = sample.get_node("Turn/Skeleton3D/Body")
 		skin.material_override = Target.skin
 		skin.material_overlay = overlay
-	for piece in [[Target.patch_mesh, Target.patch], [burst_mesh, null]]:
+	for piece in [[Henchman.RIFLE, Henchman.steel], [Target.patch_mesh, Target.patch], [burst_mesh, null], [Squad.rod, Squad.streak], [Squad.rod, Squad.warning]]:
 		var sample := MeshInstance3D.new()
 		sample.mesh = piece[0]
 		sample.material_override = piece[1]
@@ -170,7 +242,7 @@ func warm(camera: Camera3D) -> void:
 	# The renderer pairs a new light with the mesh one frame later.
 	for frame in 2: await RenderingServer.frame_post_draw
 	for take in Moves.TAKES:
-		if Moves.TAKES[take][6] or take in ["Yank","Stance","Barrage"]:
+		if Moves.TAKES[take][6] or take in ["Yank","Stance","Barrage","Hurt 1","Hurt 2","Hurt heavy","Shot","Kip up"]:
 			Moves.prepare(body.hero, take, false)
 			await get_tree().process_frame
 	strand.clear_visual()
@@ -212,10 +284,16 @@ func handle(event: InputEvent) -> void:
 			heavy = not heavy
 			for i in targets.size(): targets[i].set_heavy((i == 1) != heavy)
 		KEY_3:
-			cancel()
 			rhythm = Rhythm.new()
-			for dummy in targets: dummy.reset()
+			health.reset()
+			_clear_crew()
+			enter()
 		KEY_4: outlines = not outlines
+		KEY_5:
+			crew = crew % CREW_MOST + 1
+			health.reset()
+			_clear_crew()
+			enter()
 		KEY_T:
 			if web == Web.LINE: pull_wanted = true
 			elif rhythm.shot <= 0. and web not in [Web.FLYING, Web.PULLING] and move != "Twip":
@@ -223,7 +301,7 @@ func handle(event: InputEvent) -> void:
 		KEY_U:
 			if rhythm.ultimate <= 0. and not rhythm.charging: _queue(KEY_U, now)
 		KEY_R:
-			if move == "Barrage" or rhythm.charging: return
+			if health.busy() or move == "Barrage" or rhythm.charging: return
 			rhythm.charging = true
 			rhythm.pressed_at = now
 			branch = last_direction if now - last_press <= FRESH_MS else 0
@@ -242,30 +320,29 @@ func _ray(a: Vector3, b: Vector3) -> Dictionary:
 
 func enter() -> void:
 	var homes := []
-	for dx in [-2., 2.]:
-		var spot: Vector3 = SITE + Vector3.RIGHT * dx
+	for i in crew:
+		var spot: Vector3 = SITE + Vector3((i-(crew-1)*.5)*3., 0., -2. if i % 2 else 0.)
 		var floor_hit := _ray(spot + Vector3.UP * 2., spot - Vector3.UP * 1.5)
 		if floor_hit.is_empty() or floor_hit.normal.y < .90: return
 		homes.append(floor_hit.position + Vector3.UP * .025)
 	for i in homes.size():
 		var at: Vector3 = homes[i]
-		var dummy := Target.new()
+		var dummy := Henchman.new()
+		dummy.squad = squad
 		# Enter the world already in place. Moving a new body here from the
 		# origin sweeps it across the loaded city and stalls the first step.
 		dummy.position = at
 		add_child(dummy)
 		dummy.setup(at, (i == 1) != heavy)
 		targets.append(dummy)
+		squad.members.append(dummy)
+	if not squad.nav.ready: squad.nav.setup(homes[0])
 	active = true
 
 func leave() -> void:
-	cancel()
-	for silk in strands: silk.queue_free()
-	strands.clear()
 	rhythm = Rhythm.new()
-	for dummy in targets: dummy.queue_free()
-	targets.clear()
-	focus = null
+	health.reset()
+	_clear_crew()
 	active = false
 	shake = 0.
 	shoulder = 0.
@@ -344,7 +421,13 @@ func _physics_process(dt: float) -> void:
 			if struck: struck.resume()
 			struck = null
 		return
+	squad.step(dt)
 	for dummy in targets: dummy.step(dt, body.global_position)
+	_count_down(dt)
+	health.step(dt)
+	if not active or health.busy():
+		pending = 0
+		return
 	combo_left = maxf(0., combo_left-dt)
 	if combo_left == 0.: _break_combo()
 	_select_target()
@@ -532,6 +615,7 @@ func _request() -> void:
 	# A change of pose, target state or range is not a fresh player input.
 	var chosen_direction := direction if group in ["up","back","hook"] else 0
 	intent = Rhythm.key(chosen_direction, level, on_line)
+	if victim: victim.watch(intent)
 	limb = Moves.limb_of(move, mirror)
 	from_joint = limb.replace("Hand","ForeArm").replace("Foot","Leg")
 	attack_origin = body.global_position
@@ -611,7 +695,10 @@ func _advance(dt: float) -> void:
 			if age >= duration and web != Web.PULLING: _finish_move()
 		_:
 			_melee(dt)
-			if age >= duration: _finish_move()
+			if age >= duration:
+				# A swing that met nothing leaves him open for a moment.
+				if not contact: squad.opening = .45
+				_finish_move()
 
 func _face(dummy: Target) -> void:
 	var flat: Vector3 = (dummy.global_position-body.global_position).slide(Vector3.UP)
@@ -664,7 +751,9 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	var closing := approach.dot((dummy.global_position-attack_origin).normalized())
 	var speed := maxf(closing, dummy.pull_approach.length())
 	if dummy == tether and dummy.heavy: speed = maxf(speed, REEL_SPEED)
-	var scale_hit := rhythm.confirm(intent)
+	# An unselected opponent can intercept a swing. Only teach him once.
+	if dummy != victim: dummy.watch(intent)
+	var scale_hit: float = Henchman.STALE[dummy.level]
 	var base := Rhythm.power(take[6], held_ms)
 	var damage := roundi(Moves.damage(base, speed, dummy.primed, Hitbox.SCALE[zone])*scale_hit)
 	if damage == 0:
@@ -735,13 +824,14 @@ func _strike_web() -> void:
 	if not found: return
 	var zone: int = Hitbox.PARTS[part][3]
 	var damage := roundi(5.*Hitbox.SCALE[zone])
+	found.level = 0
 	found.web(part, shot_end, shot)
 	found.hit(damage, shot.slide(Vector3.UP).normalized()*5., "web", zone)
 	total += damage
 	combo_left = maxf(combo_left, LINK_TIME)
 	caption = "TWIP" + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
 	_impact(found, shot_end, .05, .15)
-	if found.bound <= 0. and (holding or held_for >= HOLD_TIME):
+	if not found.dead and found.bound <= 0. and (holding or held_for >= HOLD_TIME):
 		tether = found
 		web = Web.LINE
 		line_left = LINE_TIME
@@ -808,9 +898,9 @@ func _reel_self(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	if hud.visible: hud.queue_redraw()
-	if outline: outline.visible = active and outlines
+	if outline: outline.visible = active and outlines and not targets.is_empty()
 	if not active: return
-	if outlines: _draw_outlines()
+	if outlines and not targets.is_empty(): _draw_outlines()
 	var camera: Camera3D = body.camera
 	shake = maxf(0., shake - dt*4.2)
 	var throw := shake*shake*.10
@@ -904,7 +994,7 @@ func _step_barrage() -> void:
 		pulse += 1
 		burst_ends.clear()
 		for dummy in targets:
-			if not _in_barrage(dummy): continue
+			if dummy.dead or not _in_barrage(dummy): continue
 			dummy.hit(8, Vector3.ZERO, "web")
 			if not caught.has(dummy): caught.append(dummy)
 			chain += 1
@@ -919,7 +1009,7 @@ func _step_barrage() -> void:
 			burst_ends.append(_ray(center,end).get("position",end))
 	if age >= duration:
 		for dummy in caught:
-			if _in_barrage(dummy): dummy.restrain()
+			if not dummy.dead and _in_barrage(dummy): dummy.restrain()
 		_finish_move()
 
 func _draw_barrage() -> void:

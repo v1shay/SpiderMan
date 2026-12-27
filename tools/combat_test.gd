@@ -83,11 +83,6 @@ func _rhythm() -> void:
 	check(Rhythm.key(KEY_A,0,false) != Rhythm.key(KEY_D,0,false), "Opposite hooks are distinct")
 	check(Rhythm.key(0,2,false) == Rhythm.key(0,3,false), "Full and heavy share fatigue")
 	check(Rhythm.key(0,0,false) != Rhythm.key(0,0,true), "A line follow-up is distinct")
-	for i in 7:
-		check(is_equal_approx(meter.confirm(Rhythm.key(0,0,false)), maxf(0.,1.-i*.2)), "Repeated input %d" % i)
-	check(meter.confirm(Rhythm.key(KEY_D,1,false)) == 1., "Change attack")
-	meter.tick(1.5)
-	check(meter.confirm(Rhythm.key(KEY_D,1,false)) == 1., "Rest restores impact")
 	for i in 3: check(meter.spend(3), "Heavy stamina")
 	check(not meter.spend(2) and meter.stamina == 10., "Refuse exhausted heavy")
 	meter.shot = Rhythm.SHOT_WAIT

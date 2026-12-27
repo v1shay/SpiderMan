@@ -31,6 +31,7 @@ For the optional smoke test, install Playwright in a separate Python environment
 | Runtime city ownership | game/nyc_runtime.gd | start, ingest, flush_visual, upload33, _process, _physics_process, warm_exit and teleport |
 | Streaming and cancellation | web/bridge.js | web/window.mjs, web/heights.mjs, web/decode.js and web/paving.mjs |
 | Prop detail, physics | game/props.gd | sky_collision.gd, facade_stream.gd, curb_collision.gd |
+| Rooftop fight and henchmen | game/combat/training.gd | henchman.gd (brain, attacks), squad.gd (roles, bullets), player_health.gd, nav.gd, target.gd (body), moves.gd and tools/henchman_test.gd |
 | Cars, walkers, flight and bridges | game/life_traffic.gd | life_people.gd, life_fleet.gd, bridge_traffic.gd and city_air_traffic.gd |
 | Reflections, snow, windows and water | game/web_city.gdshader | field.gdshaderinc, trace29.gdshaderinc, tide.gdshaderinc, shaders/skim_water.gdshader, snow_field.gd, solid.gdshader and finish.gdshader |
 | Color, HUD and map | game/signal_hud.gd | signal_window.gdshader, native_film.gdshader, silver.gdshader and verse.gdshader |

@@ -39,6 +39,7 @@ var pulled := false
 var pull_age := 0.
 var pull_approach := Vector3.ZERO
 var idle := 0.
+var dead := false
 
 static func _picture(path: String) -> ImageTexture:
 	var image := Image.new()
@@ -301,21 +302,10 @@ func step(dt: float, player_pos: Vector3) -> void:
 				state = "lie"
 				clock = .15 if heavy else .35
 		"lie":
-			if clock == 0.: _enter("rise", "Rise", INF, .28)
+			if clock == 0.: _get_up()
 		"rise", "react", "stun":
 			if clock == 0.: _enter("guard", "Guard", 0., .16)
-		"guard", "walk":
-			var out := (home - global_position).slide(Vector3.UP)
-			if idle > 3. and grounded and out.length() > (.25 if state == "walk" else 1.):
-				if state != "walk": _enter("walk", "Run", 0., .15)
-				rotation.y = lerp_angle(rotation.y, atan2(out.x, out.z), 1.-exp(-9.*dt))
-				velocity.x = out.normalized().x * 3.6
-				velocity.z = out.normalized().z * 3.6
-			elif state == "walk":
-				_enter("guard", "Guard", 0., .15)
-			elif to_player.slide(Vector3.UP).length() > .2:
-				# A slow turn leaves time to get around behind him.
-				rotation.y = rotate_toward(rotation.y, atan2(to_player.x, to_player.z), 2.4*dt)
+		"guard", "walk", "act": _free(dt, to_player, grounded)
 	if pulled:
 		pull_age += dt
 		idle = 0.
@@ -325,7 +315,7 @@ func step(dt: float, player_pos: Vector3) -> void:
 		if gap < .06 or pull_age > 2.6: stun()
 	else:
 		var drag := 15. if grounded else 2.
-		if state != "walk":
+		if not _striding():
 			velocity.x = move_toward(velocity.x, 0., drag * dt)
 			velocity.z = move_toward(velocity.z, 0., drag * dt)
 		velocity.y -= 22. * dt
@@ -333,5 +323,30 @@ func step(dt: float, player_pos: Vector3) -> void:
 	var travelled := (global_position - previous) / dt
 	if pulled and travelled.length_squared() > pull_approach.length_squared():
 		pull_approach = travelled
-	if global_position.y < home.y - 4. or global_position.distance_to(home) > 30.:
-		reset()
+	if _lost(): _gone()
+
+## On his feet with nothing happening to him. henchman.gd puts a brain here.
+func _free(dt: float, to_player: Vector3, grounded: bool) -> void:
+	var out := (home - global_position).slide(Vector3.UP)
+	if idle > 3. and grounded and out.length() > (.25 if state == "walk" else 1.):
+		if state != "walk": _enter("walk", "Run", 0., .15)
+		rotation.y = lerp_angle(rotation.y, atan2(out.x, out.z), 1.-exp(-9.*dt))
+		velocity.x = out.normalized().x * 3.6
+		velocity.z = out.normalized().z * 3.6
+	elif state == "walk":
+		_enter("guard", "Guard", 0., .15)
+	elif to_player.slide(Vector3.UP).length() > .2:
+		# A slow turn leaves time to get around behind him.
+		rotation.y = rotate_toward(rotation.y, atan2(to_player.x, to_player.z), 2.4*dt)
+
+func _get_up() -> void:
+	_enter("rise", "Rise", INF, .28)
+
+func _striding() -> bool:
+	return state == "walk"
+
+func _lost() -> bool:
+	return global_position.y < home.y - 4. or global_position.distance_to(home) > 30.
+
+func _gone() -> void:
+	reset()

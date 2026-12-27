@@ -4,6 +4,7 @@ extends RefCounted
 const Motion = preload("res://venom_motion.gd")
 const TECHNIQUE = preload("res://combat/technique.res")
 const BANK = preload("res://combat/moves.res")
+const EXTRA = preload("res://combat/hero_takes.res")
 # Source, first frame, last frame, seconds, impact frame, limb, damage,
 # reach in meters at impact, hitstop seconds, knockback speed, reaction.
 const TAKES = {
@@ -41,6 +42,12 @@ const TAKES = {
 	"Twip": ["spot_skill02", 53, 56.3, .19, 56, "LeftHand", 5, 0., .04, 5., "web"],
 	"Yank": ["spot_skill02", 56.3, 52, .26, 0, "", 0, 0., 0., 0., ""],
 	"Stance": ["gwen_wait", 0, 32, 1.07, 0, "", 0, 0., 0., 0., ""],
+	# Taking a hit. player_health.gd plays these.
+	"Hurt 1": ["spot_hit", 1, 19, .46, 0, "", 0, 0., 0., 0., ""],
+	"Hurt 2": ["gwen_hit", 1, 20, .46, 0, "", 0, 0., 0., 0., ""],
+	"Hurt heavy": ["homemade_hit", 1, 17, .60, 0, "", 0, 0., 0., 0., ""],
+	"Shot": ["homemade_die", 2, 41, 1.05, 0, "", 0, 0., 0., 0., ""],
+	"Kip up": ["Kip_Up", 6, 52, .85, 0, "", 0, 0., 0., 0., ""],
 }
 # Each row is light / medium / heavy. A fully charged strike uses a heavy take.
 # The first entries preserve the established directional and approach cues.
@@ -65,12 +72,12 @@ const SETS = {
 const DIRECTIONS = {KEY_W:"up", KEY_A:"hook", KEY_D:"hook", KEY_S:"back"}
 
 static func source(take: Array) -> Animation:
-	return (TECHNIQUE if TECHNIQUE.has_animation(take[0]) else BANK).get_animation(take[0])
+	if TECHNIQUE.has_animation(take[0]): return TECHNIQUE.get_animation(take[0])
+	return (EXTRA if EXTRA.has_animation(take[0]) else BANK).get_animation(take[0])
 
 static func fit(actor, move: String, mirror := false) -> Animation:
 	var take: Array = TAKES[move]
-	var original := source(take)
-	return Motion.retarget_span(actor, original, Vector3(take[1]/30., take[2]/30., take[3]), mirror)
+	return Motion.retarget_span(actor, source(take), Vector3(take[1]/30., take[2]/30., take[3]), mirror)
 
 static func impact_time(move: String) -> float:
 	var take: Array = TAKES[move]

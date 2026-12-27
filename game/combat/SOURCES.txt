@@ -13,6 +13,16 @@ moves.res
   https://sketchfab.com/kabiidev
   Uppercut and Mma_Kick are Adobe Mixamo takes. https://www.mixamo.com/
 
+henry_takes.res, hero_takes.res
+  Adobe Mixamo takes. https://www.mixamo.com/ Check Adobe's terms before release.
+  Rifle: Rifle_Down_To_Aim, Firing_Rifle_4, Fire_Rifle, Reloading, Rifle_Idle,
+  Rifle_Walk, Walk_With_Rifle, Rifle_Run, Strafe_Left, Strafe_Right.
+  Melee: Rifle_Punch, Right_Hook, Lead_Jab, Elbow_Punch, Hook, Kicking, Headbutt.
+  Spider-Man: Kip_Up. Frame cuts are in tools/combat/bake_fight.gd.
+
+rifle.res
+  Rifle by Quaternius, CC0. https://poly.pizza/m/K2lXTYFSLC
+
 silk.res
   Simple Spider Web by Syntaxxor, CC0.
   https://opengameart.org/content/simple-spider-web

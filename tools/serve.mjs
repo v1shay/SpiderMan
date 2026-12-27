@@ -33,4 +33,4 @@ createServer(async(req,res)=>{
   res.on('close',()=>stream.destroy())
   stream.on('error',()=>res.destroy()).pipe(res)
  }catch{res.writeHead(404);res.end()}
-}).listen(8898,'127.0.0.1',()=>console.log('http://127.0.0.1:8898'))
+}).listen(+process.env.PORT||8898,'127.0.0.1',()=>console.log('http://127.0.0.1:'+(process.env.PORT||8898)))

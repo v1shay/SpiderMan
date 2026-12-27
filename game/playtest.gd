@@ -1636,6 +1636,7 @@ func _show_traversal_prompts(dt: float) -> void:
 		grind_prompt.at(camera, player.grind.prompt_point(), "G")
 	var amount := spidey_sense.danger(player,dt)
 	if rifts: amount = maxf(amount,rifts.warning)
+	if training: amount = maxf(amount,training.threat())
 	if _resolution and uses_ink():
 		city._print.set_shader_parameter("warning_ink", amount if _vignette and not _reduced else 0.)
 	if amount <= 0.:
