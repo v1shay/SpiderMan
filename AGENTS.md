@@ -103,4 +103,8 @@ Vercel uses vercel.json at the project root and serves dist. No package installa
 
 ## Local animation archive
 
+Start gameplay selection with [the action tree](tools/motion_index/gameplay/README.md). Run `python3 tools/motion_index/gameplay/find_move.py kick --ids` for all selected kicks, `kick jump rising upward` for rising jump kicks, `punch --ids` for punch candidates, `--variants N0556 --cross-source --different-pace` for similar motions, `--tree jump` for jump branches or `swing --after N2012` for transitions. Fetch a single ID with `N0555 --json`. Use `--safe` for conservative movement candidates. Open `assets/Animations/By gameplay/Non-Mixamo/index.html` for pose previews. Use the older index below for nearest poses and families.
+
+For fine-grained pose groups, use [the motion index](tools/motion_index/README.md) or open `assets/Animations/By micro motion/Non-Mixamo/index.html`. Query the 6,108 moving entries with `python3 tools/motion_index/motion.py 'Evasion/Dodge/Left' --groups`. Use `--sequence N0555`, `--near N0555` and `--family N0555` to find related takes across folders. Add `--json` for timing, measured paths and caveats. The folders contain relative links to shared originals. Copy a clip before editing it.
+
 On the authoring Mac, open `assets/Animations/index.html` or filter `assets/Animations/Catalog.json` by name, collection and rig before importing a new move. Source models and download checksums live in `assets/Models/`. These local directories are ignored by Git and excluded from web builds. Promote only the selected, rig-compatible clips through the existing library and pack pipeline. Keep the originals out of the boot packs.

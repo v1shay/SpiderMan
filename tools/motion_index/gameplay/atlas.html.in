@@ -1,0 +1,68 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>SMV2 • Gameplay atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f7;color:#142b40;font:14px/1.5 system-ui}header{background:#11283c;color:white;padding:18px 4%;display:flex;align-items:center;gap:24px;flex-wrap:wrap}strong{font-size:19px}header span{color:#a6dedb}main{display:grid;grid-template-columns:255px minmax(0,960px);gap:3vw;max-width:1320px;margin:auto;padding:28px 3%}aside{position:sticky;top:12px;max-height:95vh;overflow:auto}button,input,select{font:inherit;border:1px solid #cad6df;border-radius:6px;background:white;color:inherit;padding:7px;cursor:pointer;max-width:100%}button:hover,summary:hover{background:#dfebe9}button.on,#more{background:#006c67;color:white}aside button{text-align:left;width:100%;border:none;background:none}small{float:right;font:12px monospace;margin-top:5px}summary{cursor:pointer;padding:6px;font-weight:650}details details{margin-left:10px}details button{padding-left:22px}h1{font-size:26px;letter-spacing:-.7px;margin:12px 0}h2{font-size:17px;margin:0;overflow-wrap:anywhere}section{min-width:0}article{background:white;border:1px solid #d8e1e7;border-radius:12px;padding:18px;margin:14px 0}svg{width:100%;background:#f6f9fa;margin:12px 0 6px;border-radius:6px}a,b{color:#006c67}em{color:#aa491d;font-style:normal}p{margin:6px 0;color:#526579;overflow-wrap:anywhere}.row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}label{font-size:13px}#q{flex:1;min-width:170px}#filters{margin:12px 0}#total{color:#006c67}code{color:#476379}#cards button{font-size:12px} @media(max-width:760px){main{display:block}aside{position:static;max-height:185px;margin-bottom:20px}header{gap:5px}}
+</style>
+<header><strong>SMV2 / Gameplay atlas</strong><span>Non-Mixamo V2 &nbsp; · &nbsp; 6,108 motions &nbsp; / &nbsp; 148 poses</span></header>
+<main><aside id="tree"></aside><section>
+<div class=row id=fast></div><h1><span id=title></span> &nbsp; <span id=total></span></h1>
+<div class=row><input id=q placeholder="Filter by ID, rig, name, tag or action"><button id=clear>Clear filters</button><button id=view>View · ¾</button></div>
+<div class=row id=filters></div>
+<div class=row><label><input id=safe type=checkbox> Conservative motion filter</label><label id=ext><input type=checkbox id=expand> Include 88 related leg motions</label></div>
+<p><b>Left limb</b> &nbsp; <em>Right limb</em> &nbsp; · &nbsp; Hip speed in body lengths/s. Stroke describes limb travel. Contact and controller velocity are unknown.</p>
+<div id=compare hidden><b id=seed></b> <label><input type=checkbox id=cross> Other sources</label> <label><input type=checkbox id=diff> Different pace</label> <button id=back>Exit comparison</button></div><div id=cards></div><button id=more>Show 12 more</button></section></main>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id), esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let seed=null;const byId=new Map(data.map(a=>[a.id,a]));for(let a of data)if(a.strike)Object.assign(a,a.strike);let side=0,route='Combat/Kicks',limit=12;
+function draw(a){
+ if(a.root==='Mechanical arms')return '<p>Mechanical arm chains · see track data in Catalog.csv</p>';
+ const bytes=atob(a.strip);let s='<svg viewBox="0 0 720 104" role="img" aria-label="Joint positions at nine moments">';
+ for(let t=0;t<9;t++){
+ let p=[];for(let j=0;j<14;j++){let at=(t*14+j)*3;let [x,y,z]=[0,1,2].map(k=>(bytes.charCodeAt(at+k)-128)/96);
+ p.push([40+80*t+59*[.8*x+.6*z,x,z][side],52-59*y])}
+ s+='<g fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">';
+ for(let [ix,c] of [[[0,1],'#344857'],[[2,3],'#344857'],[[8,9],'#344857'],[[2,4,6],'#06867f'],[[3,5,7],'#cc522c'],[[8,10,12],'#06867f'],[[9,11,13],'#cc522c']])s+='<polyline stroke="'+c+'" points="'+ix.map(j=>p[j].join(',')).join(' ')+'"/>';
+ s+='<circle cx="'+p[1][0]+'" cy="'+p[1][1]+'" r="4.7" fill="#162d3e"/></g>'}
+ return s+'</svg>'
+}
+
+const idx=new Map([['',new Set(data)]])
+for(const a of data)for(const path of [a.path,...a.also])for(let j=1;j<=3;j++){
+ if(j<3&&path.endsWith('/Related leg motion'))continue;
+ let k=path.split('/').slice(0,j).join('/');if(!idx.has(k))idx.set(k,new Set);idx.get(k).add(a)}
+const paths=[...idx.keys()].sort()
+function btn(k,t){return '<button data-k="'+esc(k)+'">'+t+'</button>'}
+function nav(prefix){return paths.filter(k=>k&&k.split('/').slice(0,-1).join('/')===prefix).map(k=>{
+let t=esc(k.split('/').pop())+'<small>'+idx.get(k).size+'</small>',sub=nav(k)
+return sub?'<details '+(route.startsWith(k)?'open':'')+'><summary>'+t+'</summary>'+btn(k,'All '+esc(k.split('/').pop()))+sub+'</details>':btn(k,t)
+}).join('')}
+$('tree').innerHTML=btn('','All entries <small>6256</small>')+nav('')
+$('fast').innerHTML=['Combat/Kicks','Combat/Punches','Defense/Dodges','Traversal/Jumps','Traversal/Dives','Web/Swinging','Web/Zips'].map(k=>btn(k,k.split('/')[1])).join('')
+const fields={style:'Strike style',lane:'Reach vs facing',lift:'Hip during strike',source:'Source',state:'Start',next:'End',direction:'Direction',travel:'Hip travel',pace:'Pace',momentum:'Momentum',phase:'Phase',arc:'Stroke',side:'Limb',height:'Height',entry:'Entry pose',exit:'Exit pose'}
+for(const [k,label] of Object.entries(fields)){
+let sel=document.createElement('select');sel.title=label;sel.id='f'+k;sel.innerHTML='<option value="">'+label+'</option>'+[...new Set(data.map(a=>a[k]))].filter(Boolean).sort().map(v=>'<option value="'+esc(v)+'">'+label+' · '+esc(v)+'</option>').join('');$('filters').append(sel)}
+function card(a){
+return '<article><small>'+a.seconds+' s</small><h2>'+a.id+' &nbsp; '+esc(a.name)+'</h2><p>'+esc(a.rig)+' · '+esc(a.path)+'</p>'+(a.strike?'<b>'+esc([a.source,a.style,a.side,a.arc,'reach '+a.lane,'hip '+a.lift].join(' · '))+'</b> '+(a.kind!='hand'?'<button data-from="'+a.id+'">Find variants</button>':''):'')+draw(a)+
+'<b>'+esc(a.state+' → '+a.next)+'</b> &nbsp; '+esc([a.direction,a.phase,a.pace,a.momentum,a.speed].join(' · '))+
+'<p>'+esc(a.review||a.reason)+(a.times?' · '+a.times+' s':'')+'</p><p>'+esc(a.entry+' → '+a.exit+' · Hip travel '+a.travel+' · '+a.family)+(a.quality==='standard'?'':' · <em>'+a.quality+'</em>')+'</p>'+
+'<div class=row>'+[a.path,...a.also].map(k=>btn(k,esc(k.split('/').slice(1).join(' / ')))).join('')+' <a href="'+esc(a.url)+'">Source ↗</a></div></article>'}
+function render(){
+ let kicks=route==='Combat/Kicks';$('ext').hidden=!kicks
+ let list=[...idx.get(route)];if(kicks&&$('expand').checked)list.push(...idx.get(route+'/Related leg motion'))
+ $('compare').hidden=!seed
+ if(seed){
+  $('seed').textContent='Like '+seed.id+' · '+seed.source+' · '+seed.pace
+  let ok=new Set(list)
+  list=seed.matches.map(([id])=>byId.get(id)).filter(a=>ok.has(a)&&(!$('cross').checked||a.source!==seed.source)&&(!$('diff').checked||(seed.pace!=='unknown'&&a.pace!=='unknown'&&a.pace!==seed.pace)))
+ }
+ let words=$('q').value.toLowerCase().split(/\s+/).filter(Boolean)
+ list=list.filter(a=>(!$('safe').checked||a.safe)&&Object.keys(fields).every(k=>!$('f'+k).value||$('f'+k).value===a[k])&&words.every(w=>[a.id,a.name,a.rig,a.family,a.path,...a.tags,...a.also].join(' ').toLowerCase().includes(w))).sort((a,b)=>seed?0:b.rank-a.rank)
+ $('title').textContent=route.split('/').join(' / ')||'All entries';$('total').textContent=list.length
+ $('cards').innerHTML=list.slice(0,limit).map(card).join('')||'<p>No matches. Clear filters or choose a broader action.</p>'
+ $('more').hidden=list.length<=limit
+ document.querySelectorAll('button[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===route))
+}
+function reset(){document.querySelectorAll('select,input').forEach(e=>{e.value='';e.checked=false});limit=12;render()}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-k]');if(e.target.dataset.from){seed=byId.get(e.target.dataset.from);route=seed.kind==='kick'?'Combat/Kicks':'Combat/Punches';reset();window.scrollTo(0,0)}
+if(b){seed=null;route=b.dataset.k;reset();window.scrollTo(0,0)}})
+$('back').onclick=()=>{seed=null;reset()};document.addEventListener('input',()=>{limit=12;render()});$('clear').onclick=reset;$('more').onclick=()=>{limit+=12;render()};$('view').onclick=()=>{side=(side+1)%3;$('view').textContent=['View · ¾','View · Front','View · Side'][side];render()};render()
+</script>

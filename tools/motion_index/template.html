@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Motion atlas · Non-Mixamo V2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f5;color:#162633;font:15px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}header{background:#122536;color:white;padding:24px 4vw}h1{font-size:clamp(26px,3vw,42px);letter-spacing:-1.2px;margin:1px 0 14px}small,.sub{color:#587182;font-size:13px}header small{color:#8cdad6;letter-spacing:2px;font-weight:700}main{max-width:1550px;margin:auto;padding:18px 4vw}input,select,button,a{font:inherit;border-radius:7px;padding:9px 12px;border:1px solid #ced8de;background:white;color:#193a50}button,a{cursor:pointer;text-decoration:none;font-size:13px;padding:6px 10px}a:hover,button:hover{background:#e0f7f3}input{flex:1;min-width:200px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header button{background:#254355;color:white;border-color:#456274}header button:hover{background:#34606e}.bar{justify-content:space-between;margin-bottom:12px}article{padding:17px 20px;background:white;margin:0 0 14px;border:1px solid #dce3e7;border-radius:12px;break-inside:avoid}h2{font-size:17px;margin:3px 0;overflow-wrap:anywhere}p{margin:5px 0 9px}b{color:#08786e}.code{font:12px ui-monospace,monospace;color:#416476;overflow-wrap:anywhere}.path{color:#226464;font-size:14px;font-weight:600}svg{background:#f6f8f9;width:100%;max-width:930px;display:block;margin:12px auto;border-radius:8px}.warn{color:#964315}.legend{font-size:13px;color:#5c7583;margin:5px 0 14px}summary{cursor:pointer;color:#3d617b}details{margin:10px 0}.ink{color:#b84028}.dim{opacity:.7}#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:0 14px}article{min-width:0}select{max-width:100%}
+</style>
+<header><small>SPIDERCDN　 /　 V2　 /　 NON-MIXAMO</small><h1>Motion atlas</h1>
+<div class="row"><input type="search" id="query" placeholder="Search groups, names, rigs or N-numbers" aria-label="Search"><select id="kind" aria-label="Group"><option value="">Every group</option></select><select id="state" aria-label="State"><option>Motion</option><option>Pose</option></select><button id="reset">Reset</button></div>
+<div class="row" style="margin-top:12px" id="suggest"></div></header>
+<main><div class="row bar"><strong id="count"></strong><div id="nav" class="row"></div></div>
+<div class="legend">Nine samples in motion order, centered at the hips. <b>Teal is left</b> and <strong class="ink">orange is right</strong>. Directions use the source rig’s rest frame. A measured limb stroke can be a windup or recovery. <button id="view">Change view</button></div>
+<div id="results"></div><div class="row" id="bottom"></div></main>
+<script>
+const all=/*DATA*/;
+const $=s=>document.getElementById(s),q=$('query'),kind=$('kind'),state=$('state'),by=new Map(all.map(x=>[x.id,x]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let page=0,side=0,mode='',seed=null;const size=20;
+for(let a of all){a.root=a.group.split('/')[0];a.text=[a.id,a.name,a.group,a.rig,a.family,a.cluster,a.collection,a.observation].join(' ').toLowerCase()}
+for(let v of [...new Set(all.map(a=>a.root))].sort())if(v!='Poses')kind.add(new Option(v,v));
+function draw(a){
+ if(a.root==='Mechanical arms')return '<p>Mechanical arm chains · see track data in Catalog.csv</p>';
+ const bytes=atob(a.strip);let s='<svg viewBox="0 0 720 104" role="img" aria-label="Joint positions at nine moments">';
+ for(let t=0;t<9;t++){
+ let p=[];for(let j=0;j<14;j++){let at=(t*14+j)*3;let [x,y,z]=[0,1,2].map(k=>(bytes.charCodeAt(at+k)-128)/96);
+ p.push([40+80*t+59*[.8*x+.6*z,x,z][side],52-59*y])}
+ s+='<g fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">';
+ for(let [ix,c] of [[[0,1],'#344857'],[[2,3],'#344857'],[[8,9],'#344857'],[[2,4,6],'#06867f'],[[3,5,7],'#cc522c'],[[8,10,12],'#06867f'],[[9,11,13],'#cc522c']])s+='<polyline stroke="'+c+'" points="'+ix.map(j=>p[j].join(',')).join(' ')+'"/>';
+ s+='<circle cx="'+p[1][0]+'" cy="'+p[1][1]+'" r="4.7" fill="#162d3e"/></g>'}
+ return s+'</svg>'
+}
+function card(a){
+ const f=a.focus;
+ return '<article><div class="path">'+esc(a.group.replaceAll('/',' › '))+'</div><h2>'+a.id+'　'+esc(a.name)+'</h2><div class="sub">'+esc(a.rig)+' · '+esc(a.collection)+' · '+a.seconds.toFixed(2)+' s</div>'+draw(a)+
+ '<p>'+esc([a.observation,a.start+' → '+a.end,a.travel,a.vertical].filter(Boolean).join(' · '))+'</p>'+
+ (f.limb?'<p class="sub">'+(a.selected?'Selected strike':'Measured stroke')+' · '+esc([f.limb,f.arc,f.height].join(' / '))+' · '+f.start+'–'+f.time+' s</p>':'')+
+ '<div class="row">'+['Family '+a.family,'Similar','Sequence','Folder'].map((v,i)=>'<button data-act="'+['family','near','sequence','group'][i]+'" data-id="'+a.id+'">'+v+'</button>').join('')+'<a href="'+esc(a.path)+'">Source clip ↗</a></div>'+
+ '<details><summary>Evidence and source</summary><p>'+esc(a.inspection)+' · V2 group '+esc(a.v2)+'</p><p>'+esc(a.v2_review)+'</p><p>Hip displacement [left, up, forward]　'+esc(a.displacement.join(', '))+'</p><p class="code">'+esc(a.file)+'</p></details>'+(a.caveat?'<p class="warn">'+esc(a.caveat)+'</p>':'')+'</article>'
+}
+function render(){
+ let terms=q.value.toLowerCase().trim().split(/\s+/),results=mode==='near'?seed.neighbors.map(n=>by.get(n.id)):all.filter(a=>a.state===state.value&&(!kind.value||a.root===kind.value)&&(!mode||a[mode]===seed[mode])&&terms.every(t=>a.text.includes(t)));
+ if(mode!=='near')results.sort((a,b)=>a.group.localeCompare(b.group)||a.id.localeCompare(b.id));
+ let pages=Math.max(1,Math.ceil(results.length/size));page=Math.max(0,Math.min(page,pages-1));
+ $('count').textContent=(mode?seed.id+' / '+mode+'　·　':'')+results.length.toLocaleString()+' clips　·　'+new Set(results.map(a=>a.group)).size.toLocaleString()+' groups';
+ $('nav').innerHTML=$('bottom').innerHTML=(mode?'<button data-act="clear">All clips</button>':'')+'<button data-act="prev" '+(page?'':'disabled')+'>Previous</button> '+(page+1)+' / '+pages+' <button data-act="next" '+(page+1>=pages?'disabled':'')+'>Next</button>';
+ $('results').innerHTML=results.slice(page*size,page*size+size).map(card).join('')||'<p>No matches. Try a shorter term or reset the filters.</p>'
+}
+function reset(){page=0;mode='';kind.value='';q.value='';state.value='Motion';kind.disabled=false}
+for(let v of ['Dodge left','Downward axe kick','Upward kick','Dodge counter','Wall attacks','Swing release','Inverted rotation']){
+ let b=document.createElement('button');b.textContent=v;b.onclick=()=>{reset();q.value=v;if(v==='Dodge left')kind.value='Evasion';if(v.endsWith('kick'))kind.value='Leg strikes';render()};$('suggest').append(b)}
+document.onclick=e=>{let a=e.target.dataset.act;if(!a)return;
+ if(a==='next')page++;else if(a==='prev')page--;else{reset();if(a!=='clear'){mode=a;seed=by.get(e.target.dataset.id);state.value=seed.state}}
+ render();scrollTo(0,0)}
+$('reset').onclick=()=>{reset();render()};$('view').onclick=()=>{side=(side+1)%3;$('view').textContent=['Oblique','Front','Side'][side]+' · change view';render()};
+q.oninput=kind.onchange=state.onchange=()=>{page=0;mode='';if(state.value==='Pose')kind.value='';kind.disabled=state.value==='Pose';render()};render()
+</script></html>
