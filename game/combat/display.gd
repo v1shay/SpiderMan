@@ -88,7 +88,7 @@ func _draw() -> void:
 	draw_circle(aim,4.*scale_ui,INK)
 	draw_circle(aim,2.5*scale_ui,AQUA if arena.focus else Color.WHITE)
 	if meter.shot > 0.:
-		draw_arc(aim,9.*scale_ui,-PI*.5,TAU*(1.-meter.shot)-PI*.5,32,AQUA,2.*scale_ui,true)
+		draw_arc(aim,9.*scale_ui,-PI*.5,TAU*(1.-meter.shot/meter.SHOT_WAIT)-PI*.5,32,AQUA,2.*scale_ui,true)
 	if meter.charging:
 		var held: int = Time.get_ticks_msec()-meter.pressed_at
 		var tier: int = meter.tier(held)
@@ -106,7 +106,7 @@ func _draw() -> void:
 	var fill := Vector2(270.,5.)*scale_ui
 	draw_rect(Rect2(start,fill), INK)
 	fill.x *= meter.stamina/100.
-	draw_rect(Rect2(start,fill), GOLD if meter.stamina < 30. else AQUA)
+	draw_rect(Rect2(start,fill), GOLD if meter.stamina < meter.COST[2] else AQUA)
 	var ready := "READY" if meter.ultimate <= 0. else "%.1fs"%meter.ultimate
 	var energy := "LOW STAMINA" if meter.exhaustion > 0. else "STAMINA  %d"%int(meter.stamina)
 	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"        U  Barrage  "+ready,GOLD if meter.exhaustion > 0. else AQUA,13)

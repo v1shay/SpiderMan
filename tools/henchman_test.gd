@@ -297,9 +297,10 @@ func _balance() -> void:
 			var last := ""
 			while left > 0.:
 				# Alternate a tap, a medium and a heavy body blow.
-				var ms: int = [0, 300, 400][(start+hits)%3]
+				var ms: int = [0, 210, 300][(start+hits)%3]
 				last = Moves.strike(place, Rhythm.tier(ms), start+hits, last)
-				left -= Moves.damage(Rhythm.power(Moves.TAKES[last][6], ms), 2., false)
+				var base := Moves.beat_power(last, Rhythm.power(Moves.TAKES[last][6], ms))
+				left -= Moves.hit_count(last)*Moves.damage(base, 2., false)
 				hits += 1
 			counts.append(hits)
 	print("  blows to beat Henry: ", counts)

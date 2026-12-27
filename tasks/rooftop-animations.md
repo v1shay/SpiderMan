@@ -19,9 +19,13 @@ Double-tap the same key within 250 ms. Each direction alternates between its two
 
 The [bake script](../tools/combat/bake_dodges.gd) reads eight different source FBXs. Low spin and Side spring are reflected to face the requested direction. Each counts once. The [controller](../game/combat/dodge.gd) handles horizontal movement separately so the mesh stays with the collision body.
 
-## Twenty attack candidates for review
+## Attack inventory
 
-These are proposals. The current build still uses its existing attacks. All 20 have distinct catalog hashes and canonical paths. The inputs describe where to audition them. Check each pose, limb contact, direction and recovery on the player rig before counting it as a playable attack. Reject variations that look the same in motion.
+See the [current fighting system](../FIGHTING-SYSTEM.md#hero-animation-list) for every playable strike, source key, frame range, limb and finish. The [input tables](../FIGHTING-SYSTEM.md#combos-and-position) list all four ground rotations and the directional, aerial and web combinations.
+
+## Original audition shortlist
+
+These 20 candidates were considered before implementation. Some were selected with different cuts or inputs. This historical list does not count toward the playable totals.
 
 | Catalog row | Proposed input | Source file |
 |---:|---|---|

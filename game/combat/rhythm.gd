@@ -1,12 +1,12 @@
 extends RefCounted
 ## Combat time only. Traversal never consults this meter.
-const MEDIUM := 150
-const HEAVY := 400
-const FULL := 650
-const COST := [5., 15., 30., 30.]
-const RECOVERY := [.19, .33, .50, .65]
+const MEDIUM := 120
+const HEAVY := 300
+const FULL := 500
+const COST := [5., 10., 18., 18.]
+const RECOVERY := [.18, .24, .32, .38]
 const LABEL := ["LIGHT", "MEDIUM", "HEAVY", "FULL"]
-const SHOT_WAIT := 1.
+const SHOT_WAIT := .65
 const BARRAGE_WAIT := 30.
 var stamina := 100.
 var rest := 0.
@@ -35,7 +35,7 @@ func spend(level: int) -> bool:
 		exhaustion = .5
 		return false
 	stamina -= COST[level]
-	rest = .8
+	rest = .55
 	return true
 
 static func key(direction: int, level: int, line: bool) -> String:

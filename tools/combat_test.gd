@@ -77,17 +77,17 @@ func _hitbox(henry: Target) -> void:
 
 func _rhythm() -> void:
 	var meter := Rhythm.new()
-	for pair in [[0,0],[149,0],[150,1],[399,1],[400,2],[649,2],[650,3],[9999,3]]:
+	for pair in [[0,0],[119,0],[120,1],[299,1],[300,2],[499,2],[500,3],[9999,3]]:
 		check(Rhythm.tier(pair[0]) == pair[1], "Charge boundary %s" % pair[0])
 	for base in [12,20,32]:
-		check(Rhythm.power(base,0) < Rhythm.power(base,150) and Rhythm.power(base,399) < Rhythm.power(base,400) and Rhythm.power(base,400) < Rhythm.power(base,650), "Power increases with commitment")
+		check(Rhythm.power(base,0) < Rhythm.power(base,120) and Rhythm.power(base,299) < Rhythm.power(base,300) and Rhythm.power(base,300) < Rhythm.power(base,500), "Power increases with commitment")
 	check(Rhythm.key(KEY_A,0,false) != Rhythm.key(KEY_D,0,false), "Opposite hooks are distinct")
 	check(Rhythm.key(0,2,false) == Rhythm.key(0,3,false), "Full and heavy share fatigue")
 	check(Rhythm.key(0,0,false) != Rhythm.key(0,0,true), "A line follow-up is distinct")
-	for i in 3: check(meter.spend(3), "Heavy stamina")
+	for i in 5: check(meter.spend(3), "Heavy stamina")
 	check(not meter.spend(2) and meter.stamina == 10., "Refuse exhausted heavy")
 	meter.shot = Rhythm.SHOT_WAIT
-	meter.tick(.7)
+	meter.tick(.5)
 	check(meter.shot > 0. and meter.stamina == 10., "Wait before regen and new web")
 	meter.tick(.31)
 	check(meter.shot == 0. and meter.stamina > 10., "Web ready, stamina regenerates")
@@ -100,19 +100,43 @@ func _rhythm() -> void:
 	check(meter.ultimate == 0., "Barrage ready")
 
 func _pools() -> void:
+	var playable := {}
+	var hashes := {}
+	for source in Moves.STRIKES.get_animation_list():
+		var clip := Moves.STRIKES.get_animation(source)
+		if not clip.has_meta("sha256"): continue
+		var digest: String = clip.get_meta("sha256")
+		check(digest.length() == 64 and not hashes.has(digest), source+" has a distinct FBX")
+		hashes[digest] = true
+	check(hashes.size() >= 23, "All 23 additional FBX takes are present")
 	for place in Moves.SETS:
 		for level in 4:
-			var pool: Array = Moves.SETS[place][mini(level,2)]
+			var pool: Array = Moves.pool(place, level)
+			if place in ["close","mid","far"]:
+				var unique := {}
+				for name in pool: unique[Moves.TAKES[name][0]] = true
+				check(unique.size() >= [20,24,28,32][level], "%s level %d has %d sources" % [place,level,unique.size()])
 			var last := ""
 			var seen := {}
-			for press in 12:
+			for press in pool.size()*2:
 				var move := Moves.strike(place, level, press, last)
 				check(move in pool and Moves.TAKES[move][6] > 0, "%s has %s" % [place, move])
 				check(pool.size() == 1 or move != last, "%s repeats %s" % [place, move])
 				seen[move] = true
+				playable[move] = true
 				last = move
 			check(seen.size() == pool.size(), place + " plays its whole pool")
+	for name in Moves.TAKES:
+		if Moves.TAKES[name][6] and name != "Twip":
+			check(playable.has(name), name+" can be selected in play")
+	check(Moves.FOLLOW_UPS.size() >= 11, "At least eleven multi-contact attacks")
+	for name in Moves.FOLLOW_UPS:
+		var count := Moves.hit_count(name)
+		check(absf(Moves.beat_power(name, 32)*count-40.) <= count*.5, name+" shares one damage budget")
 	for key in Moves.DIRECTIONS:
+		for level in 4:
+			var first: String = Moves.pool(Moves.DIRECTIONS[key], level)[0]
+			check(Moves.hit_count(first) >= 2, "Directional combo opener "+first)
 		check(Moves.family("close",key) == Moves.DIRECTIONS[key], "Direction %s" % key)
 		check(Moves.family("juggle",key) == "juggle", "Aerial context takes priority")
 	check(Moves.spot(1., 0., false, false) == "close" and Moves.spot(2., 0., false, false) == "mid" and Moves.spot(3.5, 0., false, false) == "far", "Distance bands")
@@ -177,42 +201,47 @@ func _contacts(henry: Target) -> void:
 			if bank.has_animation(move): bank.remove_animation(move)
 			bank.add_animation(move, Moves.fit(striker, move, mirror))
 			striker.actor.play(move)
-			var limb := Moves.limb_of(move, mirror)
-			striker.position = Vector3.ZERO
-			striker.actor.seek(Moves.impact_time(move), true)
-			striker.rig.force_update_all_bone_transforms()
-			var tip_at := Moves.tip(striker, bank.get_animation(move), limb, Moves.impact_time(move))
-			check(tip_at.distance_to(striker.joint(limb)) < .01, "%s tip is measured from the clip" % move)
-			for place in Moves.SETS:
-				if move not in Moves.SETS[place][0] + Moves.SETS[place][1] + Moves.SETS[place][2]: continue
-				var down: bool = place == "down"
-				# A dragged body is bent over, so test the pull against that pose too.
-				pose(henry, {"down":"Fall", "catch":"Fall", "juggle":"Fall", "pull":"Stagger"}.get(place, "Guard"), {"down":1., "catch":.4, "juggle":.2, "pull":.35}.get(place, 0.))
-				henry.rotation.y = 0. if place == "behind" else PI
-				# Stand where the game's lunge would put the player.
-				var loose: bool = place in ["down","catch","juggle"]
-				var aim := henry.core()
-				striker.position = Vector3(aim.x-tip_at.x, 0., aim.z-tip_at.z-(.05 if loose else .1))
-				if place in ["catch","juggle"]: striker.position.y = aim.y - tip_at.y
-				elif place in ["above","swing","zip"]: striker.position.y = clampf(tip_at.y,.7,1.4) - tip_at.y
-				elif place == "below": striker.position.y = -.5
-				var fist := .13 if limb.ends_with("Foot") else .10
-				var spot := striker.position
-				for row in [["easy", .12, 0.], ["hard", .07, 0.], ["out of range", .12, 1.9 if place == "down" else 1.]]:
-					striker.position = spot + Vector3.FORWARD*row[2]
-					var met := _swing(henry, striker, move, limb, fist + row[1], loose)
-					if row[2]: check(met < 0, "%s hits him from a metre too far, %s" % [move, place])
-					else: check(met >= 0, "%s misses him from %s%s on %s" % [move, place, " mirrored" if mirror else "", row[0]])
-					if row[0] == "hard" and not mirror: print("  %-15s %-7s %s" % [move, place, Hitbox.NAMES[Hitbox.PARTS[met][3]] if met >= 0 else "MISS"])
+			var previous := -1.
+			for beat in Moves.hit_count(move):
+				var at := Moves.impact_time(move, beat)
+				check(at > previous and at < take[3], move+" contact order")
+				previous = at
+				var limb := Moves.limb_of(move, mirror, beat)
+				striker.position = Vector3.ZERO
+				striker.actor.seek(at, true)
+				striker.rig.force_update_all_bone_transforms()
+				var tip_at := Moves.tip(striker, bank.get_animation(move), limb, at)
+				check(tip_at.distance_to(striker.joint(limb)) < .01, "%s tip is measured from the clip" % move)
+				for place in Moves.SETS:
+					if not Moves.SETS[place].any(func(pool): return move in pool): continue
+					var down: bool = place == "down"
+					# A dragged body is bent over, so test the pull against that pose too.
+					pose(henry, {"down":"Fall", "catch":"Fall", "juggle":"Fall", "pull":"Stagger"}.get(place, "Guard"), {"down":1., "catch":.4, "juggle":.2, "pull":.35}.get(place, 0.))
+					henry.rotation.y = 0. if place == "behind" else PI
+					# Stand where the game's lunge would put the player.
+					var loose: bool = place in ["down","catch","juggle"]
+					var aim := henry.core()
+					striker.position = Vector3(aim.x-tip_at.x, 0., aim.z-tip_at.z-(.05 if loose else .1))
+					if place in ["catch","juggle"]: striker.position.y = aim.y - tip_at.y
+					elif place in ["above","swing","zip"]: striker.position.y = clampf(tip_at.y,.7,1.4) - tip_at.y
+					elif place == "below": striker.position.y = -.5
+					var fist := .13 if limb.ends_with("Foot") else .10
+					var spot := striker.position
+					for row in [["easy", .12, 0.], ["hard", .07, 0.], ["out of range", .12, 1.9 if place == "down" else 1.]]:
+						striker.position = spot + Vector3.FORWARD*row[2]
+						var met := _swing(henry, striker, move, limb, fist + row[1], loose, beat)
+						if row[2]: check(met < 0, "%s hits him from a metre too far, %s" % [move, place])
+						else: check(met >= 0, "%s misses him from %s%s on %s" % [move, place, " mirrored" if mirror else "", row[0]])
+						if row[0] == "hard" and not mirror: print("  %-15s %-7s %s" % [move, place, Hitbox.NAMES[Hitbox.PARTS[met][3]] if met >= 0 else "MISS"])
 	henry.rotation.y = 0.
 	striker.free()
 
 ## The game's own contact window, one physics tick at a time.
-func _swing(henry: Target, striker: Striker, move: String, limb: String, size: float, loose: bool) -> int:
+func _swing(henry: Target, striker: Striker, move: String, limb: String, size: float, loose: bool, beat: int) -> int:
 	var old := Vector3.INF
 	var late := -.035
 	while late < .075:
-		striker.actor.seek(Moves.impact_time(move)+late, true)
+		striker.actor.seek(Moves.impact_time(move, beat)+late, true)
 		striker.rig.force_update_all_bone_transforms()
 		var tip := striker.joint(limb)
 		var skip := 0 if loose else Hitbox.intent(tip.y, late)
@@ -243,6 +272,8 @@ func _states(henry: Target) -> void:
 		var at: Vector3 = henry.rig.global_transform * ((span[0]+span[1])*.5)
 		henry.web(part, at, Vector3.FORWARD)
 		henry.splat.force_update_transform()
+		var offset := henry.web_disc.position - (henry.rig.global_transform * henry.rig.get_bone_global_pose(Hitbox.PARTS[part][0])).affine_inverse()*at
+		check(offset.length() >= Hitbox.PARTS[part][2], "Web reaches the capsule surface on part %d" % part)
 		check(henry.primed and henry.splat.visible and henry.splat.bone_idx == Hitbox.PARTS[part][0], "Web sticks to part %d" % part)
 	henry.begin_pull()
 	henry.step(.1, Vector3(0, 0, 8))

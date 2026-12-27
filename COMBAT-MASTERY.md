@@ -10,20 +10,18 @@ Double-tap **W, A, S or D** within 250 ms while grounded to dodge in that direct
 
 The dodge protects against combat hits from 50 ms until 320 ms after the move starts. The start and recovery are vulnerable. Dodging breaks a held web line and costs no stamina. It cannot interrupt a charged windup, a web pull, Web Barrage or a hit reaction.
 
-| Hold R, then release | Stamina | Base damage | Minimum recovery after impact on a miss |
-| --- | ---: | ---: | ---: |
-| Light, under 150 ms | 5 | 9–12 | 190 ms |
-| Medium, 150–399 ms | 15 | 16–24 | 330 ms |
-| Heavy, 400–649 ms | 30 | 30–49 | 500 ms |
-| Full, 650 ms or more | 30 | 44–49 | 650 ms |
+See the [complete fighting system](FIGHTING-SYSTEM.md) for hero and henchman controls, timings, damage, animation lists and verification steps.
 
-Full power locks the camera heading at release. Run into the strike to carry momentum through it. A sidestep can make the whole attack miss. There is no random drift. Easy can help turn at the start of an ordinary strike and step up to 55 cm, or 28 cm for a heavy. Hard leaves ordinary positioning to the player. A connected web line has its own approach.
+| R release | Stamina | Neutral ground sources |
+| --- | ---: | ---: |
+| Light, under 120 ms | 5 | 20 |
+| Medium, 120–299 ms | 10 | 24 |
+| Heavy, 300–499 ms | 18 | 28 |
+| Full, 500 ms or more | 18 | 32 |
 
-Press W, A, D or S within 250 ms before pressing R while facing the target for rising strikes, left or right hooks, or kicks and sweeps. Holding a movement key longer lets the approach determine the attack. Aerial, grounded-target and web follow-ups take priority. Close neutral has five light and five medium choices. Some directions share clips and have fewer options. The restored takes come from the previous training bank. See `game/combat/SOURCES.txt`.
+Tap a direction just before R for a [directional combo](FIGHTING-SYSTEM.md#combos-and-position). A medium press opens with Body one-two on neutral ground. A heavy S + R opens with Triple wheel. Rotations continue after pauses. Henry still recognizes repeated inputs, so vary the direction, power class or line use.
 
-Each henchman learns independently. Repeating an attack against him scales damage to 100%, 80%, 60%, 40%, 20% and then zero. He can recognize the windup even if you miss. Change direction, power class or line use to give him something different to defend against. Heavy and full count together. Each different attack or two seconds of rest lowers his memory of earlier attacks by one step. Misses cost stamina. The 100-point meter recovers 25 per second after 0.8 seconds of rest. Traversal, including evasive movement and ordinary flips, remains free.
-
-The aim dot sits at 45% of screen height. Tap T to shoot from the ground or during a jump. New shots recharge in one second, even on a miss. A hit primes the next melee strike for 18 extra damage before repeat scaling. Hold T for a line. Press T again to pull a light target or zip to a heavy one. Release R on the line to follow with a strike. The rising cast uses the existing WireAttack excerpt, descent uses a mirrored Twip and elevated shots use the overhead cast.
+Aim until the dot turns aqua and tap T. The web remembers the selected target through the cast. Hold T for 220 ms or more to keep the line, then press T again to reel or release R to reel and strike. See [moving shots](FIGHTING-SYSTEM.md#t-while-moving) for targeting and cooldowns.
 
 ## Ultimate options
 

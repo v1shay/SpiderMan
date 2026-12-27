@@ -186,11 +186,19 @@ func web(part: int, at: Vector3, shot: Vector3) -> void:
 	splat.bone_idx = row[0]
 	web_size = [.62, 1., .5, .62][row[3]]
 	var joint := rig.global_transform * rig.get_bone_global_pose(row[0])
-	var back := -shot.slide(Vector3.UP).normalized()
+	# Sweep returns the closest point, which can be inside the body.
+	# Put the web on the near surface of the animated capsule.
+	var back := -shot.normalized()
 	if back.is_zero_approx(): back = global_basis.z
-	var facing := Basis.looking_at(-back, Vector3.UP).rotated(back, randf()*TAU)
+	var up := Vector3.UP if absf(back.y) < .98 else Vector3.RIGHT
+	var facing := Basis.looking_at(-back, up).rotated(back, randf()*TAU)
+	var ends := Hitbox.ends(rig, part)
+	var axis := Geometry3D.get_closest_point_to_segment(at, rig.to_global(ends[0]), rig.to_global(ends[1]))
+	var radius: float = row[2]*rig.global_basis.get_scale().x
+	var offset := (at-axis).slide(back).limit_length(radius*.85)
+	at = axis + offset + back*sqrt(maxf(0., radius*radius-offset.length_squared()))
 	web_spin = joint.basis.orthonormalized().inverse() * facing
-	web_disc.transform = Transform3D(web_spin.scaled_local(Vector3.ONE*.1), joint.affine_inverse() * (at + back*.03))
+	web_disc.transform = Transform3D(web_spin.scaled_local(Vector3.ONE*.1), joint.affine_inverse() * (at + back*.008))
 	_dress()
 
 func restrain() -> void:

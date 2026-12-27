@@ -48,7 +48,7 @@ func bake() -> void:
 		print(key, "  ", row[0])
 	quit(ResourceSaver.save(bank, "res://combat/dodges.res", ResourceSaver.FLAG_COMPRESS))
 
-func sample(model: Node3D, row: Array) -> Animation:
+static func sample(model: Node3D, row: Array) -> Animation:
 	var rig: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var player: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
 	var base := model.global_transform.affine_inverse()*rig.global_transform

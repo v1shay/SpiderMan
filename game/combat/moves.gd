@@ -3,6 +3,7 @@ extends RefCounted
 ## existing rig adapter fits the selected keys to each suit. See SOURCES.txt.
 const Motion = preload("res://venom_motion.gd")
 const Dodge = preload("res://combat/dodge.gd")
+const STRIKES = preload("res://combat/strikes.res")
 const TECHNIQUE = preload("res://combat/technique.res")
 const BANK = preload("res://combat/moves.res")
 const EXTRA = preload("res://combat/hero_takes.res")
@@ -38,6 +39,39 @@ const TAKES = {
 	"Side kick": ["Side_Kick", 9, 43, .50, 21, "RightFoot", 24, 1., .10, 8., "down"],
 	"Leaping uppercut": ["Surprise_Uppercut", 22, 46, .50, 34, "RightHand", 28, 1., .10, 2., "launch"],
 	"Flying kick": ["Flying_Kick", 6, 22, .45, 13, "LeftFoot", 26, 1., .10, 9., "down"],
+	"Armada": ["armada_7e55cfca", 22, 49, 0.44, 38.0, "LeftFoot", 26, 1.0, 0.085, 5.0, "heavy"],
+	"Front thrust": ["bencao_0abac5f7", 9, 32, 0.35, 19.0, "RightFoot", 19, 1.0, 0.05, 2.4, "light"],
+	"Heel thrust": ["chapa_2_416d46bc", 9, 34, 0.39, 20.0, "RightFoot", 22, 1.0, 0.085, 5.0, "heavy"],
+	"Turning heel": ["chapa_giratoria_2_074428a8", 39, 70, 0.51, 54.0, "RightFoot", 30, 1.0, 0.11, 8.0, "down"],
+	"Overhead heel": ["chapaeu_de_couro_434ffd55", 32, 65, 0.51, 47.0, "LeftFoot", 32, 1.0, 0.11, 8.0, "down"],
+	"Snap kick": ["martelo_2_166a4f86", 4, 30, 0.32, 14.0, "LeftFoot", 16, 1.0, 0.05, 2.4, "light"],
+	"High hammer": ["martelo_3_f9c37c0e", 14, 45, 0.47, 27.0, "LeftFoot", 26, 1.0, 0.085, 5.0, "heavy"],
+	"Ground hammer": ["martelo_do_chau_b049c5a8", 21, 54, 0.48, 34.0, "RightFoot", 26, 1.0, 0.11, 8.0, "down"],
+	"Drop hammer": ["martelo_do_chau_sem_mao_9440a2db", 23, 55, 0.49, 37.0, "RightFoot", 29, 1.0, 0.11, 8.0, "down"],
+	"Reverse compass": ["meia_lua_de_compasso_back_ff8034f3", 32, 64, 0.5, 48.0, "LeftFoot", 30, 1.0, 0.11, 8.0, "down"],
+	"Compass kick": ["meia_lua_de_compasso_c255b604", 23, 51, 0.48, 36.0, "RightFoot", 26, 1.0, 0.085, 5.0, "heavy"],
+	"Inside crescent": ["meia_lua_de_frente_098303b0", 14, 43, 0.4, 27.0, "LeftFoot", 21, 1.0, 0.05, 2.4, "light"],
+	"Toe strike": ["pontera_bb97e286", 8, 35, 0.34, 20.0, "RightFoot", 17, 1.0, 0.05, 2.4, "light"],
+	"Outside crescent": ["queshada_1_7280f806", 51, 78, 0.39, 64.0, "LeftFoot", 20, 1.0, 0.05, 2.4, "light"],
+	"Turning crescent": ["queshada_2_64a1739f", 32, 60, 0.43, 45.0, "LeftFoot", 25, 1.0, 0.085, 5.0, "heavy"],
+	"Triple wheel": ["capoeira_3_58f1b562", 89, 127, 0.83, 97.0, "RightFoot", 31, 1.0, 0.11, 8.0, "down"],
+	"Scissor pair": ["scissor_kick_72b7b7f3", 15, 40, 0.58, 22.0, "RightFoot", 29, 1.0, 0.11, 8.0, "down"],
+	"Drop kick": ["goalkeeper_drop_kick_df1bb868", 54, 82, 0.48, 65.0, "RightFoot", 29, 1.0, 0.11, 8.0, "down"],
+	"Body one-two": ["Body_Jab_Cross", 6, 32, 0.54, 13.0, "LeftHand", 20, 1.0, 0.05, 2.4, "light"],
+	"Lead snap": ["Lead_Jab_3", 4, 25, 0.29, 12.0, "LeftHand", 14, 1.0, 0.05, 2.4, "light"],
+	"Gut hook": ["Hook", 19, 45, 0.38, 30.0, "LeftHand", 19, 1.0, 0.05, 2.4, "light"],
+	"High kick": ["Kicking", 23, 52, 0.45, 37.0, "LeftFoot", 24, 1.0, 0.085, 5.0, "heavy"],
+	"Power roundhouse": ["Mma_Kick_2", 9, 39, 0.48, 22.0, "RightFoot", 28, 1.0, 0.11, 8.0, "down"],
+	"Flurry": ["spot_skill03_03", 2, 30, 0.75, 7.0, "RightHand", 29, 1.0, 0.085, 5.0, "heavy"],
+	"Double spin": ["gwen_skill05_01", 31, 62, 0.72, 36.0, "RightFoot", 30, 1.0, 0.11, 8.0, "down"],
+	"Flash punch": ["gwen_skill01_01", 0, 11, 0.31, 4.0, "RightHand", 14, 1.0, 0.05, 2.4, "light"],
+	"Split kicks": ["homemade_skill07_02", 0, 17, 0.5, 4.0, "RightFoot", 25, 1.0, 0.085, 5.0, "heavy"],
+	"Diving fist": ["homemade_skill03_04", 4, 16, 0.36, 7.0, "LeftHand", 22, 1.0, 0.085, 5.0, "heavy"],
+	"Kick and palm": ["spot_skill01", 9, 31, 0.62, 15.0, "LeftFoot", 26, 1.0, 0.085, 5.0, "heavy"],
+	"Cross jab": ["homemade_atk_01", 0, 12, 0.4, 3.5, "RightHand", 18, 1.0, 0.05, 2.4, "light"],
+	"Drive hook": ["spot_atk01", 1, 19, 0.5, 5.0, "RightHand", 25, 1.0, 0.085, 5.0, "heavy"],
+	"Double hook": ["spot_skill02", 2, 30, 0.62, 7.0, "RightHand", 24, 1.0, 0.085, 5.0, "heavy"],
+	"Wheel pair": ["gwen_skill03_02", 19, 50, 0.68, 26.0, "LeftFoot", 28, 1.0, 0.11, 8.0, "down"],
 	"Barrage": ["Spin_In_Place", 3, 34, 1.75, 0, "", 0, 0., 0., 0., ""],
 	# The web arm thrown out straight, then the same take drawn back.
 	"Twip": ["spot_skill02", 53, 56.3, .19, 56, "LeftHand", 5, 0., .04, 5., "web"],
@@ -50,29 +84,48 @@ const TAKES = {
 	"Shot": ["homemade_die", 2, 41, 1.05, 0, "", 0, 0., 0., 0., ""],
 	"Kip up": ["Kip_Up", 6, 52, .85, 0, "", 0, 0., 0., 0., ""],
 }
-# Each row is light / medium / heavy. A fully charged strike uses a heavy take.
-# The first entries preserve the established directional and approach cues.
+# Each follow-up is another contact in the same unbroken source animation.
+const FOLLOW_UPS = {
+	"Triple wheel": [[104.0, "LeftFoot"], [113.0, "RightFoot"]],
+	"Scissor pair": [[28.0, "LeftFoot"]],
+	"Body one-two": [[20.0, "RightHand"]],
+	"Flurry": [[10.0, "LeftHand"], [18.0, "LeftHand"], [22.0, "RightHand"]],
+	"Double spin": [[52.0, "RightFoot"]],
+	"Split kicks": [[8.0, "LeftFoot"]],
+	"Kick and palm": [[28.0, "LeftHand"]],
+	"Cross jab": [[9.0, "LeftHand"]],
+	"Drive hook": [[15.0, "LeftHand"]],
+	"Double hook": [[19.0, "LeftHand"]],
+	"Wheel pair": [[42.0, "RightFoot"]],
+}
+# Ground attacks rotate across distance bands. Context rows with three
+# entries share their heavy animation choices with full charge.
+const GROUND = [
+	["Cross", "Lead snap", "Snap kick", "Quick lead", "Straight", "Flash punch", "Low jab", "Gut hook", "Front thrust", "Short hook", "Toe strike", "Drive", "Inside crescent", "Long cross", "Hook", "Outside crescent", "Body one-two", "Heel thrust", "High kick", "Diving fist"],
+	["Body one-two", "Drive", "Side kick", "Double hook", "High hammer", "Kick and palm", "Gut hook", "Power hook", "Turning crescent", "Cross jab", "Roundhouse", "Front thrust", "Long cross", "High kick", "Split kicks", "Short hook", "Heel thrust", "Armada", "Inside crescent", "Cartwheel kick", "Power roundhouse", "Scissor pair", "Compass kick", "Push kick"],
+	["Drive hook", "Armada", "Power hook", "Triple wheel", "Palm slam", "Turning heel", "Double hook", "Overhead heel", "Roundhouse", "High hammer", "Double spin", "Side kick", "Kick and palm", "Drop hammer", "Push kick", "Power roundhouse", "Scissor pair", "Turning crescent", "High kick", "Ground hammer", "Cartwheel kick", "Wheel pair", "Reverse compass", "Drop kick", "Split kicks", "Compass kick", "Heel thrust", "Flurry"],
+	["Flurry", "Turning heel", "Wheel pair", "Palm slam", "Triple wheel", "Intercept", "Drop hammer", "Double spin", "Haymaker", "Ground hammer", "Power roundhouse", "Kick and palm", "Power hook", "Overhead heel", "Scissor pair", "Drop kick", "Push kick", "Cartwheel kick", "Double hook", "Side kick", "High hammer", "Armada", "Split kicks", "Reverse compass", "High kick", "Turning crescent", "Roundhouse", "Compass kick", "Heel thrust", "Body one-two", "Flying kick", "Cross jab"],
+]
 const SETS = {
-	"close": [["Cross","Jab","Quick lead","Low jab","Straight"], ["Drive","Long cross","Hook","Body hook","Short hook"], ["Haymaker","Power hook","Palm slam"]],
-	"mid": [["Straight","Quick lead","Cross","Jab","Low jab"], ["Long cross","Drive","Side kick","Push kick","Body hook"], ["Push kick","Haymaker","Side kick"]],
-	"far": [["Straight","Cross"], ["Drive","Side kick"], ["Intercept","Push kick"]],
-	"behind": [["Low jab","Straight"], ["Body hook","Roundhouse"], ["Windmill","Haymaker"]],
-	"side": [["Short hook","Hook"], ["Roundhouse","Body hook","Side kick"], ["Cartwheel kick","Windmill"]],
-	"above": [["Axe kick"], ["Swing kick","Axe kick"], ["Axe kick","Palm slam"]],
-	"below": [["Rising blow"], ["Rising kick","Uppercut"], ["Leaping uppercut","Rising kick"]],
-	"swing": [["Swing kick","Intercept"], ["Flying kick","Swing kick"], ["Intercept","Flying kick"]],
-	"juggle": [["Rising blow","Flip kick"], ["Flip kick","Rising kick"], ["Rising kick","Flip kick"]],
-	"catch": [["Straight","Jab"], ["Drive","Push kick"], ["Haymaker","Power hook"]],
-	"down": [["Sweep"], ["Leg sweep","Sweep"], ["Palm slam"]],
-	"pull": [["Low jab"], ["Drive","Body hook"], ["Haymaker","Palm slam"]],
-	"zip": [["Intercept","Swing kick"], ["Swing kick","Flying kick"], ["Intercept","Flying kick"]],
-	"up": [["Uppercut","Rising blow"], ["Rising kick","Uppercut","Rising blow"], ["Leaping uppercut","Rising kick"]],
-	"hook": [["Hook","Body hook","Short hook"], ["Body hook","Short hook","Hook","Power hook","Cartwheel kick"], ["Cartwheel kick","Power hook","Haymaker"]],
-	"back": [["Push kick","Sweep"], ["Sweep","Side kick","Leg sweep","Push kick","Roundhouse"], ["Side kick","Windmill","Push kick"]],
+	"close": GROUND, "mid": GROUND, "far": GROUND,
+	"behind": [["Body one-two", "Low jab", "Straight"], ["Drive hook", "Body hook", "Roundhouse"], ["Flurry", "Windmill", "Haymaker"]],
+	"side": [["Cross jab", "Short hook", "Hook"], ["Scissor pair", "Roundhouse", "Body hook", "Side kick"], ["Wheel pair", "Cartwheel kick", "Windmill"]],
+	"above": [["Axe kick"], ["Swing kick", "Axe kick"], ["Axe kick", "Palm slam"]],
+	"below": [["Rising blow"], ["Rising kick", "Uppercut"], ["Leaping uppercut", "Rising kick"]],
+	"swing": [["Swing kick", "Intercept"], ["Flying kick", "Swing kick"], ["Intercept", "Flying kick"]],
+	"juggle": [["Rising blow", "Flip kick"], ["Flip kick", "Rising kick"], ["Rising kick", "Flip kick"]],
+	"catch": [["Cross jab", "Straight", "Jab"], ["Body one-two", "Drive", "Push kick"], ["Drive hook", "Haymaker", "Power hook"]],
+	"down": [["Sweep"], ["Leg sweep", "Sweep"], ["Palm slam"]],
+	"pull": [["Cross jab", "Low jab"], ["Body one-two", "Drive", "Body hook"], ["Flurry", "Haymaker", "Palm slam"]],
+	"zip": [["Split kicks", "Intercept", "Swing kick"], ["Scissor pair", "Swing kick", "Flying kick"], ["Wheel pair", "Intercept", "Flying kick"]],
+	"up": [["Cross jab", "Uppercut", "Rising blow"], ["Drive hook", "Rising kick", "Uppercut", "Rising blow"], ["Flurry", "Leaping uppercut", "Rising kick"]],
+	"hook": [["Body one-two", "Hook", "Body hook", "Short hook"], ["Double hook", "Body hook", "Short hook", "Hook", "Power hook", "Cartwheel kick"], ["Double spin", "Cartwheel kick", "Power hook", "Haymaker"]],
+	"back": [["Split kicks", "Push kick", "Sweep"], ["Kick and palm", "Sweep", "Side kick", "Leg sweep", "Push kick", "Roundhouse"], ["Triple wheel", "Side kick", "Windmill", "Push kick"]],
 }
 const DIRECTIONS = {KEY_W:"up", KEY_A:"hook", KEY_D:"hook", KEY_S:"back"}
 
 static func source(take: Array) -> Animation:
+	if STRIKES.has_animation(take[0]): return STRIKES.get_animation(take[0])
 	if TECHNIQUE.has_animation(take[0]): return TECHNIQUE.get_animation(take[0])
 	return (EXTRA if EXTRA.has_animation(take[0]) else BANK).get_animation(take[0])
 
@@ -83,9 +136,17 @@ static func fit(actor, move: String, mirror := false) -> Animation:
 	var take: Array = TAKES[move]
 	return Motion.retarget_span(actor, source(take), Vector3(take[1]/30., take[2]/30., take[3]), mirror)
 
-static func impact_time(move: String) -> float:
+static func hit_count(move: String) -> int:
+	return 1 + FOLLOW_UPS[move].size() if FOLLOW_UPS.has(move) else 1
+
+static func beat_power(move: String, base: int) -> int:
+	var count := hit_count(move)
+	return roundi(base*1.25/count) if count > 1 else base
+
+static func impact_time(move: String, beat := 0) -> float:
 	var take: Array = TAKES[move]
-	return take[3] * (take[4]-take[1]) / float(take[2]-take[1])
+	var frame: float = take[4] if beat == 0 else FOLLOW_UPS[move][beat-1][0]
+	return take[3] * (frame-take[1]) / float(take[2]-take[1])
 
 ## Where the fist or foot is at the impact frame, relative to the body and facing
 ## +Z. Read from the clip itself, so a new take needs no hand measuring.
@@ -106,8 +167,8 @@ static func tip(actor, clip: Animation, limb: String, at: float) -> Vector3:
 		joint = rig.get_bone_parent(joint)
 	return actor.global_transform.affine_inverse() * (rig.global_transform*out)
 
-static func limb_of(move: String, mirror: bool) -> String:
-	var limb: String = TAKES[move][5]
+static func limb_of(move: String, mirror: bool, beat := 0) -> String:
+	var limb: String = TAKES[move][5] if beat == 0 else FOLLOW_UPS[move][beat-1][1]
 	return limb.replace("Right","@").replace("Left","Right").replace("@","Left") if mirror else limb
 
 static func prepare(hero, move: String, mirror: bool) -> String:
@@ -141,8 +202,11 @@ static func family(place: String, direction: int) -> String:
 		return DIRECTIONS[direction]
 	return place
 
+static func pool(group: String, level: int) -> Array:
+	return SETS[group][mini(level, SETS[group].size()-1)]
+
 static func strike(group: String, level: int, count: int, last: String) -> String:
-	var options: Array = SETS[group][mini(level, 2)]
+	var options := pool(group, level)
 	var index := count % options.size()
 	if options[index] == last: index = (index+1) % options.size()
 	return options[index]

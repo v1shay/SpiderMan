@@ -1,5 +1,7 @@
 # Citywide combat training
 
+> This is the original design plan. See the [current fighting system](FIGHTING-SYSTEM.md) for live controls, timings, animations and enemy behavior.
+
 Give players a fast, fluid fight they can practice on training dummies. Use the supplied Marvel Rivals examples as a reference for timing, web attacks and impact.
 
 The first playable test is a swing into a marked rooftop, a web tag and one clean strike. The full development build adds directional chains, reactive targets, Easy and Hard assistance, and Web Barrage. Keep all changes on `feature/nyc-combat-training`.

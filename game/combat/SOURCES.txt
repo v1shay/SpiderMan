@@ -43,3 +43,14 @@ dodges.res
   https://www.mixamo.com/  Check Adobe's terms before release.
   Source FBX names and frame spans are recorded in tools/combat/bake_dodges.gd.
   Each animation also stores its archive path and full source SHA-256.
+
+strikes.res
+  29 additional neutral takes, fitted to the selected suit at runtime.
+  18 Adobe Mixamo FBXs from the spiderCDN animations-v2 release, in the
+  capoeira_pack and soccer_game_pack folders. Archive paths and SHA-256
+  digests are stored on the animations. Same release and terms as dodges.res.
+  Five Mixamo fight takes from the training library (Body_Jab_Cross,
+  Lead_Jab_3, Hook, Kicking, Mma_Kick_2) also include source hashes.
+  Six clips from the credited Kabiidev models above (CC BY 4.0), retargeted
+  and stripped of horizontal travel. See tools/combat/bake_strikes.gd.
+  Frame windows, impact limbs and follow-up hits are in moves.gd.
