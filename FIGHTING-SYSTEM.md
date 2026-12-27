@@ -1,6 +1,8 @@
 # Rooftop fighting system
 
-This guide covers the playable hero and Henry squad on `feature/nyc-combat-training`. It includes the [controls](#controls), [combo inputs](#combos-and-position), [hero animation list](#hero-animation-list), [enemy behavior](#how-henry-fights), [enemy animation list](#henry-animation-list) and [verification steps](#verification).
+This guide covers the playable hero and Henry squad on `feature/nyc-combat-training` through gameplay commit `896f5da`. To start the game, see [Run locally](README.md#run-locally).
+
+[Controls](#controls) · [R timing](#r-timing-and-damage) · [Combo inputs](#combos-and-position) · [Moving web shots](#t-while-moving) · [Dodges and ultimate](#dodging-and-web-barrage) · [Hero clips](#hero-animation-list) · [Enemy behavior](#how-henry-fights) · [Henry clips](#henry-animation-list) · [Verification](#verification)
 
 **Try this first.** At the locker press Enter, follow the aqua Combat Training marker, and press **5** until you have one opponent. Aim for the aqua dot, hold **T** briefly, then hold **R** for about a fifth of a second and release. The line brings you together for a medium combo. Try **S** followed immediately by a 350 ms **R** hold to open the backward heavy rotation with Triple wheel.
 
@@ -80,6 +82,18 @@ Each row below rotates in order. The first move in a row is the opener on a fres
 | W | Cross jab, Uppercut, Rising blow | Drive hook, Rising kick, Uppercut, Rising blow | Flurry, Leaping uppercut, Rising kick |
 | A / D | Body one-two, Hook, Body hook, Short hook | Double hook, Body hook, Short hook, Hook, Power hook, Cartwheel kick | Double spin, Cartwheel kick, Power hook, Haymaker |
 | S | Split kicks, Push kick, Sweep | Kick and palm, Sweep, Side kick, Leg sweep, Push kick, Roundhouse | Triple wheel, Side kick, Windmill, Push kick |
+
+## How a combo plays
+
+Take **S then R** with a 350 ms hold, facing a standing opponent on the first use of that rotation.
+
+1. **Choose the move.** The S press remembers the opponent ahead. Pressing R within 250 ms keeps that direction through the charge. Releasing R at 350 ms selects heavy, spends 18 stamina and starts Triple wheel from the back rotation.
+2. **Fit the clip.** The game fits frames 89–127 of `capoeira_3_58f1b562` to the selected suit. The animation plays continuously over 830 ms at heavy speed. The controller moves the collision body toward the strike while the animation drives the limbs.
+3. **Check each kick.** The right foot reaches its first contact at frame 97, the left at 104 and the right at 113. That works out to about 175, 328 and 524 ms of animation time. Hit freezes extend the elapsed time you see. Each change of foot starts a new sweep at that foot's actual position.
+4. **Resolve the result.** The first two hits use a small push so the next kick can reach. The final kick can knock Henry down. Each successful contact adds to the HUD hit count. Henry remembers one heavy S input even when all three kicks land.
+5. **Continue the exchange.** The next heavy or full S input advances to Side kick. A new direction or power class changes what Henry expects. Resetting the crew clears its memory while the hero's animation rotation continues.
+
+The [move table](game/combat/moves.gd) stores the first contact in `TAKES` and additional contacts in `FOLLOW_UPS`. The [training controller](game/combat/training.gd) uses `_request` to start a move, `_set_beat` to select the active limb, `_melee` to check the sweep and `_land` to apply damage and feedback.
 
 ## T while moving
 
@@ -262,7 +276,7 @@ Heavy head hits can trigger Headshot. A leg hit makes Henry kneel. Ordinary hits
 | `a35ac6e` | Charged and positional strikes, stamina, aerial web casts and cooldowns. |
 | `e6ff920`, merged in `5c4a02e` | Enemy perception, squad coordination, rifle, brawling, reactions, hero health, wounds and restart. |
 | `62b76f2` | Eight double-tap dodges, movement, exposed recovery and a timed evade window. |
-| Current combat pass | Faster charge and recovery, persistent move rotations, 29 additional sources, 11 multi-contact attacks, moving-shot targeting, web attachment and line follow-ups. |
+| `896f5da` | Faster charge and recovery, persistent move rotations, 29 additional sources, 11 multi-contact attacks, moving-shot targeting, web attachment and line follow-ups. |
 
 - [Training](game/combat/training.gd) handles inputs, targeting, buffered requests, animation clocks, contacts, web states and encounters. [Display](game/combat/display.gd) draws the encounter HUD. [Playtest](game/playtest.gd) connects the arena, warm-up, input forwarding and danger indicator.
 - [Moves](game/combat/moves.gd), [rhythm](game/combat/rhythm.gd), [dodge](game/combat/dodge.gd) and [player health](game/combat/player_health.gd) control hero choices and outcomes. [Motion fitting](game/venom_motion.gd) maps neutral bone tracks to the active suit. [Traversal](game/traversal.gd) provides positioning and gives combat poses priority while preserving the swing solver.
