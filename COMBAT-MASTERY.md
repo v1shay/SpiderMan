@@ -6,6 +6,10 @@ Make rooftop fights reward aim, timing and movement. A skilled player should be 
 
 Open the fall route, press Enter at the locker and follow the Combat Training marker. Use 1 for Easy or Hard, 2 to swap light and heavy targets, 3 to reset, 4 to view contact capsules and AI decisions, and 5 to cycle the crew size from one to four.
 
+Double-tap **W, A, S or D** within 250 ms while grounded to dodge in that direction relative to the camera. Each direction alternates between two [CDN moves](tasks/rooftop-animations.md). A Spider-Sense warning helps you time the dodge. You can also dodge before the warning. A single press still moves or sets up a directional strike.
+
+The dodge protects against combat hits from 50 ms until 320 ms after the move starts. The start and recovery are vulnerable. Dodging breaks a held web line and costs no stamina. It cannot interrupt a charged windup, a web pull, Web Barrage or a hit reaction.
+
 | Hold R, then release | Stamina | Base damage | Minimum recovery after impact on a miss |
 | --- | ---: | ---: | ---: |
 | Light, under 150 ms | 5 | 9–12 | 190 ms |

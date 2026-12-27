@@ -1,0 +1,55 @@
+extends RefCounted
+## A first tap is always ordinary movement. A second press consumes the pair.
+const BANK = preload("res://combat/dodges.res")
+const TAP_MS := 250
+# Each pair alternates independently. Reflection aligns the source with the key.
+# The last field is horizontal travel in metres.
+const OPTIONS = {
+	KEY_W: [["Dive roll", false, 3.2], ["Twist flip", false, 3.6]],
+	KEY_A: [["Cartwheel", false, 3.0], ["Low spin", true, 2.5]],
+	KEY_S: [["Backflip", false, 2.7], ["Back roll", false, 2.4]],
+	KEY_D: [["Side spring", true, 3.0], ["Duck under", false, 2.5]],
+}
+
+var first := 0
+var first_at := 0
+var released := false
+var alternate := {}
+var travel := Vector3.ZERO
+
+func clear_tap() -> void:
+	first = 0
+	released = false
+
+func release(key: int) -> void:
+	if key == first: released = true
+
+func press(key: int, now: int) -> bool:
+	if first == key and released and now-first_at <= TAP_MS:
+		clear_tap()
+		return true
+	first = key
+	first_at = now
+	released = false
+	return false
+
+func choose(key: int, look: Vector3) -> Array:
+	var index: int = alternate.get(key, 0)
+	alternate[key] = 1-index
+	var row: Array = OPTIONS[key][index]
+	var right := look.cross(Vector3.UP)
+	match key:
+		KEY_W: travel = look
+		KEY_A: travel = -right
+		KEY_S: travel = -look
+		KEY_D: travel = right
+	travel *= row[2]
+	return row
+
+## Move with the push-off. Leave time to plant the feet before handing back.
+static func progress(phase: float) -> float:
+	return smoothstep(0., .91, phase)
+
+## The standing damage capsule can't duck or tumble with the mesh.
+static func evades(age: float) -> bool:
+	return age >= .05 and age < .32

@@ -2,6 +2,7 @@ extends RefCounted
 ## Strike and reaction windows, in frames of the original 30 fps takes. The
 ## existing rig adapter fits the selected keys to each suit. See SOURCES.txt.
 const Motion = preload("res://venom_motion.gd")
+const Dodge = preload("res://combat/dodge.gd")
 const TECHNIQUE = preload("res://combat/technique.res")
 const BANK = preload("res://combat/moves.res")
 const EXTRA = preload("res://combat/hero_takes.res")
@@ -76,6 +77,9 @@ static func source(take: Array) -> Animation:
 	return (EXTRA if EXTRA.has_animation(take[0]) else BANK).get_animation(take[0])
 
 static func fit(actor, move: String, mirror := false) -> Animation:
+	if Dodge.BANK.has_animation(move):
+		var clip := Dodge.BANK.get_animation(move)
+		return Motion.retarget_span(actor, clip, Vector3(0., clip.length, clip.length), mirror)
 	var take: Array = TAKES[move]
 	return Motion.retarget_span(actor, source(take), Vector3(take[1]/30., take[2]/30., take[3]), mirror)
 

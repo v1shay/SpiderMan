@@ -16,6 +16,7 @@ const ENTER := 54.
 const EXIT := 80.
 const FRESH_MS := 250
 const BUFFER_MS := 125
+const Dodge = preload("res://combat/dodge.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
 const RETICLE := Vector2(.5, .45)
 const BARRAGE_RADIUS := 8.
@@ -50,6 +51,7 @@ var caption := ""
 var move := ""
 var place := ""
 var rhythm := Rhythm.new()
+var dodge := Dodge.new()
 var held_ms := 0
 var queued_direction := 0
 var queued_target: Target
@@ -164,6 +166,7 @@ func player_open() -> bool:
 	return health.open()
 
 func hurt(kind: String, amount: int, way: Vector3, at: Vector3) -> void:
+	if body.combat_dodging and Dodge.evades(age): return
 	if not health.hurt(kind, amount, way): return
 	burst.global_position = at
 	burst_age = 0.
@@ -245,6 +248,9 @@ func warm(camera: Camera3D) -> void:
 		if Moves.TAKES[take][6] or take in ["Yank","Stance","Barrage","Hurt 1","Hurt 2","Hurt heavy","Shot","Kip up"]:
 			Moves.prepare(body.hero, take, false)
 			await get_tree().process_frame
+	for pair in Dodge.OPTIONS.values():
+		for row in pair: Moves.prepare(body.hero, row[0], row[1])
+		await get_tree().process_frame
 	strand.clear_visual()
 	stage.queue_free()
 	hud.warming = false
@@ -262,6 +268,7 @@ func handle(event: InputEvent) -> void:
 	if not active or not (event is InputEventKey) or event.echo or blocked(): return
 	var now := Time.get_ticks_msec()
 	if not event.pressed:
+		dodge.release(event.keycode)
 		if event.keycode == KEY_R and rhythm.charging:
 			rhythm.charging = false
 			if pending != KEY_R and move != "Barrage":
@@ -272,8 +279,17 @@ func handle(event: InputEvent) -> void:
 				_queue(KEY_R, now)
 			host.get_viewport().set_input_as_handled()
 		return
+	if not Dodge.OPTIONS.has(event.keycode): dodge.clear_tap()
 	match event.keycode:
 		KEY_W, KEY_A, KEY_S, KEY_D:
+			if not _can_dodge() or pending or rhythm.charging:
+				dodge.clear_tap()
+			elif dodge.press(event.keycode, now):
+				last_press = -1000
+				direction_target = null
+				_queue(event.keycode, now)
+				host.get_viewport().set_input_as_handled()
+				return
 			last_direction = event.keycode
 			last_press = now
 			# Sample the target before a movement key starts steering the body.
@@ -350,6 +366,7 @@ func leave() -> void:
 	body.camera.v_offset = 0.
 
 func _finish_move() -> void:
+	body.combat_dodging = false
 	if move == "Barrage":
 		for silk in strands: silk.clear_visual()
 		caught.clear()
@@ -373,6 +390,7 @@ func _break_combo() -> void:
 	caption = ""
 
 func cancel() -> void:
+	dodge.clear_tap()
 	_finish_move()
 	_drop_web()
 	_break_combo()
@@ -386,6 +404,36 @@ func cancel() -> void:
 	combo_left = 0.
 	rhythm.charging = false
 	queued_target = null
+
+func _can_dodge() -> bool:
+	return (body.grounded and body.anchor.is_empty() and not health.busy()
+		and freeze <= 0. and not body.combat_dodging and _can_attack()
+		and web not in [Web.FLYING, Web.PULLING] and _ready_for_next())
+
+func _begin_dodge(key: int) -> void:
+	var look: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
+	if look.is_zero_approx(): look = body.facing
+	var row := dodge.choose(key, look)
+	_drop_web()
+	body.combat_dodging = true
+	body.velocity.x = 0.
+	body.velocity.z = 0.
+	move = row[0]
+	Moves.play(body.hero, move, row[1], look)
+	duration = body.hero.player.current_animation_length
+
+func _step_dodge(dt: float) -> void:
+	if not body.grounded or not body.anchor.is_empty():
+		_finish_move()
+		return
+	var step := Dodge.progress(age/duration) - Dodge.progress((age-dt)/duration)
+	if step > 0.:
+		# Stop short of drops. The normal body sweep handles solid obstacles.
+		var motion := dodge.travel * step
+		var ahead: Vector3 = body.global_position + motion + motion.normalized()*.32
+		var floor_hit := _ray(ahead+Vector3.UP*.35, ahead-Vector3.UP*.55)
+		if floor_hit and floor_hit.normal.y > .7: _carry(motion)
+	if age >= duration: _finish_move()
 
 func _can_attack() -> bool:
 	return not (body.wall_run.active or body.access.active() or body.grind.active
@@ -452,7 +500,7 @@ func _ready_for_next() -> bool:
 	if move == "": return true
 	if move == "Yank": return web != Web.PULLING or age > .1
 	if move == "Twip": return web != Web.NONE
-	if move == "Barrage": return false
+	if body.combat_dodging or move == "Barrage": return false
 	return contact and not spent_hit and age >= lerpf(impact, duration, .55)
 
 func _brake(dt: float) -> void:
@@ -578,6 +626,7 @@ func _aim_web() -> void:
 func _request() -> void:
 	var key := pending
 	pending = 0
+	if Dodge.OPTIONS.has(key) and (not _can_dodge() or rhythm.charging): return
 	if key == KEY_R and not rhythm.spend(Rhythm.tier(queued_ms)): return
 	if key == KEY_T and rhythm.shot > 0.: return
 	if key == KEY_U and rhythm.ultimate > 0.: return
@@ -586,6 +635,9 @@ func _request() -> void:
 	age = 0.
 	contact = false
 	spent_hit = false
+	if Dodge.OPTIONS.has(key):
+		_begin_dodge(key)
+		return
 	if key == KEY_U:
 		_drop_web()
 		_begin_barrage()
@@ -675,6 +727,9 @@ func _advance(dt: float) -> void:
 	# Sample the same authored limb position for physics and rendering, even
 	# if several physics ticks run during one browser frame.
 	body.hero.player.advance(dt)
+	if body.combat_dodging:
+		_step_dodge(dt)
+		return
 	match move:
 		"Barrage":
 			_step_barrage()

@@ -111,5 +111,5 @@ func _draw() -> void:
 	var energy := "LOW STAMINA" if meter.exhaustion > 0. else "STAMINA  %d"%int(meter.stamina)
 	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"        U  Barrage  "+ready,GOLD if meter.exhaustion > 0. else AQUA,13)
 	var mode := "EASY" if arena.easy else "HARD"
-	_label(Vector2(center.x,size.y-68*scale_ui),"R  Tap or hold, release to strike     T  Shot     Hold T  Line",Color.WHITE,14)
+	_label(Vector2(center.x,size.y-68*scale_ui),"Double-tap WASD  Dodge     R  Tap or charge     T  Shot     Hold T  Line",Color.WHITE,14)
 	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes + AI      5  Crew of %d      WASD + R  Combo"%[mode,arena.crew],AQUA,13,true)

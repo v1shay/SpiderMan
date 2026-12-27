@@ -201,6 +201,7 @@ var _skim_time := 0.0
 var _last_pivot := Vector3.ZERO
 var _has_last_pivot := false
 var _swing_consumed := false
+var combat_dodging := false
 var dazed := 0.
 # Shot and falling. Until the player presses something, he will not grab walls or
 # ledges by himself. player_health.gd sets `reeling`.
@@ -368,6 +369,7 @@ func _step_dash(dt: float, controls: Dictionary, held: bool) -> void:
 	burst = .46
 
 func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
+	combat_dodging = false
 	dazed = 0.
 	reeling = false
 	limp = false
@@ -679,6 +681,8 @@ func _physics_process(dt: float) -> void:
 		_merge_touch(commands)
 	_resolve_target(commands,right_click or commands.get("target_tap",false),
 		Input.is_action_pressed("context_web") or (_held_touch & 4) != 0,dt)
+	# The dodge already carries the body. A held second tap must not add a run.
+	if combat_dodging: commands.move = Vector2.ZERO
 	if dazed > 0.:
 		dazed = maxf(0., dazed-dt)
 		commands = {"move": Vector2.ZERO}

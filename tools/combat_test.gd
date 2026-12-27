@@ -1,6 +1,7 @@
 extends SceneTree
 ## From the repository root, with a Godot 4 debug/editor executable:
 ## godot --headless --path game --script "$PWD/tools/combat_test.gd"
+const Dodge = preload("res://combat/dodge.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
 const Moves = preload("res://combat/moves.gd")
 const Target = preload("res://combat/target.gd")
@@ -118,10 +119,53 @@ func _pools() -> void:
 	check(Moves.spot(1., 1., true, true) == "below" and Moves.spot(1., 0., true, false) == "behind" and Moves.spot(1., 0., false, true) == "side", "Angles")
 	check(Moves.damage(20, 0., false, 1.5) == 30 and Moves.damage(25, 100., true) == 58 and Moves.damage(25, -9., false) == 25, "Damage")
 
+func _dodges(striker: Striker) -> void:
+	var input := Dodge.new()
+	check(not input.press(KEY_W, 0), "First tap moves")
+	check(not input.press(KEY_W, 50), "Holding a key cannot dodge")
+	input.release(KEY_W)
+	check(not input.press(KEY_D, 120), "Changing direction cannot dodge")
+	input.release(KEY_D)
+	check(not input.press(KEY_D, 380), "Late press starts another pair")
+	input.release(KEY_D)
+	check(input.press(KEY_D, 600), "Same key twice dodges")
+	input.release(KEY_D)
+	check(not input.press(KEY_D, 700), "A triple tap triggers only once")
+	input.release(KEY_D)
+	input.clear_tap()
+	check(not input.press(KEY_D, 750), "Cancelled tap cannot trigger later")
+	check(not Dodge.evades(0.) and Dodge.evades(.15) and not Dodge.evades(.32), "Dodge has exposed start and recovery")
+	var seen := {}
+	var directions := {KEY_W: Vector3.FORWARD, KEY_S: Vector3.BACK, KEY_A: Vector3.LEFT, KEY_D: Vector3.RIGHT}
+	for key in directions:
+		for i in 2:
+			var row := input.choose(key, Vector3.FORWARD)
+			var name: String = row[0]
+			check(input.travel.normalized().is_equal_approx(directions[key]), name+" moves in the pressed direction")
+			var original := Dodge.BANK.get_animation(name)
+			var hash: String = original.get_meta("sha256")
+			check(hash.length() == 64 and not seen.has(hash), name+" has a distinct CDN take")
+			seen[hash] = true
+			var clip := Moves.fit(striker, name, row[1])
+			check(clip.get_track_count() == 23, name+" binds the whole body")
+			for t in clip.get_track_count():
+				if clip.track_get_type(t) != Animation.TYPE_POSITION_3D: continue
+				var first := clip.position_track_interpolate(t, 0.)
+				var middle := clip.position_track_interpolate(t, clip.length*.5)
+				check(first.slide(Vector3.UP).is_equal_approx(middle.slide(Vector3.UP)), name+" has no duplicate horizontal root travel")
+			for hz in [30, 60, 120]:
+				var distance := 0.
+				var dt := 1./float(hz)
+				for k in ceili(clip.length*hz):
+					distance += Dodge.progress((k+1)*dt/clip.length)-Dodge.progress(k*dt/clip.length)
+				check(is_equal_approx(distance, 1.), name+" completes its travel at %d Hz"%hz)
+	check(seen.size() == 8, "Eight dodge sources")
+
 ## Every strike in every pool must meet the real capsules from its authored reach.
 func _contacts(henry: Target) -> void:
 	var striker := Striker.new(load(ProjectSettings.globalize_path("res://").path_join("../tools/fixtures/striker.scn")))
 	root.add_child(striker)
+	_dodges(striker)
 	for mirror in [false, true]:
 		for move in Moves.TAKES:
 			var take: Array = Moves.TAKES[move]

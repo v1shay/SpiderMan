@@ -36,3 +36,10 @@ technique.res
   the same neutral joint coordinates. Use tools/combat/pick_technique.gd to
   extract only the listed takes from game/combat/moves.res at that revision.
   The airborne and high web casts reuse the selected suit's prepared library.
+
+dodges.res
+  Eight Adobe Mixamo takes from the spiderCDN animations-v2 release.
+  https://github.com/v1shay/spiderCDN/releases/tag/animations-v2
+  https://www.mixamo.com/  Check Adobe's terms before release.
+  Source FBX names and frame spans are recorded in tools/combat/bake_dodges.gd.
+  Each animation also stores its archive path and full source SHA-256.
