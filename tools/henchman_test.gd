@@ -759,8 +759,8 @@ func _broken_reels() -> void:
 	roof.body.grounded = true
 	roof.body.hero = TwipHero.new()
 	roof.body.add_child(roof.body.hero)
-	for cause in ["bound", "dead", "cover", "expired", "cancel"]:
-		var man := await _twip_shot(roof, false, -1)
+	for cause in ["bound", "dead", "cover", "expired", "cancel", "weight", "heavy", "charging"]:
+		var man := await _twip_shot(roof, cause == "heavy", -1)
 		roof.body.position.z += 3.
 		var event := InputEventKey.new()
 		event.pressed = true
@@ -768,19 +768,26 @@ func _broken_reels() -> void:
 			event.keycode = key
 			roof.handle(event)
 		event.pressed = false
+		if cause == "charging":
+			man.mark = 0.
+			roof._step_web(DT)
+			roof.handle(event)
+			check(not roof.pending and not roof.rhythm.charging and not roof.tether, "lost line cancels held grapple before release")
+			continue
 		roof.handle(event)
 		roof._release_web(roof.web_pressed_at + 320)
 		while roof.freeze > 0.: roof._physics_process(DT)
 		check(roof.queued_target == man, "lock distant held target")
 		roof._step_web(DT)
 		roof._step_web(DT)
-		check(man.pulled and roof.pending == KEY_R, "reel before "+cause)
+		check(roof.web == roof.Web.PULLING and (man.pulled or man.heavy) and roof.pending == KEY_R, "reel before "+cause)
 		var barrier: StaticBody3D
 		match cause:
 			"bound": man.restrain()
 			"dead": man.dead = true
 			"cover": barrier = block(roof.SITE + Vector3(0,1.,2.), Vector3(3.,3.,.3))
 			"expired": man.mark = 0.
+			"weight", "heavy": man.set_heavy(not man.heavy)
 			"cancel": roof.cancel()
 		await physics_frame
 		roof._step_web(DT)

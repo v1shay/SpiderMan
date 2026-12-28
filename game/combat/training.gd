@@ -107,6 +107,7 @@ var last_direction := 0
 var last_press := -1000
 var direction_target: Target
 var branch_target: Target
+var charging_on_line := false
 var swing_side := false
 var from_joint := ""
 var tip_at := Vector3.ZERO
@@ -114,6 +115,7 @@ var web := Web.NONE
 var web_age := 0.
 var web_flight := .1
 var tether: Target
+var reel_heavy := false
 var pull_wanted := false
 var line_left := 0.
 var web_pressed_at := -1
@@ -373,6 +375,7 @@ func handle(event: InputEvent) -> void:
 			branch = last_direction if now - last_press <= FRESH_MS else 0
 			# A held web identifies its own target beyond melee range.
 			branch_target = direction_target if branch and direction_target else _front_target()
+			charging_on_line = tether != null
 			if tether: branch_target = tether
 			last_press = -1000
 		_: return
@@ -438,9 +441,12 @@ func _finish_move() -> void:
 # Losing a committed line must not turn its queued R into a free swing
 # at a bystander. Ordinary follow-ups after a landed beat stay buffered.
 func _break_line() -> void:
+	if rhythm.charging and charging_on_line and branch_target == tether:
+		rhythm.charging = false
+		branch_target = null
 	if pending == KEY_R and (web == Web.LINE or move == "Yank" or place in AirCombat.TETHERED): pending = 0
 	_drop_web()
-	if place in AirCombat.TETHERED: _finish_move()
+	if move == "Yank" or place in AirCombat.TETHERED: _finish_move()
 
 func _drop_web() -> void:
 	web_delta = Vector3.ZERO
@@ -1160,6 +1166,7 @@ func _start_pull() -> void:
 	_finish_move()
 	move = "Yank"
 	web = Web.PULLING
+	reel_heavy = tether.heavy
 	web_age = 0.
 	pull_wanted = false
 	_face(tether)
@@ -1172,6 +1179,7 @@ func _start_pull() -> void:
 
 func _valid_tether() -> bool:
 	if not tether or tether != cast_target or tether.dead or tether.bound > 0. or tether.mark <= 0.: return false
+	if move == "Yank" and tether.heavy != reel_heavy: return false
 	if place in AirCombat.TETHERED:
 		if web != Web.PULLING or tether != victim or tether.heavy != (place == "airzip"): return false
 		# On arrival Target.step replaces the pull with a short stun.
@@ -1195,7 +1203,7 @@ func _step_web(dt: float) -> void:
 			if holding: line_left = LINE_TIME
 			else: line_left -= dt
 			if pull_wanted and move in ["", "Twip"]: _start_pull()
-			elif line_left <= 0.: _let_go()
+			elif line_left <= 0.: _break_line()
 			elif holding: tether.mark = maxf(tether.mark, 1.)
 		Web.PULLING:
 			combo_left = LINK_TIME
