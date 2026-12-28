@@ -105,6 +105,7 @@ func run() -> void:
 	await _dash_training()
 	await _dash_landing()
 	await _twip_push()
+	await _broken_reels()
 	print("Henchman checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -194,6 +195,7 @@ class DashPlayer extends CharacterBody3D:
 	signal dash_started
 	signal dash_segment(id: int, start: Vector3, end: Vector3, from_age: float, to_age: float)
 	signal dash_discarded
+	var anchor := {}
 	var dash_tick := Vector2(.12,.15)
 	var dash_age := .15
 	var grounded := false
@@ -747,5 +749,43 @@ func _twip_push() -> void:
 		else:
 			check(target.velocity == Vector3.FORWARD*5., "unchanged velocity on " + interrupt)
 		if interrupt == "reel": check(target.pulled and roof.web == roof.Web.PULLING, "tap cannot break a reel")
+	floor_body.free()
+	roof.free()
+
+func _broken_reels() -> void:
+	var roof = _training()
+	if not roof: return
+	var floor_body := block(roof.SITE - Vector3.UP, Vector3(30,2,30))
+	roof.body.grounded = true
+	roof.body.hero = TwipHero.new()
+	roof.body.add_child(roof.body.hero)
+	for cause in ["bound", "dead", "cover", "expired", "cancel"]:
+		var man := await _twip_shot(roof, false, -1)
+		roof.body.position.z += 3.
+		var event := InputEventKey.new()
+		event.pressed = true
+		for key in [KEY_D, KEY_R]:
+			event.keycode = key
+			roof.handle(event)
+		event.pressed = false
+		roof.handle(event)
+		roof._release_web(roof.web_pressed_at + 320)
+		while roof.freeze > 0.: roof._physics_process(DT)
+		check(roof.queued_target == man, "lock distant held target")
+		roof._step_web(DT)
+		roof._step_web(DT)
+		check(man.pulled and roof.pending == KEY_R, "reel before "+cause)
+		var barrier: StaticBody3D
+		match cause:
+			"bound": man.restrain()
+			"dead": man.dead = true
+			"cover": barrier = block(roof.SITE + Vector3(0,1.,2.), Vector3(3.,3.,.3))
+			"expired": man.mark = 0.
+			"cancel": roof.cancel()
+		await physics_frame
+		roof._step_web(DT)
+		check(not roof.tether and not man.pulled and not roof.pending and man.hits == 1
+			and roof.rhythm.stamina == 100., "abort without an extra hit or cost on "+cause)
+		if barrier: barrier.free()
 	floor_body.free()
 	roof.free()

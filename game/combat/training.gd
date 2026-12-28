@@ -1,5 +1,6 @@
 extends Node3D
 ## Branch-only practice area. World geometry and the city's population are read-only.
+const AirCombat = preload("res://combat/air_combat.gd")
 const Target = preload("res://combat/target.gd")
 const Links = preload("res://combat/links.gd")
 const Rotation = preload("res://combat/rotation.gd")
@@ -69,6 +70,7 @@ var dash_contact := DashContact.new()
 var _dash_pending: Array[Dictionary] = []
 var held_ms := 0
 var queued_direction := 0
+var queued_airborne := false
 var queued_target: Target
 var queued_ms := 0
 var queued_aim := Vector3.FORWARD
@@ -233,7 +235,7 @@ func _count_down(dt: float) -> void:
 	for i in range(targets.size()-1, -1, -1):
 		var who := targets[i]
 		if not who.dead or who == struck: continue
-		if tether == who: _drop_web()
+		if tether == who: _break_line()
 		if focus == who: focus = null
 		if victim == who: victim = null
 		if cast_target == who: cast_target = null
@@ -318,6 +320,7 @@ func handle(event: InputEvent) -> void:
 			if pending != KEY_R and move != "Barrage":
 				queued_ms = clampi(now-rhythm.pressed_at, 0, Rhythm.FULL)
 				queued_direction = branch
+				queued_airborne = not body.grounded
 				queued_target = branch_target
 				queued_aim = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
 				_queue(KEY_R, now)
@@ -368,7 +371,9 @@ func handle(event: InputEvent) -> void:
 			rhythm.charging = true
 			rhythm.pressed_at = now
 			branch = last_direction if now - last_press <= FRESH_MS else 0
+			# A held web identifies its own target beyond melee range.
 			branch_target = direction_target if branch and direction_target else _front_target()
+			if tether: branch_target = tether
 			last_press = -1000
 		_: return
 	host.get_viewport().set_input_as_handled()
@@ -423,8 +428,19 @@ func _finish_move() -> void:
 		caught.clear()
 	body.hero.training_heading = Vector3.ZERO
 	stance = false
+	if place in AirCombat.TETHERED and tether:
+		tether.release_pull()
+		_let_go()
+	place = ""
 	victim = null
 	move = ""
+
+# Losing a committed line must not turn its queued R into a free swing
+# at a bystander. Ordinary follow-ups after a landed beat stay buffered.
+func _break_line() -> void:
+	if pending == KEY_R and (web == Web.LINE or move == "Yank" or place in AirCombat.TETHERED): pending = 0
+	_drop_web()
+	if place in AirCombat.TETHERED: _finish_move()
 
 func _drop_web() -> void:
 	web_delta = Vector3.ZERO
@@ -829,16 +845,22 @@ func _request() -> void:
 	victim = tether if on_line else _melee_target()
 	var delta: Vector3 = victim.global_position - body.global_position if victim else body.facing
 	place = _place(delta)
-	var direction := queued_direction if victim and victim == queued_target else 0
-	var group := Moves.family(place, direction)
+	# A free-air attack can whiff without a lock. A zip can reach the
+	# roof by the time the strike starts, so remember the airborne release.
+	var airborne: bool = queued_airborne if on_line else not body.grounded
+	var directed: bool = (airborne and not on_line) or (victim != null and victim == queued_target)
+	var direction := queued_direction if directed else 0
+	var special := AirCombat.family(place, direction, airborne, on_line, victim != null and victim.heavy)
+	if special: place = special
+	var group := AirCombat.rising_group(delta.y) if place == "rise" else Moves.family(place, direction)
 	# A left input must never mirror a later aerial follow-up.
-	mirrored = (group == "hook" and direction == KEY_A) or (group == "side" and swing_side)
+	mirrored = (group in ["hook", "throw"] and direction == KEY_A) or (group == "side" and swing_side)
 	var preferred := []
 	if victim and victim == previous_target and not victim.dead and combo_left > 0. and _clear_to(victim):
 		preferred = Links.preferred(last_strike, group, level)
 	move = rotation_bank.pick(group, level, Moves.pool(group, level), preferred)
 	last_strike = move
-	var chosen_direction := direction if group in ["up","back","hook"] else 0
+	var chosen_direction := direction if special or group in ["up","back","hook"] else 0
 	intent = Rhythm.key(chosen_direction, level, on_line)
 	if victim:
 		victim.watch(intent)
@@ -943,6 +965,12 @@ func _face(dummy: Target) -> void:
 		body.hero.training_heading = forward
 
 func _melee(dt: float) -> void:
+	# The opponent can die, become bound or lose the line this very tick,
+	# before _step_web runs. Never sweep a grapple onto a different body.
+	var grapple := place in AirCombat.TETHERED
+	if grapple and not contact and not _valid_tether():
+		_break_line()
+		return
 	if body.grounded and place not in ["juggle","catch"]: _brake(dt)
 	if victim and lunge_left > 0. and not contact and age - dt < impact: _lunge(dt)
 	var tip := _joint(limb)
@@ -950,7 +978,7 @@ func _melee(dt: float) -> void:
 		var size := (.13 if limb.ends_with("Foot") else .10) + (.12 if easy else .07)
 		var root := _joint(from_joint)
 		for dummy in targets:
-			if dummy.dead: continue
+			if dummy.dead or (grapple and dummy != tether): continue
 			var skip := Hitbox.intent(tip.y - dummy.global_position.y, age - impact) if not dummy.downed() else 0
 			# Sweep in the target's frame so a fast approach cannot tunnel. The
 			# second test covers the forearm or shin behind the fist or foot.
@@ -1023,6 +1051,9 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 		push = forward*.65
 		reaction = "light"
 	elif scale_hit < .8: reaction = "light"
+	elif place in ["rise", "dive", "throw", "slam"]:
+		push = AirCombat.impulse(place, forward, mirrored)
+		reaction = "launch" if push.y > 0. else "down"
 	dummy.hit(damage, push*scale_hit, reaction, zone)
 	if dummy == tether: _let_go()
 	chain += 1
@@ -1033,7 +1064,9 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	var stop: float = take[8] + minf(.05, speed*.0015) + (.02 if zone == Hitbox.HEAD else 0.)
 	_impact(dummy, at, stop if finisher else .03, damage/30.)
 	# A single lift permits a follow-up without discarding horizontal travel.
-	if place == "juggle" and scale_hit >= .8:
+	if finisher and scale_hit >= .8 and dummy.bound <= 0. and place in ["rise", "dive", "airzip"]:
+		body.velocity = AirCombat.rebound(place, body.velocity, forward)
+	elif place == "juggle" and scale_hit >= .8:
 		body.velocity.y = maxf(body.velocity.y, 3.4)
 
 func _impact(dummy: Target, at: Vector3, stop: float, strength: float) -> void:
@@ -1075,7 +1108,7 @@ func _web_ms() -> int:
 # during hitstop, without repeating the hit or resetting any lost speed.
 func _resolve_web_tap() -> void:
 	if tether.dead or tether.bound > 0. or tether != cast_target:
-		_let_go()
+		_break_line()
 	elif pull_wanted or _web_ms() >= HOLD_MS:
 		web_delta = Vector3.ZERO
 	elif not holding:
@@ -1137,12 +1170,19 @@ func _start_pull() -> void:
 	caption = "ZIP IN" if tether.heavy else "PULL"
 	if not tether.heavy: tether.begin_pull()
 
+func _valid_tether() -> bool:
+	if not tether or tether != cast_target or tether.dead or tether.bound > 0. or tether.mark <= 0.: return false
+	if place in AirCombat.TETHERED:
+		if web != Web.PULLING or tether != victim or tether.heavy != (place == "airzip"): return false
+		# On arrival Target.step replaces the pull with a short stun.
+		if not tether.heavy and not tether.pulled and tether.state != "stun": return false
+	return tether.global_position.distance_to(body.global_position) <= 36. and _clear_to(tether)
+
 func _step_web(dt: float) -> void:
 	if web == Web.NONE: return
 	web_age += dt
-	if tether and not _clear_to(tether):
-		tether.release_pull()
-		_let_go()
+	if web in [Web.LINE, Web.PULLING] and not _valid_tether():
+		_break_line()
 		return
 	match web:
 		Web.FLYING:
@@ -1155,12 +1195,13 @@ func _step_web(dt: float) -> void:
 			if holding: line_left = LINE_TIME
 			else: line_left -= dt
 			if pull_wanted and move in ["", "Twip"]: _start_pull()
-			elif line_left <= 0. or tether.mark <= 0. or tether.global_position.distance_to(body.global_position) > 36.: _let_go()
+			elif line_left <= 0.: _let_go()
 			elif holding: tether.mark = maxf(tether.mark, 1.)
 		Web.PULLING:
 			combo_left = LINK_TIME
 			if tether.heavy: _reel_self(dt)
-			elif not tether.pulled: _let_go()
+			# Keep the strand through grapple windup until hand contact.
+			elif not tether.pulled and place not in AirCombat.TETHERED: _let_go()
 		Web.LOOSE:
 			if web_age > .14: _drop_web()
 

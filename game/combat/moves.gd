@@ -148,6 +148,15 @@ const SETS = {
 	"down": [["Sweep", "Double palm", "Floor press", "Wire boots"], ["Leg sweep", "Sweep", "Plunge", "Floor press", "Wire boots"], ["Palm slam", "Double palm", "Anvil", "Floor press"]],
 	"pull": [["Cross jab", "Low jab", "Turning palm", "Body check", "Reel catch"], ["Body one-two", "Drive", "Body hook", "Rolling chop", "Reel catch"], ["Flurry", "Haymaker", "Palm slam", "Floor wheel", "Skimming hook", "Wire drive"]],
 	"zip": [["Split kicks", "Intercept", "Swing kick", "Turning palm", "Wire boots", "Swinging fist"], ["Scissor pair", "Swing kick", "Flying kick", "Spring kick", "Wire drive", "Wire boots"], ["Wheel pair", "Intercept", "Flying kick", "Dive and kick", "Wire drive", "Wire boots"]],
+	# The same fitted contacts serve every charge. Timing, damage, recovery
+	# and stamina still use the actual tier, and edits share one rotation.
+	"rise": [["Spring kick", "Wire boots", "Drop kick"]],
+	"rise_low": [["Sweep", "Leg sweep", "Floor press"]],
+	"rise_high": [["Vaulting fist", "Rising blow", "Rising kick"]],
+	"dive": [["Double palm", "Plunge", "Floor press"]],
+	"throw": [["Reel catch", "Turning palm", "Skimming hook"]],
+	"slam": [["Plunge", "Double palm", "Palm slam"]],
+	"airzip": [["Wire drive", "Wire boots", "Swinging fist"]],
 	"up": [["Cross jab", "Uppercut", "Rising blow", "High snap", "Vaulting fist", "Reel catch"], ["Drive hook", "Rising kick", "Uppercut", "Rising blow", "Rake and return", "Spring kick", "Swinging fist"], ["Flurry", "Leaping uppercut", "Rising kick", "Inverted pair", "Vaulting fist", "Somersault heel"]],
 	"hook": [["Body one-two", "Hook", "Body hook", "Short hook", "Rolling chop", "Body check", "Skimming hook"], ["Double hook", "Body hook", "Short hook", "Hook", "Power hook", "Cartwheel kick", "Turning palm", "Rake and return", "Reel catch"], ["Double spin", "Cartwheel kick", "Power hook", "Haymaker", "Inverted pair", "Floor wheel", "Skimming hook", "Wire drive"]],
 	"back": [["Split kicks", "Push kick", "Sweep", "Rolling chop", "Falling palm", "Body check"], ["Kick and palm", "Sweep", "Side kick", "Leg sweep", "Push kick", "Roundhouse", "Plunge", "Wire boots"], ["Triple wheel", "Side kick", "Windmill", "Push kick", "Floor wheel", "Descending cross", "Dive and kick"]],

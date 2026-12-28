@@ -1,6 +1,7 @@
 extends SceneTree
 ## From the repository root, with a Godot 4 debug/editor executable:
 ## godot --headless --path game --script "$PWD/tools/combat_test.gd"
+const AirCombat = preload("res://combat/air_combat.gd")
 const Dodge = preload("res://combat/dodge.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
 const Rotation = preload("res://combat/rotation.gd")
@@ -61,6 +62,8 @@ func run() -> void:
 	_rotation_session()
 	_studio_beats()
 	_links()
+	_air_attacks()
+	await _grapples()
 	_contacts(henry)
 	_states(henry)
 	henry.free()
@@ -225,6 +228,7 @@ class LinkPlayer extends CharacterBody3D:
 	var facing := Vector3.BACK
 	var _move_intent := Vector3.ZERO
 	var anchor := {}
+	var _air_from_swing := false
 	var wall_run := {"active": false}
 	var grind := wall_run
 	var thread_gap := wall_run
@@ -244,8 +248,10 @@ class LinkPlayer extends CharacterBody3D:
 
 # Keep the practice partner within reach for all beats of a long take.
 class Partner extends Henchman:
-	func step(_dt: float, _player_pos: Vector3) -> void:
-		previous = global_position
+	var mobile := false
+	func step(dt: float, player_pos: Vector3) -> void:
+		if mobile: super(dt, player_pos)
+		else: previous = global_position
 
 func _link_roof():
 	# As in henchman_test, the exported strand textures are unavailable here.
@@ -297,6 +303,142 @@ func _press_r(roof, ms := 0, direction := 0) -> void:
 	event.pressed = false
 	roof.handle(event)
 
+func _air_attacks() -> void:
+	check(AirCombat.family("pull", KEY_A, false, true, false) == "throw", "side throw")
+	check(AirCombat.family("zip", KEY_S, true, true, true) == "", "heavy resists")
+	check(AirCombat.family("pull", KEY_D, false, false, false) == "", "stun alone cannot throw")
+	check(AirCombat.family("pull", 0, true, true, false) == "", "plain pull")
+	check(AirCombat.family("above", 0, true, false, false) == "", "ordinary fall")
+	check(AirCombat.family("close", KEY_W, false, false, false) == "", "ground direction unchanged")
+	# Initial feet height, vertical speed, horizontal gap and target height.
+	for row in [[KEY_W,.15,7.8,1.6,0.,"rise"], [KEY_W,1.3,3.9,1.55,0.,"rise"],
+			[KEY_W,1.3,1.,1.35,1.55,"rise"], [KEY_S,1.65,-.3,2.25,0.,"dive"],
+			[KEY_S,1.4,-3.,2.2,0.,"dive"], [KEY_W,3.2,1.,1.3,0.,"miss"], [KEY_S,1.,-1.,7.,0.,"miss"]]:
+		for trial in (2 if row[5] == "miss" else 6):
+			var easy := trial % 2 == 0
+			var roof = _link_roof()
+			if not roof: return
+			var player: LinkPlayer = roof.body
+			var target: Partner = roof.targets[0]
+			roof.easy = easy
+			target.position = roof.SITE + Vector3(0.,row[4],row[3])
+			player.grounded = false
+			player.position.y += row[1]
+			player.velocity.y = row[2]
+			player.velocity.z = .566 if row[0] == KEY_W else -.55
+			# Walk all three eligible sources, including the low apex cuts.
+			var group := AirCombat.rising_group(row[4]-row[1]) if row[0] == KEY_W else "dive"
+			for previous in int(trial/2):
+				roof.rotation_bank.pick(group, 0, [Moves.pool(group, 0)[previous]], [])
+			_press_r(roof, 40, row[0])
+			roof._physics_process(1./60.)
+			var label := "air %s easy %s %s" % [row, easy, roof.move]
+			check(not target.hits and roof.rhythm.stamina == 95., label+" windup")
+			check(roof.place == ("rise" if row[0] == KEY_W else "dive"), label+" selection")
+			for tick in 30:
+				player.velocity.y -= 20.8/60.
+				player.position += player.velocity/60.
+				var before := player.velocity
+				roof._physics_process(1./60.)
+				if target.hits: break
+				check(player.velocity.is_equal_approx(before), label+" no free lift")
+				if not roof.move: break
+			if row[5] == "miss": check(not target.hits, label+" whiff")
+			else:
+				check(target.hits == 1 and target.last_damage > 0, label+" physical contact")
+				if row[5] == "rise": check(player.velocity.y >= 5. and target.velocity.y > 6., label+" launch")
+				else: check(player.velocity.y > 0. and target.velocity.y < 0., label+" rebound")
+			roof.free()
+
+func _held_line(roof) -> void:
+	roof.tether = roof.targets[0]
+	roof.cast_target = roof.tether
+	roof.web = roof.Web.LINE
+	roof.line_left = 1.6
+	roof.web_pressed_at = 0
+	roof.web_released_at = 320
+	roof.tether.mark = 4.
+
+func _box(at: Vector3, size: Vector3) -> StaticBody3D:
+	var block := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	collider.shape = BoxShape3D.new()
+	collider.shape.size = size
+	block.add_child(collider)
+	block.position = at
+	root.add_child(block)
+	return block
+
+func _grapples() -> void:
+	var floor_body := _box(Vector3.ZERO, Vector3(24.,2.,24.))
+	for row in [[KEY_A,45,"throw"],[KEY_D,45,"throw"],[KEY_S,170,"slam"],[0,45,"airzip"],
+			[KEY_A,45,"zip"],[KEY_D,45,"zip"],[KEY_A,45,"throw",.95],[0,45,"pull"],
+			[KEY_D,340,"cancel"],[KEY_S,500,"lost"],[0,45,"cover"],[KEY_D,45,"resist"]]:
+		var roof = _link_roof()
+		if not roof: return
+		floor_body.position = roof.SITE + Vector3.DOWN
+		var player: LinkPlayer = roof.body
+		var target: Partner = roof.targets[0]
+		var barrier: StaticBody3D
+		var heavy: bool = row[2] in ["zip","airzip","cover"]
+		target.set_heavy(heavy)
+		target.position = roof.SITE + Vector3.BACK*(row[3] if row.size() > 3 else 5.2)
+		target.mobile = not heavy
+		_held_line(roof)
+		player.hero.actor.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		target.primed = true
+		if row[2] in ["airzip","cover"]:
+			player.grounded = false
+			player.position.y += 1.6
+		_press_r(roof, row[1], row[0])
+		var cost: float = Rhythm.COST[Rhythm.tier(row[1])]
+		var start := false
+		for tick in 65:
+			await physics_frame
+			var before := player.position
+			if not player.grounded:
+				player.velocity.y -= 20.8/60.
+				player.position += player.velocity/60.
+				if player.position.y < roof.SITE.y:
+					player.position.y = roof.SITE.y
+					player.velocity.y = 0.
+					player.grounded = true
+			roof._physics_process(1./60.)
+			check(player.position.distance_to(before) < .5, "bounded zip")
+			if target.hits: break
+			if start or not roof.move or roof.move == "Yank": continue
+			start = true
+			check(roof.rhythm.stamina == 100.-cost and not target.hits, "one debit at arrival "+row[2])
+			if row[2] == "cancel": roof.cancel()
+			elif row[2] == "lost": target.mark = 0.
+			elif row[2] == "resist": target.set_heavy(true)
+			elif row[2] == "cover":
+				barrier = _box(player.position.lerp(target.position,.5) + Vector3.UP, Vector3(3.,3.,.12))
+			else:
+				check(roof.place == row[2], "line selection "+row[2])
+				if row[2] == "airzip": check(roof.move == "Wire drive", "wire strike opener")
+		if barrier:
+			check(player.velocity.z == 0. and player.velocity.y <= 0., "no wire recoil through cover")
+			barrier.free()
+		if row[2] in ["cancel","lost","cover","resist"]:
+			check(start and not target.hits and not roof.tether and not roof.pending, "clean interruption "+row[2])
+		else:
+			check(start and target.hits == 1 and not target.primed and not roof.tether, "contact releases "+row[2])
+			match row[2]:
+				"throw":
+					var sign_x := 1. if row[0] == KEY_A else -1.
+					check(target.velocity.x*sign_x > 6. and target.velocity.y > 0., "throw direction")
+					var at := target.position
+					for tick in 20:
+						await physics_frame
+						roof._physics_process(1./60.)
+					check((target.position.x-at.x)*sign_x > .9, "physical lateral travel")
+				"slam": check(target.velocity.y < -5. and target.state == "fall", "downward slam")
+				"airzip": check(player.velocity.z < 0. and player.velocity.y > 0., "wire recoil")
+				"zip": check(roof.move == "Split kicks" and is_zero_approx(target.velocity.x), "heavy ignores side input")
+		roof.free()
+	floor_body.free()
+
 func _links() -> void:
 	check(not Links.ready(.18,.12,.40,0,true,true,false) and Links.ready(.20,.12,.40,0,true,true,false), "light link")
 	for tier in 4:
@@ -328,7 +470,7 @@ func _link_gates() -> void:
 
 	roof = _link_roof()
 	if not roof: return
-	roof.tether = roof.targets[0]
+	_held_line(roof)
 	roof.tether.position = roof.body.position + Vector3.BACK*4.
 	roof._start_pull()
 	_press_r(roof)
@@ -341,7 +483,7 @@ func _link_gates() -> void:
 
 	roof = _link_roof()
 	if not roof: return
-	roof.tether = roof.targets[0]
+	_held_line(roof)
 	roof.tether.set_heavy(true)
 	roof._start_pull()
 	_press_r(roof)
