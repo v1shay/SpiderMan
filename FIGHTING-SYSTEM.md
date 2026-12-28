@@ -369,9 +369,25 @@ Separate controlled Chrome replays during development used fixed starting positi
 | Active opponents | Both throws, slam, heavy resistance, pull and aerial zip were observed. One 4.7 m cast missed. One- and four-enemy fights on both difficulties produced shorter chains under pressure. |
 | Six kits, six close heavy starts each | Arm cross landed on start 2 and Arm smash on 5 in each set. A separate 5.5 s delay to voltage allowed two ordinary hits with no arms visible. After loading, an ordinary heavy preceded a 43-damage Arm cross. |
 | Launch and cover | An aligned pair took one hit each for 70 total. A solid wall stopped a repeat pass with no hits. |
-| Transfers | A 57 m/s flyover kept normal speed. With test anchors, the pole kept full propulsion, a rail departure consumed the first assisted catch, and a portal crossing cleared the second line. |
+| Transfers | A flyover starting at 57 m/s left assistance inactive. With test anchors, the pole kept full propulsion, a rail departure consumed the first assisted catch, and a portal crossing cleared the second line. |
 | Clear and restart | Clearing the crew ended assistance. Rematch brought back two enemies. Death restarted with 100 HP and two enemies. |
 
 Earlier checks at `896f5da` also covered moving T shots. Eight shots while crossing the roof at roughly 20 m/s and six during swings marked the selected target. At about 19 m, two highlighted aerial casts landed and an unselected shot missed.
+
+### Thirty-minute rotation test
+
+Two headless Chrome sessions used the same timed keyboard script on the roof, first at `42706c2` and then at `a482297`. The script reset to fixed positions, cycled one to four stationary, alerted partners, switched difficulty and weight, and mixed charge tiers, directions, jumps, swings and web follow-ups. Each session ran for 30 minutes including resets. The counts cover R attacks that actually started, including misses. Time to first repeat starts at the first attack.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Attack starts | 2,052 | 2,228 |
+| Named attacks / distinct body motions | 62 / 53 | 86 / 75 |
+| First repeated body motion | 3.33 s, attack 6 | 30.59 s, attack 40 |
+| Consecutive uses of the same motion | 40 | 0 |
+| First repeated sequence of four motions | 2 min 52 s | 23 min 7 s |
+| Unique four-motion sequences / overlapping windows | 1,747 / 2,049 | 2,223 / 2,225 |
+| Palm slam share of downed attacks | 128 / 160 | 25 / 133 |
+
+The run fell short of 30 minutes without reusing a body motion. Mirrors, alternate cuts of a take and mechanical arm overlays count as the same underlying motion. Repeating a single input can exhaust a small pool much sooner. The updated run logged 1,912 damaging contacts across 1,586 starts. Eighty-three of 86 names connected at least once. The scripted positions produced no hits for Intercept, Swinging fist or Axe kick in this run. This measures variety under controlled inputs. Opponent movement and player timing affect live fights.
 
 To check the route manually, use **4** to see contacts and decisions. Try a fast flyover, a missed web, two catches and an escape. Change the weight with **2**, test both reels, then break sight during a grapple. Compare an early R release during the last hit with one after a miss. Use a fresh session to repeat an opener because **3** preserves move history.
