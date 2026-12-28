@@ -255,12 +255,15 @@ func _dash_training() -> void:
 	check(roof.move == "" and roof.pending == 0 and player.hero.training_heading == Vector3.ZERO, "launch cancels prior action")
 	roof.active = false
 	player.dash_segment.emit(1, start, end, .12, .15)
+	check(roof._dash_pending.is_empty(), "inactive arena ignores launch")
 	roof.active = true
 	roof.health.state = "flinch"
 	player.dash_segment.emit(1, start, end, .12, .15)
+	check(roof._dash_pending.is_empty(), "flinch blocks launch")
 	roof.health.state = ""
 	host.paused = true
 	player.dash_segment.emit(1, start, end, .12, .15)
+	check(roof._dash_pending.is_empty(), "pause blocks launch")
 	host.paused = false
 	roof._physics_process(DT)
 	check(roof.chain == 0 and stationary.health == 160., "inactive, flinching and paused gates")
