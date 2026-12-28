@@ -5,6 +5,7 @@ const HEAVY := 300
 const FULL := 500
 const COST := [5., 10., 18., 18.]
 const RECOVERY := [.18, .24, .32, .38]
+const PLAYBACK := [1.13, 1.05, 1., .95]
 const LABEL := ["LIGHT", "MEDIUM", "HEAVY", "FULL"]
 const SHOT_WAIT := .65
 const BARRAGE_WAIT := 30.

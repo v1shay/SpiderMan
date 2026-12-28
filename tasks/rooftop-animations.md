@@ -43,7 +43,7 @@ The selector exhausts a tier's sources before recycling. Close, mid and far shar
 | N3933 | Vaulting fist | 3957 | 0–11 | 4 LH | 0.41 |
 | N3934 | Double palm | 3958 | 6–13 | 8 RH | 0.45 |
 | N3939 | Descending cross | 3963 | 11–21 | 13 LH, 15 RH | 0.51 |
-| N3945 | Somersault heel | 3969 | 10–17 | 16 RF | 0.31 |
+| N3945 | Somersault heel | 3969 | 10–17 | 16 RF | 0.295 |
 | N3984 | Anvil | 4008 | 25–32 | 26 RH | 0.45 |
 | N3988 | Body check | 4012 | 0–11 | 4 RH | 0.33 |
 | N3989 | Skimming hook | 4013 | 0–8 | 3 RH | 0.30 |

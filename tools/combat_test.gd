@@ -536,7 +536,9 @@ func _pools() -> void:
 				var id := Moves.source_id(name)
 				unique[id] = true
 				sources[id] = true
-				if Moves.STUDIO.has_animation(Moves.TAKES[name][0]): additions[id] = true
+				if Moves.STUDIO.has_animation(Moves.TAKES[name][0]):
+					additions[id] = true
+					check(Moves.impact_time(name)/Rhythm.PLAYBACK[level] < .27, "%s first contact at tier %d" % [name, level])
 			var floor_count := 6 if place in Moves.DIRECTIONS.values() else 3
 			if place in ["close","mid","far"]: floor_count = [20,24,28,32][level]
 			check(unique.size() >= floor_count, "%s level %d has %d sources" % [place,level,unique.size()])

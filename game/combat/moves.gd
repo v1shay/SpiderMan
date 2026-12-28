@@ -86,7 +86,7 @@ const TAKES = {
 	"Vaulting fist": ["N3933", 0, 11, 0.41, 4, "LeftHand", 24, 1.0, 0.1, 1.8, "launch"],
 	"Double palm": ["N3934", 0, 7, 0.45, 2, "RightHand", 23, 1.0, 0.11, 8.0, "down"],
 	"Descending cross": ["N3939", 0, 10, 0.51, 2, "LeftHand", 29, 1.0, 0.11, 8.0, "down"],
-	"Somersault heel": ["N3945", 0, 7, 0.31, 6, "RightFoot", 28, 1.0, 0.1, 1.8, "launch"],
+	"Somersault heel": ["N3945", 0, 7, 0.295, 6, "RightFoot", 28, 1.0, 0.1, 1.8, "launch"],
 	"Anvil": ["N3984", 0, 7, 0.45, 1, "RightHand", 30, 1.0, 0.11, 8.0, "down"],
 	"Body check": ["N3988", 0, 11, 0.33, 4, "RightHand", 16, 1.0, 0.055, 2.6, "light"],
 	"Skimming hook": ["N3989", 0, 8, 0.3, 3, "RightHand", 18, 1.0, 0.055, 2.6, "light"],

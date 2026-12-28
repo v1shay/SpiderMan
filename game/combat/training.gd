@@ -851,7 +851,7 @@ func _request() -> void:
 		forward = flat
 	if forward.is_zero_approx(): forward = body.facing
 	lunge_left = (2.25 if easy or on_line else 1.45) if victim else 0.
-	rate = [1.13, 1.05, 1., .95][level]
+	rate = Rhythm.PLAYBACK[level]
 	Moves.play(body.hero, move, mirrored, forward, linked, rate)
 	var final_hit := Moves.impact_time(move, Moves.hit_count(move)-1)/rate
 	duration = maxf(body.hero.player.current_animation_length/rate, final_hit+Rhythm.RECOVERY[level])

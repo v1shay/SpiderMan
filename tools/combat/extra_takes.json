@@ -233,7 +233,7 @@
       "name": "Somersault heel",
       "first": 10,
       "last": 17,
-      "seconds": 0.31,
+      "seconds": 0.295,
       "beats": [[16, "RightFoot"]],
       "groups": [["below", 1], ["below", 2], ["juggle", 2], ["up", 2], ["swing", 2]],
       "damage": 28,
