@@ -38,7 +38,7 @@ Aim until the dot turns aqua. **Tap T** for a web shot. Within 3 m a short tap p
 
 - On a light line, A or D then R throws left or right. S then R slams. Neutral R or W then R keeps the pull.
 - On a heavy line, release neutral R while airborne for a wire strike and rebound. A directional request keeps the ordinary zip.
-- Keep the original target in sight through impact. A broken line can cancel the follow-up. The grip itself does no damage.
+- Keep the original target in sight through impact. If an obstacle keeps you out of reach until the reel times out, the queued strike clears without costing stamina. The grip itself does no damage.
 
 ## Dodging and Web Barrage
 

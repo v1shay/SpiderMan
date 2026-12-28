@@ -1,6 +1,6 @@
 # Rooftop fighting system
 
-This guide covers the playable hero and Henry squad on `feature/nyc-combat-training` through gameplay commit `a482297`. To start the game, see [Run locally](README.md#run-locally).
+This guide covers the playable hero and Henry squad on `feature/nyc-combat-training` through gameplay commit `093fb4e`. To start the game, see [Run locally](README.md#run-locally).
 
 [Controls](#controls) · [Opening movement](#opening-movement-and-arm-dash) · [R timing](#r-timing-and-damage) · [Combo inputs](#combos-and-position) · [Moving web shots](#t-while-moving) · [Dodges and ultimate](#dodging-and-web-barrage) · [Hero clips](#hero-animation-list) · [Enemy behavior](#how-henry-fights) · [Henry clips](#henry-animation-list) · [Verification](#verification)
 
@@ -103,6 +103,8 @@ On a **heavy** line, release neutral R airborne to zip in for a wire strike, eve
 Free-air attacks check whether you are airborne when the strike starts. W chooses a lower or higher limb path according to target height. A miss costs stamina and gives no lift. Special impulses and rebounds require a damaging final beat with at least 80% effectiveness. A restrained target cannot provide the rebound. Heavy resistance, learned reactions and the existing rule that lifts an already falling enemy can change the result.
 
 For throws, slams and aerial zips, keep the same living, marked, unrestrained opponent in sight through impact. Breaking the line, changing weight during the reel or losing the target cancels the grapple. The web's initial hit still counts. There is no automatic damage on arrival.
+
+If an obstacle keeps a target out of striking range, the reel times out after 2.6 seconds for a light opponent or 2.4 seconds for a heavy. The queued R clears without spending stamina. A light opponent within 1.45 m stays vulnerable to a throw already in progress.
 
 ### Equipped arms
 
@@ -322,6 +324,7 @@ Heavy head hits can trigger Headshot. A leg hit makes Henry kneel. Ordinary hits
 | `62b76f2` | Eight double-tap dodges, movement, exposed recovery and a timed evade window. |
 | `896f5da` | Faster charge and recovery, persistent move rotations, 29 additional sources, 11 multi-contact attacks, moving-shot targeting, web attachment and line follow-ups. |
 | `37c2cb0` through `a482297` | Opening movement, Arm Dash contact, close web pushes, confirmed links, 22 more body sources, aerial strikes, grapples and two fitted arm attacks. |
+| `0d142ca`, `093fb4e` | Rebounds after landing during windup, canceled strikes on stalled reels and preserved throws within reach. |
 
 - [Training](game/combat/training.gd) handles inputs, targeting, buffered requests, animation clocks, contacts, web states and encounters. [Display](game/combat/display.gd) draws the encounter HUD. [Playtest](game/playtest.gd) connects the arena, warm-up, input forwarding and danger indicator.
 - [Moves](game/combat/moves.gd), [rhythm](game/combat/rhythm.gd), [dodge](game/combat/dodge.gd) and [player health](game/combat/player_health.gd) control hero choices and outcomes. [Motion fitting](game/venom_motion.gd) maps neutral bone tracks to the active suit. [Traversal](game/traversal.gd) provides positioning and gives combat poses priority while preserving the swing solver.
@@ -344,7 +347,7 @@ node tools/serve.mjs
 
 ### Build and headless checks
 
-At `a482297` both boot packs, 297 region indexes and 88,513 map files passed verification. Relative to `42706c2`, the desktop boot pack grew by 274,224 compressed bytes to 21,493,669 bytes and by 302,700 raw bytes to 23,880,558 bytes.
+At `093fb4e` both boot packs, 297 region indexes and 88,513 map files passed verification. Relative to `42706c2`, the desktop boot pack grew by 274,793 compressed bytes to 21,494,238 bytes and by 303,404 raw bytes to 23,881,262 bytes.
 
 All three suites reported **zero failures** at fixed 60 Hz. The warm-up fixture prepared 95 unmirrored clips in batches of two, with 47 frames between its first and last counter readings. Mirrored clips load on demand. Combat checked timing, mirrored contacts, misses, interruption, stamina, links and [selection history](tasks/rooftop-animations.md#measured-rotation). Henchman checks included cover, learning, close web taps and a two-target dash at 30, 60 and 120 Hz in the collision fixture. Dash sweeps account for enemy travel using the current bone pose. They approximate movement between samples.
 
@@ -352,20 +355,23 @@ Across six equipped styles and two patterns, **19,108** comparisons between phys
 
 ### Recorded playtest for this pass
 
-A clean headless Chrome run of the [fall opening](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall) reached the locker at **20.70 s** and gameplay at **21.85 s** from navigation. Enter advanced the locker. The drawing buffer and world were both 3024 × 1964 at scale 1.0.
+A clean headless Chrome run of the [fall opening](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall) at `093fb4e` reached the locker at **20.69 s** and gameplay at **21.84 s** from navigation. Enter advanced the locker. The drawing buffer and world were both 3024 × 1964 at scale 1.0.
 
-Holding W and left mouse for four seconds gave 420 animation callback gaps, median 8.3 ms, p95 16.7 ms and maximum 17.8 ms. The slowest 30 consecutive gaps took 326.3 ms. One keydown to the next callback took 12.1 ms. Baseline runs varied substantially. These short samples cannot establish sustained frame delivery, GPU time, input-to-display latency, power use or first-use stalls for every move.
+Holding W and left mouse for four seconds gave 286 animation callback gaps, median 16.6 ms, p95 17.9 ms and maximum 25.1 ms. The slowest 30 consecutive gaps took 458.7 ms. One keydown to the next callback took 9.8 ms. Earlier runs varied substantially, including a median of 8.3 ms at `a482297`. These short samples cannot establish sustained frame delivery, GPU time, input-to-display latency, power use or first-use stalls for every move.
 
 Separate controlled Chrome replays during development used fixed starting positions and stationary partners unless noted. Timing and terrain affect the distances.
 
 | Exercise | Observed result |
 |---|---|
-| Same anchor, horizontal travel one second after catch | First 10.067 m, second 11.659 m, third 13.532 m and expired 13.529 m on the final build. The original run covered 13.529 m. Holds spanned 26–28 physics ticks. Both assisted swings landed on the roof. |
+| Same anchor, horizontal travel one second after catch | First 10.067 m, second 11.659 m, third 13.532 m and expired 13.529 m at `a482297`. The original run covered 13.529 m. Holds spanned 26–28 physics ticks. Both assisted swings landed on the roof. |
 | Standing jump, 40 ms tap and 740 ms hold | At 60 physics ticks/s, assisted apex heights above the roof were 1.656 and 12.725 m versus 3.406 and 26.035 m after clearing the crew. At 120 ticks/s the pairs were 1.674 and 12.774 m versus 3.432 and 25.980 m. These are simulation rates. |
 | Second Space from 3.2 m away | Waiting 130 ms after releasing a 40 ms jump cleared the opponent. Waiting 340 or 500 ms landed once for 63 or 34 damage respectively. |
 | T body hit, 250 ms of travel after hitstop | Close light travel rose from 0.729 to 0.963 m and heavy from 0.187 to 0.275 m. A distant light travelled 0.730 m. Each lost 5 HP. A 280 ms hold kept the line. |
 | Neutral light → medium → heavy | Cross → Body one-two → Power hook landed four blows for 69 damage and cost 33 stamina. |
 | W and S airborne, 1.55 m horizontal gap | Each direction connected in ten trials spanning 0–620 ms after jump release. Moving targets can leave the arc. |
+| Late aerial hits at `0d142ca` | The player rose 0.85 m after a rise hit, 0.27 m after a dive and 0.47 m after an aerial zip. The earlier trials with the same delays lost all lift on landing. |
+| Distant low barrier at `0d142ca` | Both light and heavy reels timed out. The initial web took 5 HP, the queued strike cleared and stamina stayed at 100. Clear paths still allowed throws, slams, zips and plain reels. |
+| Low barrier within reach at `093fb4e` | All three throws started from about 1.2 m away and landed once for 28, 33 and 28 damage. Two had canceled during windup before the fix. Each cost 5 stamina. |
 | Active opponents | Both throws, slam, heavy resistance, pull and aerial zip were observed. One 4.7 m cast missed. One- and four-enemy fights on both difficulties produced shorter chains under pressure. |
 | Six kits, six close heavy starts each | Arm cross landed on start 2 and Arm smash on 5 in each set. A separate 5.5 s delay to voltage allowed two ordinary hits with no arms visible. After loading, an ordinary heavy preceded a 43-damage Arm cross. |
 | Launch and cover | An aligned pair took one hit each for 70 total. A solid wall stopped a repeat pass with no hits. |
