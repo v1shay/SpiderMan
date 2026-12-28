@@ -32,6 +32,7 @@ class Striker extends Node3D:
 		actor.add_animation_library("motion", prepared)
 	func bone(label: String) -> int: return rig.find_bone("mixamorig8_" + label)
 	func joint(label: String) -> Vector3: return rig.to_global(rig.get_bone_global_pose(bone(label)).origin)
+	func wrist_position(left: bool) -> Vector3: return joint("LeftHand" if left else "RightHand")
 
 func check(ok: bool, label: String) -> void:
 	if not ok:
@@ -329,6 +330,23 @@ func _link_gates() -> void:
 	roof.tether.position = roof.body.position + Vector3.BACK*1.25
 	roof._physics_process(1./60.)
 	check(roof.move == "Cross jab" and not roof.pending and roof.rhythm.stamina == 95., "one pulled light on arrival")
+	roof.free()
+
+	roof = _link_roof()
+	if not roof: return
+	roof.tether = roof.targets[0]
+	roof.tether.set_heavy(true)
+	roof._start_pull()
+	_press_r(roof)
+	roof._physics_process(1./60.)
+	check(roof.move == "Split kicks" and roof.web == roof.Web.PULLING, "heavy zip starts a two-beat attack")
+	_press_r(roof)
+	roof._physics_process(1./60.)
+	check(roof.move == "Split kicks" and roof.pending == KEY_R and roof.rhythm.stamina == 95., "zip arrival cannot cancel a strike before contact")
+	for tick in 45:
+		roof._physics_process(1./60.)
+		if roof.move != "Split kicks": break
+	check(roof.targets[0].hits == 2 and not roof.pending and roof.rhythm.stamina == 90., "zip finishes both beats before follow-up")
 	roof.free()
 
 func _buffered_strikes() -> void:

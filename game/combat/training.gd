@@ -616,7 +616,8 @@ func _physics_process(dt: float) -> void:
 	_step_web(dt)
 	# Only a released strike uses combat time. A shot or reel keeps the
 	# full buffer until the line resolves, including a provisional T hold.
-	if pending == KEY_R and web in [Web.FLYING, Web.LINE, Web.PULLING]:
+	# The tether stays visible until contact. Only Yank is still reeling.
+	if pending == KEY_R and (web in [Web.FLYING, Web.LINE] or (web == Web.PULLING and move == "Yank")):
 		strike_left = BUFFER_MS*.001
 		if web == Web.LINE: pull_wanted = true
 		elif web == Web.PULLING and tether.global_position.distance_to(body.global_position) < 1.45:
