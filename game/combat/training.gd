@@ -1,6 +1,7 @@
 extends Node3D
 ## Branch-only practice area. World geometry and the city's population are read-only.
 const Target = preload("res://combat/target.gd")
+const Links = preload("res://combat/links.gd")
 const Moves = preload("res://combat/moves.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
 const Display = preload("res://combat/display.gd")
@@ -52,6 +53,7 @@ var total := 0
 var combo_left := 0.
 var rotations := {}
 var last_strike := ""
+var link_target: Target
 var beat := 0
 var mirrored := false
 var rate := 1.
@@ -97,6 +99,7 @@ var shoulder := 0.
 var pending := 0
 var branch := 0
 var queued_until := 0
+var strike_left := 0.
 var last_direction := 0
 var last_press := -1000
 var direction_target: Target
@@ -365,7 +368,8 @@ func _queue(key: int, now: int) -> void:
 	# T can come up during hitstop, before the next unfrozen request.
 	if key == KEY_R and web == Web.LINE and holding: pull_wanted = true
 	pending = key
-	queued_until = now + BUFFER_MS
+	if key == KEY_R: strike_left = BUFFER_MS*.001
+	else: queued_until = now + BUFFER_MS
 
 func _ray(a: Vector3, b: Vector3) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(a, b, 1, [body.get_rid()])
@@ -424,6 +428,7 @@ func _drop_web() -> void:
 	strand.clear_visual()
 
 func _break_combo() -> void:
+	link_target = null
 	chain = 0
 	total = 0
 	caption = ""
@@ -451,7 +456,7 @@ func cancel() -> void:
 func _can_dodge() -> bool:
 	return (body.grounded and body.anchor.is_empty() and not health.busy()
 		and freeze <= 0. and not body.combat_dodging and _can_attack()
-		and web not in [Web.FLYING, Web.PULLING] and _ready_for_next())
+		and web not in [Web.FLYING, Web.PULLING] and _ready_for_next(false))
 
 func _begin_dodge(key: int) -> void:
 	var look: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
@@ -609,26 +614,30 @@ func _physics_process(dt: float) -> void:
 		return
 	if move != "": _advance(dt)
 	_step_web(dt)
-	if pending == KEY_R and web == Web.FLYING:
-		queued_until = Time.get_ticks_msec() + BUFFER_MS
-	elif pending == KEY_R and web == Web.LINE:
-		# A strike on the line means: close the distance first, then hit.
-		pull_wanted = true
-		queued_until = Time.get_ticks_msec() + BUFFER_MS
-	elif pending == KEY_R and web == Web.PULLING:
-		# Hold the press until the reeled target is close enough to meet.
-		queued_until = Time.get_ticks_msec() + BUFFER_MS
-		if tether.global_position.distance_to(body.global_position) < 1.45: _request()
+	# Only a released strike uses combat time. A shot or reel keeps the
+	# full buffer until the line resolves, including a provisional T hold.
+	if pending == KEY_R and web in [Web.FLYING, Web.LINE, Web.PULLING]:
+		strike_left = BUFFER_MS*.001
+		if web == Web.LINE: pull_wanted = true
+		elif web == Web.PULLING and tether.global_position.distance_to(body.global_position) < 1.45:
+			_request()
+	elif pending == KEY_R:
+		strike_left -= dt
+		if strike_left < -1e-9: pending = 0
+		elif _ready_for_next(): _request()
 	elif pending and Time.get_ticks_msec() > queued_until: pending = 0
-	elif pending and _ready_for_next(): _request()
+	elif pending and _ready_for_next(false): _request()
 	_hold_stance(dt)
 
-func _ready_for_next() -> bool:
+func _ready_for_next(melee := true) -> bool:
 	if move == "": return true
 	if move == "Yank": return web != Web.PULLING or age > .1
 	if move == "Twip": return web != Web.NONE
 	if body.combat_dodging or move == "Barrage": return false
-	return beat+1 == Moves.hit_count(move) and contact and not spent_hit and age >= lerpf(impact, duration, .45)
+	# Keep the original 45% cancel point for dodge, Twip and Barrage.
+	var final_hit := beat+1 == Moves.hit_count(move)
+	if not melee: return final_hit and contact and not spent_hit and age >= lerpf(impact, duration, .45)
+	return freeze <= 0. and Links.ready(age, impact, duration, level, final_hit, contact, spent_hit)
 
 func _brake(dt: float) -> void:
 	var keep := exp(-16.*dt)
@@ -777,6 +786,9 @@ func _request() -> void:
 	if key == KEY_R and not rhythm.spend(Rhythm.tier(queued_ms)): return
 	if key == KEY_T and rhythm.shot > 0.: return
 	if key == KEY_U and rhythm.ultimate > 0.: return
+	var previous_target := link_target
+	var linked := previous_target != null and move != ""
+	link_target = null
 	_finish_move()
 	forward = body.facing
 	age = 0.
@@ -814,7 +826,13 @@ func _request() -> void:
 	var bucket := ("ground" if group in ["close","mid","far"] else group) + str(mini(level, Moves.SETS[group].size()-1))
 	var index: int = rotations.get(bucket, 0)
 	move = Moves.strike(group, level, index, last_strike)
-	rotations[bucket] = (Moves.pool(group,level).find(move)+1) % Moves.pool(group,level).size()
+	if victim and victim == previous_target and not victim.dead and combo_left > 0. and _clear_to(victim):
+		for next in Links.preferred(last_strike, group, level):
+			if next != last_strike:
+				move = next
+				break
+	var pool := Moves.pool(group, level)
+	rotations[bucket] = (pool.find(move)+1) % pool.size()
 	last_strike = move
 	var chosen_direction := direction if group in ["up","back","hook"] else 0
 	intent = Rhythm.key(chosen_direction, level, on_line)
@@ -829,9 +847,8 @@ func _request() -> void:
 		forward = flat
 	if forward.is_zero_approx(): forward = body.facing
 	lunge_left = (2.25 if easy or on_line else 1.45) if victim else 0.
-	Moves.play(body.hero, move, mirrored, forward)
 	rate = [1.13, 1.05, 1., .95][level]
-	body.hero.player.speed_scale = rate
+	Moves.play(body.hero, move, mirrored, forward, linked, rate)
 	var final_hit := Moves.impact_time(move, Moves.hit_count(move)-1)/rate
 	duration = maxf(body.hero.player.current_animation_length/rate, final_hit+Rhythm.RECOVERY[level])
 	connected = false
@@ -982,8 +999,8 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	var finisher := beat+1 == Moves.hit_count(move)
 	base = Moves.beat_power(move, base)
 	var damage := roundi(Moves.damage(base, speed, dummy.primed, Hitbox.SCALE[zone])*scale_hit)
-	if damage == 0:
-		spent_hit = true
+	spent_hit = damage == 0
+	if spent_hit:
 		caption = "VARY YOUR STRIKES"
 		combo_left = .7
 		if dummy == tether:
@@ -991,6 +1008,7 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 			_let_go()
 		return
 	connected = true
+	if finisher: link_target = dummy
 	dummy.primed = false
 	var reaction: String = take[10]
 	var push := forward * minf(17., take[9] + speed*.2)

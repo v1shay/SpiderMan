@@ -179,13 +179,16 @@ static func prepare(hero, move: String, mirror: bool) -> String:
 		hero.prepared.add_animation(key, clip)
 	return key
 
-static func play(hero, move: String, mirror: bool, heading: Vector3) -> void:
+static func play(hero, move: String, mirror: bool, heading: Vector3, linked := false, rate := 1.) -> void:
 	var key := prepare(hero, move, mirror)
 	hero.training_heading = heading
 	hero.current = key
 	hero.current_venom = ""
-	hero.player.speed_scale = 1.
-	hero.player.play("motion/" + key, .16 if move == "Stance" else (.10 if move in ["Sweep","Windmill"] else .045))
+	hero.player.speed_scale = rate
+	var blend := .16 if move == "Stance" else (.10 if move in ["Sweep","Windmill"] else .045)
+	# AnimationPlayer scales the blend clock with speed_scale too.
+	if linked: blend = minf(.07*rate, .5*impact_time(move))
+	hero.player.play("motion/" + key, blend)
 	hero.player.seek(0., true)
 
 ## Name the player's position relative to the target. `gap` is flat distance,

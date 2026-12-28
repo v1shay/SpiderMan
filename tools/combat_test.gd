@@ -8,6 +8,8 @@ const Target = preload("res://combat/target.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
 const Opening = preload("res://combat/opening.gd")
 const ChargeJump = preload("res://charge_jump.gd")
+const Links = preload("res://combat/links.gd")
+const Henchman = preload("res://combat/henchman.gd")
 var failures := 0
 
 ## A Mixamo body standing in for the player's suit.
@@ -16,12 +18,18 @@ class Striker extends Node3D:
 	var rig: Skeleton3D
 	var motion_neutral := []
 	var actor := AnimationPlayer.new()
+	var player := actor
+	var prepared := AnimationLibrary.new()
+	var training_heading := Vector3.ZERO
+	var current := ""
+	var current_venom := ""
 	func _init(scene: PackedScene) -> void:
 		model = scene.instantiate()
 		add_child(model)
 		rig = model.find_children("*","Skeleton3D",true,false)[0]
 		model.add_child(actor)
 		actor.add_animation_library("", AnimationLibrary.new())
+		actor.add_animation_library("motion", prepared)
 	func bone(label: String) -> int: return rig.find_bone("mixamorig8_" + label)
 	func joint(label: String) -> Vector3: return rig.to_global(rig.get_bone_global_pose(bone(label)).origin)
 
@@ -46,6 +54,7 @@ func run() -> void:
 	_opening()
 	_rhythm()
 	_pools()
+	_links()
 	_contacts(henry)
 	_states(henry)
 	henry.free()
@@ -182,6 +191,237 @@ func _rhythm() -> void:
 	check(meter.ultimate == 1., "Barrage waits thirty seconds")
 	meter.tick(1.)
 	check(meter.ultimate == 0., "Barrage ready")
+
+# Stand in for the traversal systems and host while running the real input,
+# physics, target selection, playback and contact code on the striker rig.
+class LinkPlayer extends CharacterBody3D:
+	signal dash_started
+	signal dash_segment(id: int, start: Vector3, end: Vector3, from_age: float, to_age: float)
+	signal dash_discarded
+	var player := self
+	var instruments := self
+	var nyc := {"ready_for_play": true}
+	var ready_for_play := true
+	var paused := false
+	var browser_open := false
+	var starter
+	var quick_locker
+	var hud_enabled := false
+	var hero: Striker
+	var camera := Camera3D.new()
+	var combat_opening := Opening.new()
+	var grounded := true
+	var combat_dodging := false
+	var reeling := false
+	var preview_mode := false
+	var ui_pointer := false
+	var dash_age := 2.
+	var facing := Vector3.BACK
+	var _move_intent := Vector3.ZERO
+	var anchor := {}
+	var wall_run := {"active": false}
+	var grind := wall_run
+	var thread_gap := wall_run
+	var sling := wall_run
+	var pole := wall_run
+	var facade := wall_run
+	var flow := {"wings": wall_run}
+	var actions := {"skim": false, "goal": false}
+	var flair := {"move": -1}
+	var access := self
+	var web_moves := self
+	var street := self
+	func active() -> bool: return false
+	func pulling() -> bool: return false
+	func zipping() -> bool: return false
+	func carrying() -> bool: return false
+
+# Keep the practice partner within reach for all beats of a long take.
+class Partner extends Henchman:
+	func step(_dt: float, _player_pos: Vector3) -> void:
+		previous = global_position
+
+func _link_roof():
+	# As in henchman_test, the exported strand textures are unavailable here.
+	var training := GDScript.new()
+	training.source_code = FileAccess.get_file_as_string("res://combat/training.gd").replace(
+		'const Silk = preload("res://web_rig.gd")', """class WebRig3D extends Node3D:
+	var render_thin_strand := false
+	var strand_scale := 1.
+	func clear_visual(): pass
+	func prepare_surface(_from, _to): pass
+""").replace("Silk.new()", "WebRig3D.new()")
+	check(training.reload() == OK, "training compiles for link tests")
+	if not training.can_instantiate(): return null
+	var roof = training.new()
+	root.add_child(roof)
+	roof.set_process(false)
+	roof.set_physics_process(false)
+	var player := LinkPlayer.new()
+	roof.add_child(player)
+	player.position = roof.SITE
+	player.add_child(player.camera)
+	player.camera.rotation.y = PI
+	player.camera.position = Vector3.UP
+	player.hero = Striker.new(load(ProjectSettings.globalize_path("res://").path_join("../tools/fixtures/striker.scn")))
+	player.add_child(player.hero)
+	roof.setup(player)
+	roof.squad.nav.ready = true
+	roof.active = true
+	_add_partner(roof, player.position + Vector3.BACK*1.25)
+	return roof
+
+func _add_partner(roof, at: Vector3) -> void:
+	var partner := Partner.new()
+	roof.add_child(partner)
+	partner.setup(at, false)
+	partner.rotation.y = PI
+	partner.actor.advance(0.)
+	roof.targets.append(partner)
+
+func _press_r(roof, ms := 0, direction := 0) -> void:
+	var event := InputEventKey.new()
+	event.pressed = true
+	if direction:
+		event.keycode = direction
+		roof.handle(event)
+	event.keycode = KEY_R
+	roof.handle(event)
+	roof.rhythm.pressed_at -= ms
+	event.pressed = false
+	roof.handle(event)
+
+func _links() -> void:
+	check(not Links.ready(.18,.12,.40,0,true,true,false) and Links.ready(.20,.12,.40,0,true,true,false), "light link")
+	for tier in 4:
+		var threshold: float = .12 + .28*[.25,.30,.40,.45][tier]
+		check(not Links.ready(threshold-.001,.12,.40,tier,true,true,false) and Links.ready(threshold+.001,.12,.40,tier,true,true,false), "tier %d recovery" % tier)
+	check(not Links.ready(.30,.12,.40,0,false,true,false) and not Links.ready(.30,.12,.40,0,true,false,false), "respect remaining beats and misses")
+	check(not Links.ready(.30,.12,.40,0,true,true,true), "stale hit")
+	for row in [["Cross","mid",1,"Body one-two"], ["Body one-two","close",2,"Power hook"],
+			["Straight","up",0,"Uppercut"], ["Uppercut","juggle",0,"Flip kick"],
+			["Body one-two","back",1,"Side kick"], ["Side kick","down",2,"Palm slam"],
+			["Cross jab","hook",1,"Double hook"], ["Double hook","far",2,"Turning heel"]]:
+		check(row[3] in Links.preferred(row[0],row[1],row[2]), "route "+row[3])
+	check(Links.preferred("Cross","hook",1).is_empty() and Links.preferred("Cross","close",2).is_empty(), "respect family and charge")
+	_buffered_strikes()
+	_link_routes()
+	_link_gates()
+
+func _link_gates() -> void:
+	var roof = _link_roof()
+	if not roof: return
+	_press_r(roof)
+	for tick in 40:
+		roof._physics_process(.01)
+		if roof._ready_for_next(): break
+	check(roof.move == "Cross" and roof._ready_for_next() and not roof._can_dodge(), "only melee takes the early cancel")
+	for tick in 5: roof._physics_process(.01)
+	check(roof._can_dodge(), "original dodge window")
+	roof.cancel()
+	roof.rhythm = Rhythm.new()
+	roof.tether = roof.targets[0]
+	roof.tether.position = roof.body.position + Vector3.BACK*4.
+	roof._start_pull()
+	_press_r(roof)
+	for tick in 30: roof._physics_process(1./60.)
+	check(roof.pending == KEY_R and roof.move == "Yank", "R survives half a second reeling")
+	roof.tether.position = roof.body.position + Vector3.BACK*1.25
+	roof._physics_process(1./60.)
+	check(roof.move == "Cross jab" and not roof.pending and roof.rhythm.stamina == 95., "one pulled light on arrival")
+	roof.free()
+
+func _buffered_strikes() -> void:
+	for scenario in ["link", "cancel", "exhausted", "expired", "whiff"]:
+		var roof = _link_roof()
+		if not roof: return
+		roof.rotations.ground2 = Moves.pool("close",2).find("Triple wheel")
+		_press_r(roof, 340)
+		roof._physics_process(.01)
+		check(roof.move == "Triple wheel" and roof.rhythm.stamina == 82., "one heavy start")
+		for tick in 60:
+			if roof.age >= .42: break
+			roof._physics_process(.01)
+		var partner: Henchman = roof.targets[0]
+		check(roof.beat == 2 and partner.hits == 2 and not roof._ready_for_next(), "both early beats before buffer")
+		if scenario == "whiff": partner.position += Vector3.RIGHT*5.
+		roof.rhythm.stamina = 0. if scenario == "exhausted" else 100.
+		roof.rhythm.rest = 2.
+		_press_r(roof)
+		if scenario == "expired": roof.duration += .4
+		var starts := 0
+		var idle_between := false
+		var refused := false
+		var elapsed := 0.
+		for tick in 70:
+			if roof.freeze > 0. and roof.move == "Triple wheel" and partner.hits == 3:
+				# A 100 ms stop plus 240 ms of motion to the heavy link.
+				roof.freeze = .10
+				if scenario == "cancel": roof.body.dash_started.emit()
+				else:
+					roof._physics_process(.10)
+					elapsed += .10
+			roof._physics_process(.01)
+			elapsed += .01
+			if starts == 0 and roof.move == "": idle_between = true
+			if roof.rhythm.exhaustion > 0.: refused = true
+			if roof.move != "" and roof.age == 0.:
+				starts += 1
+				check(partner.hits == 3 and is_equal_approx(elapsed,.34), "Triple wheel completes before link at %.2f" % elapsed)
+				check(roof.previous_tip.is_equal_approx(roof._joint(roof.limb)), "seed new limb")
+		if scenario == "link":
+			check(starts == 1 and roof.rhythm.stamina == 95. and not idle_between and not roof.pending, "one buffered light")
+		else:
+			check(starts == 0 and not roof.pending, "no ghost on "+scenario)
+			if scenario == "exhausted": check(refused and roof.rhythm.stamina == 0., "no payment on exhaustion")
+			if scenario == "whiff": check(partner.hits == 2 and idle_between, "final miss takes full recovery")
+		roof.free()
+
+func _link_routes() -> void:
+	for scenario in ["neutral", "direction", "interrupted", "expired", "different", "intercepted"]:
+		var roof = _link_roof()
+		if not roof: return
+		_press_r(roof)
+		roof._physics_process(.01)
+		if scenario == "intercepted":
+			_add_partner(roof, roof.targets[0].position)
+			roof.targets.reverse()
+		for tick in 20:
+			roof._physics_process(.01)
+			if roof.freeze > 0.: break
+		check(roof.move == "Cross" and roof.chain == 1, "real opener contact")
+		if scenario == "intercepted":
+			check(roof.victim == roof.targets[1] and roof.targets[0].hits == 1, "second body intercepts opener")
+			roof.targets[1].position += Vector3.RIGHT*6.
+		roof.rotations.ground1 = 1
+		if scenario == "interrupted": roof.cancel()
+		if scenario == "expired":
+			for tick in 130: roof._physics_process(.01)
+		if scenario == "different":
+			_add_partner(roof, roof.targets[0].position)
+			roof.targets[0].position += Vector3.RIGHT*6.
+		_press_r(roof, 180, KEY_A if scenario == "direction" else 0)
+		roof.last_direction = KEY_S
+		for tick in 40:
+			roof._physics_process(.01)
+			if roof.move != "Cross": break
+		if scenario == "neutral":
+			check(roof.move == "Body one-two" and roof.rhythm.stamina == 85., "confirmed preference before cursor")
+			for tick in 50:
+				roof._physics_process(.01)
+				if roof.chain == 3: break
+			_press_r(roof,340)
+			for tick in 40:
+				roof._physics_process(.01)
+				if roof.move != "Body one-two": break
+			check(roof.chain == 3 and roof.move == "Power hook" and roof.rhythm.stamina == 67., "real three-input route")
+		elif scenario == "intercepted":
+			check(roof.move == "Body one-two" and roof.victim == roof.targets[0], "route follows the body actually struck")
+		elif scenario == "direction":
+			check(roof.move == "Double hook" and roof.mirrored, "fresh direction snapshot beats preference")
+		else:
+			check(roof.move == "Drive", "clear preference on "+scenario)
+		roof.free()
 
 func _pools() -> void:
 	var playable := {}
