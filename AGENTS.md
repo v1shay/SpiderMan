@@ -36,6 +36,8 @@ For the optional smoke test, install Playwright in a separate Python environment
 | Reflections, snow, windows and water | game/web_city.gdshader | field.gdshaderinc, trace29.gdshaderinc, tide.gdshaderinc, shaders/skim_water.gdshader, snow_field.gd, solid.gdshader and finish.gdshader |
 | Color, HUD and map | game/signal_hud.gd | signal_window.gdshader, native_film.gdshader, silver.gdshader and verse.gdshader |
 
+For animation work, start in [SMV2 Motion Studio](https://smv2-motion-studio.v1shay.chatgpt.site/?suit=homecoming#N1286). Check the controller, gameplay, micro motion and source rig views. Record the selected N identifier, rig, take and duration, then retrieve the matching source from spiderCDN and verify its digest. A Studio ID is independent of a CDN row number. Check whether two moves share the same underlying motion before counting them separately.
+
 Search examples that avoid the large generated tables
 
 ```sh

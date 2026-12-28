@@ -50,3 +50,12 @@ I verified the source hashes of 31 additional Mixamo FBXs against `mixamo_source
 | 6229 | Mutant Swiping | exclude | duplicates 6210 on the fixture |
 
 Rows 6210 and 6229 have different hashes but identical hand and foot positions rounded to 1 mm at 61 evenly spaced phases. Reject visible duplicates, awkward creature movement, empty weapon grips and equipment-dependent actions. Use only project-supplied or authorized motion. Preserve attribution in [SOURCES.txt](../../../game/combat/SOURCES.txt) and its release caveats. The survey added no assets to the game.
+
+## Updated direction after the first playtest
+
+The player designated [Motion Studio](https://smv2-motion-studio.v1shay.chatgpt.site/?suit=homecoming#N1286) as the first stop for all new motion selection. This supersedes the earlier FBX shortlist. Its 6,256 entries include 86 kicks, 41 punches, 22 air attacks, 178 grapples and 68 strikes. The ability groups include 197 arms-raised entries, 8 control entries and 29 holds. These are classification counts across rigs and movement phases. Each implementation must check the specific source and its gameplay fit.
+
+- New aerial actions should support an upward attack, a descending attack and a wire-assisted aerial follow-up, with hit-confirmed movement. Preserve free-flight Space.
+- Provide an actual raise, control, hold and release sequence on the equipped arms. Add directional grapples that reposition an opponent through physical contact, including a launch or throw. Keep the plain T pull and heavy zip. Existing U stays unchanged and new ultimates are out of scope.
+- Retrieve matched Studio entries from the CDN and use project-supplied or authorized material. If the chosen clip needs a different skeleton, fit the matching source on the project's rig or author an original action using available poses. Log rejection reasons. Use the same family ID when sampled motion matches. The fixture's four limb paths for N6237 and N6241 were identical at 30 Hz. N3878 and N3879 also matched.
+- Initial same-anchor replays showed that adding 75% propulsion on the second swing triggered a wall run. With 38% then 50% the player landed on the roof both times, and the next swing restored normal movement. Keep validating from different approaches.
