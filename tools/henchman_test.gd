@@ -5,6 +5,8 @@ const Henchman = preload("res://combat/henchman.gd")
 const Squad = preload("res://combat/squad.gd")
 const Moves = preload("res://combat/moves.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
+const DashContact = preload("res://combat/dash_contact.gd")
+const Hitbox = preload("res://combat/hitbox.gd")
 const DT := 1./60.
 var failures := 0
 
@@ -98,8 +100,72 @@ func run() -> void:
 	await _group()
 	await _learning()
 	_balance()
+	_dash_contacts()
 	print("Henchman checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
+
+func _dash_contacts() -> void:
+	var start := Vector3(3,.16,3)
+	var end := Vector3(3,.16,-3)
+	crew([Vector3(3,.02,1), Vector3(3,.02,-1), Vector3(-6,.02,-1)], start)
+	var near: Henchman = men[0]
+	var heavy: Henchman = men[1]
+	heavy.set_heavy(true)
+	for man in men: man.actor.advance(0.)
+	var dash := DashContact.new()
+	var first := dash.collect(1, start, end, [heavy,near], arena._ray)
+	var again := dash.collect(1, start, end, [near,heavy], arena._ray)
+	var next := dash.collect(2, start, end, [near,heavy], arena._ray)
+	var covered := dash.collect(3, Vector3(-6,.16,3), Vector3(-6,.16,-3), men, arena._ray)
+	var miss := dash.collect(4, start+Vector3.RIGHT*1.5, end+Vector3.RIGHT*1.5, men, arena._ray)
+	check(first.size() == 2 and first[0].target == near and again.is_empty(), "one per body in travel order")
+	check(next.size() == 2 and covered.is_empty() and miss.is_empty(), "rearmed with cover")
+	check(first.size() == 2 and first[0].point.z > first[1].point.z and first[1].target == heavy, "distinct contact points")
+	var baseline_ids := [near.get_instance_id(), heavy.get_instance_id()]
+	for hz in [30,60,120]:
+		var ids := []
+		var slices := int(hz/5.)
+		for i in slices:
+			var a := start.lerp(end, float(i)/slices)
+			var b := start.lerp(end, float(i+1)/slices)
+			for hit in dash.collect(hz, a, b, men, arena._ray): ids.append(hit.target.get_instance_id())
+		check(ids == baseline_ids, "same victims at each rate")
+	near.previous = near.home + Vector3.LEFT*4.
+	near.global_position = near.home + Vector3.RIGHT*4.
+	var midpoint := Vector3(3,.16,-1)
+	var moving := dash.collect(5, start, midpoint, [near], arena._ray)
+	dash.set_motion_window(0., .5)
+	var early := dash.collect(6, start, midpoint, [near], arena._ray)
+	dash.set_motion_window(.5, 1.)
+	var late := dash.collect(6, midpoint, Vector3(3,.16,-5), [near], arena._ray)
+	check(early.is_empty() and late.is_empty(), "target movement is not replayed for each substep")
+	dash.set_motion_window(.25, .75)
+	check(dash.collect(6, start, midpoint, [near], arena._ray).size() == 1, "clipped target crossing")
+	dash.reset()
+	near.reset()
+	var landing := dash.collect(7, Vector3(3,3,3), Vector3(3,0,1), men, arena._ray)
+	check(moving.size() == 1 and landing.size() == 1, "physical crossing")
+	check(moving.size() == 1 and absf(moving[0].point.x-3.) < .5, "contact stays on moving body at crossing")
+	dash.reset()
+	check(dash.collect(7, Vector3(3,.1,1), Vector3(3,3,1), [near], arena._ray).size() == 1, "reset permits a rising pass")
+	if first.size() != 2: return
+	for hit in first:
+		DashContact.strike(hit.target, hit.part, end-start, start)
+	check(near.health == 118. and is_equal_approx(near.velocity.y, 3.), "fresh 42 damage")
+	check(is_equal_approx(heavy.velocity.slide(Vector3.UP).length(), 6.), "heavy resistance")
+	check(near.velocity.z == -12. and near.memory.arm_dash == 1 and near.state == "fall", "dash direction, learning and knockdown")
+	near.reset()
+	near.primed = true
+	var marked := DashContact.strike(near, 1, Vector3.UP, start)
+	check(marked == 60 and not near.primed and near.velocity.z == -12., "single mark and outward fallback")
+	check(DashContact.strike(near, 1, end-start, start) == 34, "stale body damage without speed bonus")
+	near.reset()
+	check(DashContact.strike(near, 0, end-start, start) == 63 and near.last_zone == Hitbox.HEAD, "dash head zone")
+	near.memory.arm_dash = 5
+	near.primed = true
+	check(DashContact.strike(near, 1, end-start, start) == 0 and near.primed, "fully learned dash preserves mark")
+	near.dead = true
+	check(dash.collect(8, start, end, [near], arena._ray).is_empty(), "dead bodies are skipped")
 
 func _strikes() -> void:
 	for name in Henchman.STRIKES:

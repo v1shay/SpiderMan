@@ -8,6 +8,7 @@ const Henchman = preload("res://combat/henchman.gd")
 const Squad = preload("res://combat/squad.gd")
 const Health = preload("res://combat/player_health.gd")
 const Opening = preload("res://combat/opening.gd")
+const DashContact = preload("res://combat/dash_contact.gd")
 const CREW_MOST := 4
 # Seconds of quiet after the roof is cleared before the next crew arrives.
 const REMATCH := 7.
@@ -61,6 +62,7 @@ var move := ""
 var place := ""
 var rhythm := Rhythm.new()
 var dodge := Dodge.new()
+var dash_contact := DashContact.new()
 var held_ms := 0
 var queued_direction := 0
 var queued_target: Target
@@ -87,6 +89,7 @@ var lunge_left := 0.
 var stance := false
 # Hitstop holds the striker and the struck body together for a few frames.
 var freeze := 0.
+var freeze_brake := true
 var struck: Target
 var shake := 0.
 var shoulder := 0.
@@ -153,6 +156,8 @@ func setup(game) -> void:
 	host = game
 	body = game.player
 	body.combat_opening.blocked = blocked
+	body.dash_started.connect(_on_dash_started)
+	body.dash_segment.connect(_on_dash_segment)
 	hud = Display.new()
 	hud.arena = self
 	game.instruments.get_parent().add_child(hud)
@@ -201,6 +206,7 @@ func restart() -> void:
 
 func _clear_crew() -> void:
 	body.combat_opening.reset()
+	dash_contact.reset()
 	cancel()
 	for silk in strands: silk.queue_free()
 	strands.clear()
@@ -485,6 +491,36 @@ func _can_attack() -> bool:
 		or body.actions.skim or body.actions.goal or body.flow.wings.active
 		or body.street.carrying() or body.dash_age < 1.2 or body.flair.move >= 0)
 
+func _on_dash_started() -> void:
+	if active and not health.busy(): cancel()
+
+func _on_dash_segment(id: int, start: Vector3, end: Vector3, from_age: float, to_age: float) -> void:
+	if not active or not host.ready_for_play or blocked() or health.busy(): return
+	var tick: Vector2 = body.dash_tick
+	dash_contact.set_motion_window(inverse_lerp(tick.x, tick.y, from_age), inverse_lerp(tick.x, tick.y, to_age))
+	var hits := dash_contact.collect(id, start, end, targets, _ray)
+	if not hits.is_empty(): _apply_dash_hits(hits, end-start)
+
+func _apply_dash_hits(hits: Array[Dictionary], travel: Vector3) -> void:
+	var last: Henchman
+	var point := Vector3.ZERO
+	for hit in hits:
+		var dummy: Henchman = hit.target
+		var damage := DashContact.strike(dummy, hit.part, travel, body.global_position)
+		if damage == 0:
+			if not last:
+				caption = "VARY YOUR STRIKES"
+				combo_left = .7
+			continue
+		_opening_hit(dummy)
+		chain += 1
+		total += damage
+		combo_left = LINK_TIME
+		caption = "ARM DASH" + ("   HEADSHOT" if dummy.last_zone == Hitbox.HEAD else "")
+		last = dummy
+		point = hit.point
+	if last: _hitstop(last, point, .09, last.last_damage/30., false)
+
 func _physics_process(dt: float) -> void:
 	var live: bool = host.nyc.ready_for_play and host.ready_for_play
 	hud.visible = live and host.hud_enabled and not blocked()
@@ -510,7 +546,7 @@ func _physics_process(dt: float) -> void:
 		for dummy in targets:
 			if dummy == struck: dummy.hold(dt)
 			else: dummy.step(dt, body.global_position)
-		if body.grounded: _brake(dt)
+		if freeze_brake and body.grounded: _brake(dt)
 		if freeze == 0.:
 			if struck: struck.resume()
 			struck = null
@@ -525,6 +561,12 @@ func _physics_process(dt: float) -> void:
 	combo_left = maxf(0., combo_left-dt)
 	if combo_left == 0.: _break_combo()
 	_select_target()
+	# The launch already cancelled the old move. Keep dash credit and hitstop
+	# while ordinary strikes are unavailable, including after the first hit.
+	if body.dash_age < 1.2:
+		pending = 0
+		rhythm.charging = false
+		return
 	if not _can_attack() or ((move != "" or stance) and body.hero.training_heading == Vector3.ZERO):
 		cancel()
 		return
@@ -938,7 +980,12 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 
 func _impact(dummy: Target, at: Vector3, stop: float, strength: float) -> void:
 	_opening_hit(dummy)
+	_hitstop(dummy, at, stop, strength)
+
+func _hitstop(dummy: Target, at: Vector3, stop: float, strength: float, brake := true) -> void:
+	if struck and struck != dummy: struck.resume()
 	freeze = stop
+	freeze_brake = brake
 	struck = dummy
 	shake = minf(1.3, maxf(shake, .35 + strength*.6))
 	burst.global_position = at
