@@ -101,6 +101,9 @@ func run() -> void:
 	await _learning()
 	_balance()
 	_dash_contacts()
+	_dash_order()
+	await _dash_training()
+	await _dash_landing()
 	print("Henchman checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -166,6 +169,172 @@ func _dash_contacts() -> void:
 	check(DashContact.strike(near, 1, end-start, start) == 0 and near.primed, "fully learned dash preserves mark")
 	near.dead = true
 	check(dash.collect(8, start, end, [near], arena._ray).is_empty(), "dead bodies are skipped")
+
+func _dash_order() -> void:
+	# The second man's body point is closer, but the first man's pose reaches
+	# the dash sooner. Neither the selected zone nor list order decides entry.
+	crew([Vector3(3,.02,0), Vector3(3.3,.02,.08)], Vector3.ZERO)
+	men[1].rotation.y = PI
+	for man in men: man.actor.advance(0.)
+	var dash := DashContact.new()
+	var start := Vector3(3,.16,3)
+	var end := Vector3(3,.16,-3)
+	var hits := dash.collect(1, start, end, [men[1],men[0]], arena._ray)
+	check(hits.size() == 2 and hits[0].target == men[0] and hits[0].point.z < hits[1].point.z, "first contact precedes the closer damage point")
+	if hits.size() != 2: return
+	for hit in hits:
+		dash.reset()
+		var before := start.lerp(end, hit.t-.0001)
+		var after := start.lerp(end, hit.t+.0001)
+		check(dash.collect(2, start, before, [hit.target], arena._ray).is_empty() and
+			dash.collect(2, start, after, [hit.target], arena._ray).size() == 1, "ordered fraction brackets capsule entry")
+
+class DashPlayer extends CharacterBody3D:
+	signal dash_started
+	signal dash_segment(id: int, start: Vector3, end: Vector3, from_age: float, to_age: float)
+	signal dash_discarded
+	var dash_tick := Vector2(.12,.15)
+	var dash_age := .15
+	var grounded := false
+	var reeling := false
+	var combat_dodging := false
+	var ui_pointer := false
+	var preview_mode := false
+	var hero := {"training_heading": Vector3.FORWARD}
+	var camera := Camera3D.new()
+	var combat_opening := preload("res://combat/opening.gd").new()
+
+func _dash_training() -> void:
+	# The exported strand textures are absent from this headless project.
+	# Replace only the visual dependency and run the actual training script.
+	var training := GDScript.new()
+	training.source_code = FileAccess.get_file_as_string("res://combat/training.gd").replace(
+		'const Silk = preload("res://web_rig.gd")', """class WebRig3D extends Node3D:
+	var render_thin_strand := false
+	var strand_scale := 1.
+	func clear_visual(): pass
+	func prepare_surface(_from, _to): pass
+""").replace("Silk.new()", "WebRig3D.new()")
+	check(training.reload() == OK, "headless training compiles")
+	if not training.can_instantiate(): return
+	var roof = training.new()
+	root.add_child(roof)
+	roof.set_physics_process(false)
+	roof.set_process(false)
+	var player := DashPlayer.new()
+	roof.add_child(player)
+	player.add_child(player.camera)
+	var instruments := Control.new()
+	roof.add_child(instruments)
+	var host := {"player": player, "instruments": instruments, "nyc": {"ready_for_play": true},
+		"ready_for_play": true, "paused": false, "starter": null, "quick_locker": null,
+		"browser_open": false, "hud_enabled": false}
+	roof.setup(host)
+	roof.squad.nav.setup(roof.SITE)
+	roof.active = true
+	var start: Vector3 = roof.SITE + Vector3(0,.16,3)
+	var end: Vector3 = roof.SITE + Vector3(0,.16,-3)
+	player.global_position = end
+	for offset in [Vector3(-2,.02,0), Vector3(2,.02,0), Vector3(0,.02,-1.5), Vector3(-2,.02,-5)]:
+		var man := Henchman.new()
+		man.squad = roof.squad
+		roof.add_child(man)
+		man.setup(roof.SITE + offset, false)
+		man.state = "stun"
+		man.clock = 2.
+		man.actor.advance(0.)
+		roof.targets.append(man)
+		roof.squad.members.append(man)
+	var crossing: Henchman = roof.targets[0]
+	var departed: Henchman = roof.targets[1]
+	var stationary: Henchman = roof.targets[2]
+	var replacement: Henchman = roof.targets[3]
+	roof.move = "Barrage"
+	roof.pending = KEY_T
+	player.dash_started.emit()
+	check(roof.move == "" and roof.pending == 0 and player.hero.training_heading == Vector3.ZERO, "launch cancels prior action")
+	roof.active = false
+	player.dash_segment.emit(1, start, end, .12, .15)
+	roof.active = true
+	roof.health.state = "flinch"
+	player.dash_segment.emit(1, start, end, .12, .15)
+	roof.health.state = ""
+	host.paused = true
+	player.dash_segment.emit(1, start, end, .12, .15)
+	host.paused = false
+	roof._physics_process(DT)
+	check(roof.chain == 0 and stationary.health == 160., "inactive, flinching and paused gates")
+	for interrupt in ["cancel", "teleport", "blocked", "skipped tick"]:
+		player.dash_segment.emit(1, start, end, .12, .15)
+		match interrupt:
+			"skipped tick": await physics_frame
+			"cancel": roof.cancel()
+			"teleport": player.dash_discarded.emit()
+			"blocked":
+				host.paused = true
+				roof._physics_process(DT)
+				host.paused = false
+		roof._physics_process(DT)
+		check(roof.chain == 0 and stationary.health == 160., "discard queued segment on " + interrupt)
+	# Traversal signals before training advances the targets. Last tick the
+	# departed enemy crossed, this tick only the incoming one does.
+	departed.global_position = crossing.global_position
+	departed.velocity.x = 4./DT
+	roof._physics_process(DT)
+	await physics_frame
+	departed.velocity.x = 0.
+	crossing.velocity.x = 4./DT
+	player.dash_segment.emit(1, start, end, .12, .15)
+	check(roof.chain == 0 and departed.health == 160., "no sweep against last tick")
+	roof._physics_process(DT)
+	check(crossing.health == 118. and departed.health == 160., "current crossing hits and departed target misses")
+	check(roof.chain == 2 and roof.total == 84 and roof.freeze == .09 and roof.struck == stationary, "ordered two-body credit and stop")
+	check(player.combat_opening.assisted(), "dash engages the opening")
+	await physics_frame
+	player.grounded = true
+	player.velocity = Vector3.FORWARD*28.
+	player.dash_segment.emit(1, start, end, .12, .15)
+	roof._physics_process(DT)
+	check(roof.chain == 2 and not stationary.actor.is_playing() and player.velocity.z == -28., "hitstop holds once without braking the landing")
+	await physics_frame
+	replacement.velocity.x = 4./DT
+	player.global_position = end + Vector3.FORWARD*4.
+	player.dash_segment.emit(1, end, player.global_position, .12, .15)
+	roof._physics_process(DT)
+	check(roof.chain == 3 and roof.struck == replacement and roof.freeze == .09, "new crossing during hitstop replaces victim")
+	check(stationary.actor.is_playing() and stationary.model.position == Vector3.ZERO, "previous victim resumed")
+	roof._physics_process(.09)
+	check(not roof.struck and replacement.actor.is_playing() and roof.caption == "ARM DASH", "replacement resumes and feedback survives")
+	player.dash_segment.emit(2, start, end, .12, .15)
+	roof._clear_crew()
+	check(roof._dash_pending.is_empty() and not player.combat_opening.assisted(), "crew reset clears pending travel and opening")
+	roof.free()
+
+func _dash_landing() -> void:
+	var player := CharacterBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = .3
+	shape.position.y = .3
+	player.add_child(shape)
+	var start := Vector3(3,1,3)
+	var motion := Vector3(0,-2,-6)
+	player.position = start
+	root.add_child(player)
+	await physics_frame
+	var contact := player.move_and_collide(motion, false, .015)
+	check(contact != null, "dash reaches roof")
+	if contact:
+		var segment := DashContact.clip(start, player.position, motion, contact, .12, .15)
+		player.move_and_collide(contact.get_remainder().slide(contact.get_normal()))
+		check(segment.end.z > -.1 and player.position.z < -2.9 and absf(segment.to_age-.135) < .001, "clip to landing before ground slide")
+		crew([Vector3(3,.02,0),Vector3(3,.02,-2)], start)
+		var hits := DashContact.new().collect(1, segment.start, segment.end, men, arena._ray)
+		check(hits.size() == 1 and hits[0].target == men[0], "landing hits only along powered approach")
+	var first := DashContact.clip(start, start+motion, motion, null, .08, .09)
+	var last := DashContact.clip(start, start+motion, motion, null, .78, .80)
+	check(first.start.is_equal_approx(start+motion*.5) and last.end.is_equal_approx(first.start), "both powered window edges clip travel")
+	player.free()
 
 func _strikes() -> void:
 	for name in Henchman.STRIKES:

@@ -63,6 +63,7 @@ var place := ""
 var rhythm := Rhythm.new()
 var dodge := Dodge.new()
 var dash_contact := DashContact.new()
+var _dash_pending: Array[Dictionary] = []
 var held_ms := 0
 var queued_direction := 0
 var queued_target: Target
@@ -158,6 +159,7 @@ func setup(game) -> void:
 	body.combat_opening.blocked = blocked
 	body.dash_started.connect(_on_dash_started)
 	body.dash_segment.connect(_on_dash_segment)
+	body.dash_discarded.connect(_discard_dash)
 	hud = Display.new()
 	hud.arena = self
 	game.instruments.get_parent().add_child(hud)
@@ -417,6 +419,7 @@ func _break_combo() -> void:
 	caption = ""
 
 func cancel() -> void:
+	_discard_dash()
 	dodge.clear_tap()
 	_finish_move()
 	_drop_web()
@@ -494,12 +497,29 @@ func _can_attack() -> bool:
 func _on_dash_started() -> void:
 	if active and not health.busy(): cancel()
 
+func _discard_dash() -> void:
+	_dash_pending.clear()
+
+# Traversal runs first. Capture its time window now, but wait until step/hold
+# has updated every target's previous and current position for this tick.
 func _on_dash_segment(id: int, start: Vector3, end: Vector3, from_age: float, to_age: float) -> void:
-	if not active or not host.ready_for_play or blocked() or health.busy(): return
+	if not active or not host.ready_for_play or blocked() or health.busy():
+		_discard_dash()
+		return
 	var tick: Vector2 = body.dash_tick
-	dash_contact.set_motion_window(inverse_lerp(tick.x, tick.y, from_age), inverse_lerp(tick.x, tick.y, to_age))
-	var hits := dash_contact.collect(id, start, end, targets, _ray)
-	if not hits.is_empty(): _apply_dash_hits(hits, end-start)
+	_dash_pending.append({
+		"id": id, "start": start, "end": end, "frame": Engine.get_physics_frames(),
+		"first": inverse_lerp(tick.x, tick.y, from_age), "last": inverse_lerp(tick.x, tick.y, to_age),
+	})
+
+func _resolve_dash_segments() -> void:
+	if _dash_pending.is_empty(): return
+	for segment in _dash_pending:
+		if segment.frame != Engine.get_physics_frames() or health.busy(): continue
+		dash_contact.set_motion_window(segment.first, segment.last)
+		var hits := dash_contact.collect(segment.id, segment.start, segment.end, targets, _ray)
+		if not hits.is_empty(): _apply_dash_hits(hits, segment.end-segment.start)
+	_discard_dash()
 
 func _apply_dash_hits(hits: Array[Dictionary], travel: Vector3) -> void:
 	var last: Henchman
@@ -550,9 +570,12 @@ func _physics_process(dt: float) -> void:
 		if freeze == 0.:
 			if struck: struck.resume()
 			struck = null
+		_resolve_dash_segments()
 		return
 	squad.step(dt)
 	for dummy in targets: dummy.step(dt, body.global_position)
+	_resolve_dash_segments()
+	if freeze > 0.: return
 	_count_down(dt)
 	health.step(dt)
 	if not active or health.busy():

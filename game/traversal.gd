@@ -38,6 +38,7 @@ var _pole_drawn=false
 var _before_pole=Basis.IDENTITY
 signal cue(kind:String,strength:float)
 signal dash_started
+signal dash_discarded
 signal dash_segment(id: int, start: Vector3, end: Vector3, from_age: float, to_age: float)
 
 func enter_nyc():
@@ -86,8 +87,9 @@ var _dash_id := 0
 var _dash_contact := false
 var _dash_segments: Array[Dictionary] = []
 var dash_tick := Vector2.ZERO
-const DASH_START := .085
-const DASH_END := .79
+const DashContact = preload("res://combat/dash_contact.gd")
+const DASH_START := DashContact.DASH_START
+const DASH_END := DashContact.DASH_END
 var dash_bank := 0.
 var _dash_suit := -1
 
@@ -380,9 +382,13 @@ func _step_dash(dt: float, controls: Dictionary, held: bool) -> void:
 	_dash_contact = vault != "wall"
 	dash_started.emit()
 
-func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
+func _discard_dash() -> void:
 	_dash_segments.clear()
 	_dash_contact = false
+	dash_discarded.emit()
+
+func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
+	_discard_dash()
 	combat_opening.reset()
 	combat_dodging = false
 	dazed = 0.
@@ -499,8 +505,7 @@ func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
 	hero.reset_web_pose()
 
 func cross_portal(at: Vector3, forward: Vector3) -> void:
-	_dash_segments.clear()
-	_dash_contact = false
+	_discard_dash()
 	# Keep the current clip, cooldowns and input. Detach all old world-space anchors.
 	var speed := clampf(velocity.length(),22.,70.)
 	_release_for_contact()
@@ -720,8 +725,7 @@ func _guard_wall(previous:Vector3):
 			continue
 		if hit.normal.dot(motion)>=-.0001:return
 		global_position=previous-CHEST
-		_dash_segments.clear()
-		_dash_contact = false
+		_discard_dash()
 		velocity=velocity.slide(hit.normal)
 		if actions.goal:actions.leave()
 		return
@@ -789,7 +793,7 @@ func _step_slingshot(dt: float, controls: Dictionary) -> bool:
 ## Knocked off balance by a hit. He keeps falling and sliding, but the controls are
 ## dead for `time` seconds. Holding the web button through it catches at the end.
 func knock(push: Vector3, time: float) -> void:
-	_dash_contact = false
+	_discard_dash()
 	if not anchor.is_empty(): detach(false)
 	if wall_run.active: wall_run.reset()
 	if grind.active: grind.reset()
@@ -1784,16 +1788,6 @@ func clear_flight(preserve_launch := false) -> void:
 	_tuck = 0.0
 	_dive_age = 0.0
 
-func _record_dash(start: Vector3, from_age: float, to_age: float) -> void:
-	var first := maxf(from_age, DASH_START)
-	var last := minf(to_age, DASH_END)
-	if last <= first or global_position == start: return
-	_dash_segments.append({
-		"start": start.lerp(global_position, inverse_lerp(from_age, to_age, first)),
-		"end": start.lerp(global_position, inverse_lerp(from_age, to_age, last)),
-		"from_age": first, "to_age": last,
-	})
-
 func _slide(motion: Vector3, dash_from := INF) -> void:
 	if motion.length_squared() < 0.00000001:
 		return
@@ -1801,13 +1795,9 @@ func _slide(motion: Vector3, dash_from := INF) -> void:
 		var start := global_position if dash_from < INF else Vector3.ZERO
 		var contact := move_and_collide(motion, false, SWEEP_MARGIN)
 		if dash_from < INF:
-			# Only the approach is powered travel. Exclude the slide along the
-			# floor or wall, and any position correction done by a contact move.
-			var fraction := 1.
-			if contact:
-				fraction = clampf(contact.get_travel().dot(motion)/motion.length_squared(), 0., 1.)
-				_dash_contact = false
-			_record_dash(start, dash_from, lerpf(dash_from, _dash_clock, fraction))
+			var segment := DashContact.clip(start, global_position, motion, contact, dash_from, _dash_clock)
+			if not segment.is_empty(): _dash_segments.append(segment)
+			if contact: _dash_contact = false
 			dash_from = INF
 		if contact == null:
 			return
