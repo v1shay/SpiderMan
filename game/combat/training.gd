@@ -27,7 +27,7 @@ const LINK_TIME := 1.15
 const WEB_SPEED := 125.
 const AIM_GRACE_MS := 150
 # A press shorter than this is one shot. Longer keeps the line.
-const HOLD_TIME := .22
+const HOLD_MS := 220
 # How long a released line waits for the second press.
 const LINE_TIME := 1.6
 const REEL_SPEED := 27.
@@ -110,8 +110,12 @@ var web_flight := .1
 var tether: Target
 var pull_wanted := false
 var line_left := 0.
-var held_for := 0.
-var holding := false
+var web_pressed_at := -1
+var web_released_at := -1
+var holding: bool:
+	get: return web_pressed_at >= 0 and web_released_at < 0
+var web_origin := Vector3.ZERO
+var web_delta := Vector3.ZERO
 var shot_end := Vector3.ZERO
 var outline: MeshInstance3D
 var outlines := false
@@ -296,6 +300,7 @@ func handle(event: InputEvent) -> void:
 	var now := Time.get_ticks_msec()
 	if not event.pressed:
 		dodge.release(event.keycode)
+		if event.keycode == KEY_T: _release_web(now)
 		if event.keycode == KEY_R and rhythm.charging:
 			rhythm.charging = false
 			if pending != KEY_R and move != "Barrage":
@@ -340,6 +345,8 @@ func handle(event: InputEvent) -> void:
 		KEY_T:
 			if web == Web.LINE: pull_wanted = true
 			elif rhythm.shot <= 0. and web not in [Web.FLYING, Web.PULLING] and move != "Twip":
+				web_pressed_at = now
+				web_released_at = -1
 				_snapshot_web()
 				_queue(KEY_T, now)
 		KEY_U:
@@ -405,6 +412,7 @@ func _finish_move() -> void:
 	move = ""
 
 func _drop_web() -> void:
+	web_delta = Vector3.ZERO
 	cast_target = null
 	if tether: tether.release_pull()
 	tether = null
@@ -435,6 +443,8 @@ func cancel() -> void:
 	rhythm.charging = false
 	queued_target = null
 	queued_web = null
+	web_pressed_at = -1
+	web_released_at = -1
 
 func _can_dodge() -> bool:
 	return (body.grounded and body.anchor.is_empty() and not health.busy()
@@ -561,7 +571,9 @@ func _physics_process(dt: float) -> void:
 	rhythm.tick(dt)
 	if rhythm.charging and not Input.is_key_pressed(KEY_R):
 		rhythm.charging = false
+	if holding and not Input.is_key_pressed(KEY_T): _release_web(Time.get_ticks_msec())
 	if freeze > 0.:
+		if web == Web.LINE: _resolve_web_tap()
 		freeze = maxf(0., freeze-dt)
 		for dummy in targets:
 			if dummy == struck: dummy.hold(dt)
@@ -781,8 +793,6 @@ func _request() -> void:
 		cast_part = queued_part
 		cast_point = queued_ray
 		_track_web()
-		held_for = 0.
-		holding = Input.is_key_pressed(KEY_T)
 		move = "Twip"
 		var flat: Vector3 = (cast_point-body.global_position).slide(Vector3.UP)
 		if flat.length() > .05: forward = flat.normalized()
@@ -883,6 +893,7 @@ func _advance(dt: float) -> void:
 			if web == Web.NONE and age >= impact and not contact:
 				contact = true
 				_track_web()
+				web_origin = body.global_position
 				launch_point = body.hero.wrist_position(cast_left)
 				rhythm.shot = Rhythm.SHOT_WAIT
 				web = Web.FLYING
@@ -1017,6 +1028,7 @@ func _hitstop(dummy: Target, at: Vector3, stop: float, strength: float, brake :=
 	burst_roll = randf()*TAU
 
 func _let_go() -> void:
+	web_delta = Vector3.ZERO
 	if web != Web.NONE and web != Web.LOOSE:
 		if tether: shot_end = tether.web_point()
 		cast_target = null
@@ -1028,6 +1040,23 @@ func _let_go() -> void:
 
 func _clear_to(dummy: Target) -> bool:
 	return _ray(body.global_position+Vector3.UP*1.2, dummy.global_position+Vector3.UP).is_empty()
+
+func _release_web(now: int) -> void:
+	if holding: web_released_at = now
+
+func _web_ms() -> int:
+	return (Time.get_ticks_msec() if holding else web_released_at) - web_pressed_at
+
+# A close shot can hit before key-up. Resolve the provisional line even
+# during hitstop, without repeating the hit or resetting any lost speed.
+func _resolve_web_tap() -> void:
+	if tether.dead or tether.bound > 0. or tether != cast_target:
+		_let_go()
+	elif pull_wanted or _web_ms() >= HOLD_MS:
+		web_delta = Vector3.ZERO
+	elif not holding:
+		tether.velocity += web_delta
+		_let_go()
 
 ## The shot has arrived. Test the path it flew against every hitbox.
 func _strike_web() -> void:
@@ -1053,17 +1082,24 @@ func _strike_web() -> void:
 	var damage := roundi(5.*Hitbox.SCALE[zone])
 	found.level = 0
 	found.web(part, shot_end, shot)
-	found.hit(damage, shot.slide(Vector3.UP).normalized()*5., "web", zone)
+	var offset := found.global_position - web_origin
+	var short_press := _web_ms() < HOLD_MS
+	var tap := short_press and not holding
+	var impulse := Rhythm.web_push(shot, offset, tap) if found.bound <= 0. else Vector3.ZERO
+	found.hit(damage, impulse, "web", zone)
 	total += damage
 	combo_left = maxf(combo_left, LINK_TIME)
 	caption = "TWIP" + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
 	_impact(found, shot_end, .05, .15)
-	if not found.dead and found.bound <= 0. and (holding or held_for >= HOLD_TIME):
+	if not found.dead and found.bound <= 0. and not tap:
 		tether = found
 		web = Web.LINE
 		line_left = LINE_TIME
+		if short_press:
+			web_delta = (Rhythm.web_push(shot, offset, true) - impulse) * (.5 if found.heavy else 1.)
 
 func _start_pull() -> void:
+	web_delta = Vector3.ZERO
 	_finish_move()
 	move = "Yank"
 	web = Web.PULLING
@@ -1078,8 +1114,6 @@ func _start_pull() -> void:
 	if not tether.heavy: tether.begin_pull()
 
 func _step_web(dt: float) -> void:
-	holding = holding and Input.is_key_pressed(KEY_T)
-	if holding: held_for += dt
 	if web == Web.NONE: return
 	web_age += dt
 	if tether and not _clear_to(tether):
@@ -1091,9 +1125,10 @@ func _step_web(dt: float) -> void:
 			_track_web()
 			if web_age >= web_flight: _strike_web()
 		Web.LINE:
+			_resolve_web_tap()
+			if web != Web.LINE: return
 			combo_left = maxf(combo_left, .3)
 			if holding: line_left = LINE_TIME
-			elif held_for < HOLD_TIME: line_left = 0.
 			else: line_left -= dt
 			if pull_wanted and move in ["", "Twip"]: _start_pull()
 			elif line_left <= 0. or tether.mark <= 0. or tether.global_position.distance_to(body.global_position) > 36.: _let_go()

@@ -104,6 +104,7 @@ func run() -> void:
 	_dash_order()
 	await _dash_training()
 	await _dash_landing()
+	await _twip_push()
 	print("Henchman checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -200,11 +201,23 @@ class DashPlayer extends CharacterBody3D:
 	var combat_dodging := false
 	var ui_pointer := false
 	var preview_mode := false
-	var hero := {"training_heading": Vector3.FORWARD}
+	var facing := Vector3.FORWARD
+	var hero = {"training_heading": Vector3.FORWARD}
 	var camera := Camera3D.new()
 	var combat_opening := preload("res://combat/opening.gd").new()
 
-func _dash_training() -> void:
+class TrainingHost extends Control:
+	var player: DashPlayer
+	var instruments := self
+	var nyc := {"ready_for_play": true}
+	var ready_for_play := true
+	var paused := false
+	var starter
+	var quick_locker
+	var browser_open := false
+	var hud_enabled := false
+
+func _training():
 	# The exported strand textures are absent from this headless project.
 	# Replace only the visual dependency and run the actual training script.
 	var training := GDScript.new()
@@ -216,7 +229,7 @@ func _dash_training() -> void:
 	func prepare_surface(_from, _to): pass
 """).replace("Silk.new()", "WebRig3D.new()")
 	check(training.reload() == OK, "headless training compiles")
-	if not training.can_instantiate(): return
+	if not training.can_instantiate(): return null
 	var roof = training.new()
 	root.add_child(roof)
 	roof.set_physics_process(false)
@@ -224,14 +237,19 @@ func _dash_training() -> void:
 	var player := DashPlayer.new()
 	roof.add_child(player)
 	player.add_child(player.camera)
-	var instruments := Control.new()
-	roof.add_child(instruments)
-	var host := {"player": player, "instruments": instruments, "nyc": {"ready_for_play": true},
-		"ready_for_play": true, "paused": false, "starter": null, "quick_locker": null,
-		"browser_open": false, "hud_enabled": false}
+	var host := TrainingHost.new()
+	host.player = player
+	roof.add_child(host)
 	roof.setup(host)
-	roof.squad.nav.setup(roof.SITE)
 	roof.active = true
+	return roof
+
+func _dash_training() -> void:
+	var roof = _training()
+	if not roof: return
+	var player: DashPlayer = roof.body
+	var host: TrainingHost = roof.host
+	roof.squad.nav.setup(roof.SITE)
 	var start: Vector3 = roof.SITE + Vector3(0,.16,3)
 	var end: Vector3 = roof.SITE + Vector3(0,.16,-3)
 	player.global_position = end
@@ -550,3 +568,172 @@ func _balance() -> void:
 			counts.append(hits)
 	print("  blows to beat Henry: ", counts)
 	check(counts.min() >= 6 and counts.max() <= 9, "Seven or eight good hits beat Henry, %s" % [counts])
+
+class TwipHero extends Node3D:
+	var training_heading := Vector3.FORWARD
+	var player := AnimationPlayer.new()
+	var prepared := AnimationLibrary.new()
+	var wrist := Vector3.ZERO
+	var current := ""
+	var current_venom := ""
+	func _init() -> void:
+		add_child(player)
+		for move in ["Twip", "Yank"]:
+			var clip := Animation.new()
+			clip.length = Moves.TAKES[move][3]
+			prepared.add_animation("training_" + move, clip)
+		player.add_animation_library("motion", prepared)
+	func wrist_position(_left: bool) -> Vector3:
+		return wrist
+
+func _twip_cast(roof, heavy: bool, release_ms: int) -> Henchman:
+	roof._clear_crew()
+	roof.rhythm.shot = 0.
+	roof.body.global_position = roof.SITE + Vector3.BACK * 2.
+	var man := Henchman.new()
+	man.squad = roof.squad
+	roof.add_child(man)
+	man.setup(roof.SITE + Vector3.UP*.01, heavy)
+	roof.targets.append(man)
+	roof.squad.members.append(man)
+	man.stun(1.)
+	for i in 4:
+		await physics_frame
+		man.step(DT, roof.body.global_position)
+	check(man.is_on_floor() and man.velocity.is_zero_approx(), "stationary web target")
+	roof.body.hero.wrist = man.chest() + Vector3.BACK * 2.
+	roof.focus = man
+	var press := InputEventKey.new()
+	press.keycode = KEY_T
+	press.pressed = true
+	roof.handle(press)
+	roof.queued_part = -1
+	if release_ms >= 0:
+		# Key-up can arrive while the cast is still queued.
+		roof._release_web(roof.web_pressed_at + release_ms)
+	roof._request()
+	return man
+
+func _twip_shot(roof, heavy: bool, release_ms: int) -> Henchman:
+	var man := await _twip_cast(roof, heavy, release_ms)
+	roof._advance(roof.impact)
+	roof._step_web(roof.web_flight)
+	return man
+
+func _twip_travel(roof, man: Henchman) -> float:
+	var start := man.global_position
+	while roof.freeze > 0.: roof._physics_process(DT)
+	for i in 15:
+		await physics_frame
+		man.step(DT, roof.body.global_position)
+	check(man.state == "react", "measure before AI recovery")
+	return start.distance_to(man.global_position)
+
+func _twip_push() -> void:
+	var roof = _training()
+	if not roof: return
+	var floor_body := block(roof.SITE - Vector3.UP, Vector3(30,2,30))
+	roof.body.grounded = true
+	roof.body.hero = TwipHero.new()
+	roof.body.add_child(roof.body.hero)
+	var shot := Vector3(.001, 1., 0.).normalized()
+	var diagonal := Vector3(1., 0., -1.)
+	check(Rhythm.web_push(shot, Vector3.FORWARD*2., true).is_equal_approx(Vector3.FORWARD*6.), "body-relative close shove")
+	check(Rhythm.web_push(shot, diagonal, true).normalized().is_equal_approx(diagonal.normalized()), "diagonal shove")
+	check(Rhythm.web_push(shot, Vector3.FORWARD*3., true).is_equal_approx(Vector3.FORWARD*6.), "inclusive close range")
+	check(Rhythm.web_push(shot, Vector3.ZERO, true).is_equal_approx(Vector3.RIGHT*6.), "flat shot fallback")
+	check(Rhythm.web_push(shot, Vector3.FORWARD*3.01, true).is_equal_approx(Vector3.RIGHT*5.), "unchanged distant shot")
+	check(Rhythm.web_push(shot, Vector3.FORWARD, false).is_equal_approx(Vector3.RIGHT*5.), "unchanged hold")
+
+	var light := await _twip_shot(roof, false, 219)
+	check(light.hits == 1 and light.last_damage == 5 and light.primed and roof.web == roof.Web.LOOSE, "one mark, one hit")
+	check(light.velocity == Vector3.FORWARD*6. and roof.rhythm.shot == .65, "queued tap and cooldown")
+	var light_m := await _twip_travel(roof, light)
+	var heavy := await _twip_shot(roof, true, 219)
+	check(heavy.velocity == Vector3.FORWARD*3., "heavy resistance once")
+	var heavy_m := await _twip_travel(roof, heavy)
+	print("  close Twip after 0.25 s: light %.3f m, heavy %.3f m" % [light_m, heavy_m])
+	check(light_m > .65 and light_m <= 1.1 and heavy_m > .12 and heavy_m < light_m, "visible step")
+	var held := await _twip_shot(roof, false, 220)
+	check(held.velocity == Vector3.FORWARD*5. and roof.web == roof.Web.LINE, "queued 220 ms hold")
+	var cover := block(roof.SITE + Vector3(0., 1., 1.), Vector3(2., 2., .2))
+	var protected := await _twip_shot(roof, false, 100)
+	check(protected.hits == 0 and not protected.primed and not roof.tether, "cover stops a close shot")
+	cover.free()
+	var bound := await _twip_cast(roof, false, 100)
+	bound.restrain()
+	roof._advance(roof.impact)
+	roof._step_web(roof.web_flight)
+	check(bound.hits == 1 and bound.primed and bound.velocity == Vector3.ZERO and not roof.tether, "bound at impact")
+
+	# The intended target is distant. The hero steps sideways at wrist
+	# release and keeps moving while the nearer body intercepts the shot.
+	var near := await _twip_cast(roof, false, -1)
+	var far := Henchman.new()
+	far.squad = roof.squad
+	roof.add_child(far)
+	far.setup(near.global_position + Vector3.FORWARD*4., false)
+	far.actor.advance(0.)
+	roof.targets.push_front(far)
+	roof.squad.members.append(far)
+	roof.cast_target = far
+	roof.body.global_position += Vector3.RIGHT
+	roof._advance(roof.impact)
+	roof.body.global_position += Vector3.RIGHT*2.
+	roof._step_web(roof.web_flight)
+	check(roof.tether == near and far.hits == 0, "nearest body intercepts")
+	near.velocity += Vector3.UP
+	roof._release_web(roof.web_pressed_at + 210)
+	roof._step_web(DT)
+	var outward := Vector3(-1., 0., -2.).normalized()
+	check(near.velocity.is_equal_approx(outward*6. + Vector3.UP), "wrist release origin and additive correction")
+
+	for weight in [false, true]:
+		var early := await _twip_shot(roof, weight, -1)
+		check(roof.web == roof.Web.LINE and roof.freeze > 0., "provisional line")
+		roof._release_web(roof.web_pressed_at + 219)
+		roof._physics_process(DT)
+		roof._physics_process(DT)
+		check(early.hits == 1 and is_equal_approx(early.velocity.length(), 3. if weight else 6.), "release during hitstop")
+		check(early.primed and roof.web == roof.Web.LOOSE and not roof.tether, "provisional line released")
+
+	# A real key-up during the stop must include queued and frozen wall time.
+	var long_hold := await _twip_shot(roof, false, -1)
+	roof.web_pressed_at = Time.get_ticks_msec() - 280
+	var release := InputEventKey.new()
+	release.keycode = KEY_T
+	roof.handle(release)
+	check(not roof.holding and roof.web_released_at - roof.web_pressed_at >= 280, "key-up latched in hitstop")
+	while roof.freeze > 0.: roof._physics_process(DT)
+	roof._step_web(DT)
+	check(roof.web == roof.Web.LINE and long_hold.velocity == Vector3.FORWARD*5., "280 ms hold survives hitstop")
+	roof.pull_wanted = true
+	roof._step_web(DT)
+	check(roof.web == roof.Web.PULLING and long_hold.pulled, "held line reels")
+	var anchor := await _twip_shot(roof, true, 220)
+	var start: Vector3 = roof.body.global_position
+	var press := InputEventKey.new()
+	press.keycode = KEY_T
+	press.pressed = true
+	roof.handle(press)
+	roof._step_web(DT)
+	roof._step_web(DT)
+	check(roof.web == roof.Web.PULLING and not anchor.pulled and roof.body.global_position.z < start.z, "second T zips to heavy")
+
+	for interrupt in ["bound", "dead", "cancel", "reel"]:
+		var target := await _twip_shot(roof, false, -1)
+		match interrupt:
+			"bound": target.restrain()
+			"dead": target.dead = true
+			"cancel": roof.cancel()
+			"reel": roof.pull_wanted = true
+		roof._release_web(roof.web_pressed_at + 219)
+		roof._step_web(DT)
+		check(roof.web_delta == Vector3.ZERO and target.hits == 1, "clear pending shove on " + interrupt)
+		if interrupt in ["bound", "reel"]:
+			check(target.velocity == Vector3.ZERO, "no shove on " + interrupt)
+		else:
+			check(target.velocity == Vector3.FORWARD*5., "unchanged velocity on " + interrupt)
+		if interrupt == "reel": check(target.pulled and roof.web == roof.Web.PULLING, "tap cannot break a reel")
+	floor_body.free()
+	roof.free()

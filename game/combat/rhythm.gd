@@ -22,6 +22,12 @@ static func tier(ms: int) -> int:
 	if ms >= MEDIUM: return 1
 	return 0
 
+static func web_push(shot: Vector3, offset: Vector3, tap: bool) -> Vector3:
+	var flat := shot.slide(Vector3.UP).normalized()
+	if not tap or offset.length_squared() > 9.: return flat * 5.
+	var away := offset.slide(Vector3.UP)
+	return (flat if away.is_zero_approx() else away.normalized()) * 6.
+
 func tick(dt: float) -> void:
 	shot = maxf(0., shot-dt)
 	ultimate = maxf(0., ultimate-dt)
