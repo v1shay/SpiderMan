@@ -362,6 +362,8 @@ func handle(event: InputEvent) -> void:
 	host.get_viewport().set_input_as_handled()
 
 func _queue(key: int, now: int) -> void:
+	# T can come up during hitstop, before the next unfrozen request.
+	if key == KEY_R and web == Web.LINE and holding: pull_wanted = true
 	pending = key
 	queued_until = now + BUFFER_MS
 

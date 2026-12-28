@@ -720,6 +720,18 @@ func _twip_push() -> void:
 	roof._step_web(DT)
 	check(roof.web == roof.Web.PULLING and not anchor.pulled and roof.body.global_position.z < start.z, "second T zips to heavy")
 
+	# A buffered strike commits to the provisional line before T comes up.
+	var reeled := await _twip_shot(roof, false, -1)
+	press.keycode = KEY_R
+	roof.handle(press)
+	press.pressed = false
+	roof.handle(press)
+	roof.handle(release)
+	check(not roof.holding and roof._web_ms() < 220 and roof.pending == KEY_R, "strike queued before short T release")
+	while roof.freeze > 0.: roof._physics_process(DT)
+	roof._step_web(DT)
+	check(reeled.pulled and roof.web == roof.Web.PULLING and reeled.hits == 1, "buffered reel survives tap during hitstop")
+
 	for interrupt in ["bound", "dead", "cancel", "reel"]:
 		var target := await _twip_shot(roof, false, -1)
 		match interrupt:
