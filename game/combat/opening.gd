@@ -9,7 +9,7 @@ var state := State.IDLE
 var _age := 0.
 var _slow_time := 0.
 var _released := 0
-var _suspended := false
+var blocked: Callable
 var _line_scale := 1.
 
 func reset() -> void:
@@ -17,11 +17,9 @@ func reset() -> void:
 	_age = 0.
 	_slow_time = 0.
 	_released = 0
-	_suspended = false
 	_line_scale = 1.
 
 func suspend() -> void:
-	_suspended = true
 	_slow_time = 0.
 
 func update_alert(dt: float, alert: bool, nearest: float, grounded: bool, speed: float) -> void:
@@ -29,7 +27,6 @@ func update_alert(dt: float, alert: bool, nearest: float, grounded: bool, speed:
 	update(dt, alert and (grounded or _slow_time >= .25 - TIME_EPSILON), nearest)
 
 func update(dt: float, engaged: bool, nearest: float) -> void:
-	_suspended = false
 	if state == State.IDLE and engaged and nearest <= RANGE:
 		state = State.ASSISTING
 	if state == State.ASSISTING:
@@ -38,11 +35,12 @@ func update(dt: float, engaged: bool, nearest: float) -> void:
 			state = State.SPENT
 
 func assisted() -> bool:
-	return state == State.ASSISTING and not _suspended
+	# Traversal can catch a held line before training's first post-menu tick.
+	return state == State.ASSISTING and not (blocked.is_valid() and blocked.call())
 
 func catch_scale() -> float:
 	if not assisted(): return 1.
-	return .5 if _released == 0 else .75
+	return .38 if _released == 0 else .50
 
 func release() -> void:
 	if state != State.ASSISTING: return

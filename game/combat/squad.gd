@@ -135,7 +135,7 @@ func spacing(who) -> Vector3:
 
 func fire(from: Vector3, at: Vector3) -> void:
 	var way := (at-from).normalized()
-	bullets.append({"at": from, "way": way, "age": 0.})
+	bullets.append({"at": from, "way": way, "age": 0., "shooter": shooter})
 	flash.global_position = from + way*.08
 	flash_age = 0.
 
@@ -181,7 +181,7 @@ func _fly(dt: float) -> void:
 		var pair := Geometry3D.get_closest_points_between_segments(from+carried, stop, feet+Vector3.UP*BODY_LOW, feet+Vector3.UP*BODY_HIGH)
 		if pair[0].distance_to(pair[1]) < BODY_RADIUS + BULLET_RADIUS:
 			bullets.remove_at(i)
-			arena.hurt("bullet", 50, shot.way, pair[1])
+			arena.hurt("bullet", 50, shot.way, pair[1], shot.shooter)
 		elif wall or shot.age > BULLET_LIFE:
 			bullets.remove_at(i)
 

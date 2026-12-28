@@ -152,6 +152,7 @@ func setup(game) -> void:
 	name = "CombatTraining"
 	host = game
 	body = game.player
+	body.combat_opening.blocked = blocked
 	hud = Display.new()
 	hud.arena = self
 	game.instruments.get_parent().add_child(hud)
@@ -180,10 +181,10 @@ func threat() -> float:
 func player_open() -> bool:
 	return health.open()
 
-func hurt(kind: String, amount: int, way: Vector3, at: Vector3) -> void:
+func hurt(kind: String, amount: int, way: Vector3, at: Vector3, source: Target = null) -> void:
 	if body.combat_dodging and Dodge.evades(age): return
 	if not health.hurt(kind, amount, way): return
-	_opening_hit(squad.shooter if kind == "bullet" else squad.brawler)
+	_opening_hit(source if kind == "bullet" else squad.brawler)
 	burst.global_position = at
 	burst_age = 0.
 	burst_size = .8 if kind == "bullet" else .5

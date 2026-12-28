@@ -22,7 +22,7 @@ class Arena extends Node3D:
 	func _ray(a: Vector3, b: Vector3) -> Dictionary:
 		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
 	func player_open() -> bool: return open
-	func hurt(kind: String, amount: int, _way: Vector3, _at: Vector3) -> void: hits.append([kind, amount])
+	func hurt(kind: String, amount: int, _way: Vector3, _at: Vector3, source = null) -> void: hits.append([kind, amount, source])
 
 var arena: Arena
 var squad: Squad
@@ -150,6 +150,13 @@ func _shots() -> void:
 	men[0].mind = Henchman.Mind.SHOOT
 	await tick(120, func(_i): if men[0].gun == "lock": men[0].hit(14, Vector3.BACK*3., "light"))
 	check(arena.hits.is_empty() and squad.shooter == null or men[0].gun != "lock", "Hitting him cancels the shot")
+	# Losing the firing role cannot transfer a bullet to another attacker.
+	crew([Vector3(3,.02,-8)], Vector3(3,0,4))
+	squad.ask_trigger(men[0])
+	squad.fire(Vector3(3,1,-8), Vector3(3,1,4))
+	squad.drop_trigger(men[0])
+	await tick(10)
+	check(arena.hits.size() == 1 and arena.hits[0][2] == men[0], "in-flight hit retains its shooter")
 	# The bullet stops at a wall.
 	arena.hits.clear()
 	squad.fire(Vector3(-6,1,6), Vector3(-6,1,-6))

@@ -65,9 +65,9 @@ func _opening() -> void:
 	check(o.catch_scale() == 1., "flyover")
 	o.update(.1, true, 15.)
 	o.update(.1, false, 16.)
-	check(o.catch_scale() == .5, "first real catch")
+	check(o.catch_scale() == .38, "first real catch")
 	o.release()
-	check(o.catch_scale() == .75, "second catch")
+	check(o.catch_scale() == .5, "second catch")
 	o.release()
 	o.update(.1, true, 8.)
 	check(not o.assisted() and o.catch_scale() == 1., "escape")
@@ -80,7 +80,7 @@ func _opening() -> void:
 		o.update(0., true, 15.)
 		o.attach(false)
 		o.update(7.99 if limit == "time" else 0., false, 22.)
-		var before := o.assisted() and o.line_scale() == .5
+		var before := o.assisted() and o.line_scale() == .38
 		o.update(.01 if limit == "time" else 0., false, 22. if limit == "time" else 22.01)
 		var after := o.assisted() or o.line_scale() != 1.
 		check(before and not after, "opening expiry")
@@ -95,12 +95,17 @@ func _opening() -> void:
 	check(o.line_scale() == 1., "pole unchanged")
 	o.detach()
 	o.attach(false)
-	check(o.line_scale() == .5, "only fresh web catches count")
+	check(o.line_scale() == .38, "only fresh web catches count")
 	o.detach()
+	var menu := [true]
+	o.blocked = func(): return menu[0]
 	o.suspend()
 	check(not o.assisted(), "menu suspends assist")
+	menu[0] = false
+	o.attach(false)
+	check(o.line_scale() == .5, "held web on first tick back, before training updates")
 	o.update(.1, false, 19.)
-	check(o.catch_scale() == .75, "menu and lost sight preserve remaining catch")
+	check(o.catch_scale() == .5, "menu and lost sight preserve remaining catch")
 	o.update(.1, false, INF)
 	check(not o.assisted(), "no living opponents")
 	var fast_pass := Opening.new()
@@ -120,7 +125,7 @@ func _opening() -> void:
 	o.attach(false)
 	o.detach()
 	o.attach(false)
-	check(o.line_scale() == .75, "second line retains reduced push")
+	check(o.line_scale() == .5, "second line retains reduced push")
 	o.detach()
 	o.attach(false)
 	check(o.line_scale() == 1. and not o.assisted(), "third line at full speed")
