@@ -620,6 +620,7 @@ func _physics_process(dt: float) -> void:
 	if holding and not Input.is_key_pressed(KEY_T): _release_web(Time.get_ticks_msec())
 	if freeze > 0.:
 		if web == Web.LINE: _resolve_web_tap()
+		if arm_strikes.kit: arm_strikes.hold(self)
 		freeze = maxf(0., freeze-dt)
 		for dummy in targets:
 			if dummy == struck: dummy.hold(dt)
@@ -678,11 +679,13 @@ func _arm_visuals(dt: float) -> void:
 		or (pending == KEY_R and (web == Web.LINE or (move == "Yank" and web == Web.PULLING)))
 		or (rhythm.charging and charging_on_line and branch_target == tether))
 	var lift := 0.
-	if (rhythm.charging and not branch and not charging_on_line and body.grounded
-			and is_instance_valid(branch_target) and not branch_target.dead):
-		var delta: Vector3 = branch_target.global_position-body.global_position
-		if delta.slide(Vector3.UP).length() <= 1.75 and absf(delta.y) <= .45 and not branch_target.downed():
-			lift = smoothstep(150.,float(Rhythm.HEAVY),float(Time.get_ticks_msec()-rhythm.pressed_at))
+	if rhythm.charging and not branch and not charging_on_line and body.grounded:
+		var held := Time.get_ticks_msec()-rhythm.pressed_at
+		var candidate := _melee_target(true) if held > 150 else null
+		if candidate and not candidate.dead and not candidate.downed():
+			var delta: Vector3 = candidate.global_position-body.global_position
+			if delta.slide(Vector3.UP).length() <= 1.75 and absf(delta.y) <= .45:
+				lift = smoothstep(150.,float(Rhythm.HEAVY),float(held))
 	if grip or lift > 0. or arm_strikes.kit:
 		arm_strikes.display(body.get("harness"),lift,grip,dt)
 
@@ -768,10 +771,12 @@ func _front_target() -> Target:
 
 ## Easy finds whoever the player is steering or looking at within a lunge.
 ## Hard needs him under the reticle or squarely in front, from much closer.
-func _melee_target() -> Target:
+func _melee_target(charging := false) -> Target:
 	var reach := (3.4 if body.grounded else 4.) if easy else 2.8
-	var wish := queued_aim
-	if not queued_direction and body._move_intent.length_squared() > .02:
+	var aim: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized() if charging else queued_aim
+	var lock_target := branch_target if charging else queued_target
+	var wish := aim
+	if not (branch if charging else queued_direction) and body._move_intent.length_squared() > .02:
 		wish = body._move_intent
 	wish = wish.slide(Vector3.UP).normalized()
 	var found: Target = null
@@ -779,7 +784,7 @@ func _melee_target() -> Target:
 	for dummy in targets:
 		var delta: Vector3 = dummy.global_position - body.global_position
 		var flat := delta.slide(Vector3.UP)
-		var locked := dummy == queued_target and flat.normalized().dot(queued_aim) > (.3 if easy else .6)
+		var locked := dummy == lock_target and flat.normalized().dot(aim) > (.3 if easy else .6)
 		if flat.normalized().dot(wish) < (.42 if easy else .78) and dummy != focus and not locked: continue
 		if flat.length() > reach or absf(delta.y) > (2.6 if body.grounded else 5.): continue
 		var score := flat.length() - 1.4*flat.normalized().dot(wish) - (1. if dummy == focus else 0.)

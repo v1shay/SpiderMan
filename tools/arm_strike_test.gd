@@ -13,7 +13,7 @@ func run() -> void:
 		if not scene: continue
 		for pattern in ArmStrikes.PATTERNS:
 			for mode in ["hit","hard","near","point blank","blocked","miss","swap","recovery",
-					"hurt","dash","hidden","generation","same kit","rotated","crossing","pair"]:
+					"hurt","dash","hidden","generation","same kit","rotated","crossing","pair","jump"]:
 				await _attempt(scene, style, pattern, mode)
 			count += 1
 		_phases(scene, style)
@@ -111,6 +111,13 @@ func _attempt(scene: PackedScene, style: int, pattern: String, mode: String) -> 
 			roof._physics_process(DT)
 		if mode == "recovery" and target.hits and kit.arms:
 			kit.select_style(-1)
+		if mode == "jump" and target.hits and roof.freeze > DT:
+			var position_before := kit.global_position
+			var age_before: float = roof.age
+			player.grounded = false
+			player.position.y += .16
+			roof._physics_process(DT)
+			check(absf(kit.global_position.y-position_before.y-.16) < .002 and roof.age == age_before, label+" frozen arms follow jumper")
 		if not roof.arm_strikes.tips.is_empty():
 			kit._process(DT)
 			check(kit.arms != null and kit.arms.is_visible_in_tree(),label+" visible during sweeps")
@@ -125,7 +132,7 @@ func _attempt(scene: PackedScene, style: int, pattern: String, mode: String) -> 
 			if target.hits and kit.joints.get_bone_pose_scale(kit.roots[0]).x < .25: saw_fold = true
 		if not roof.move: break
 	if block: block.free()
-	check(target.hits == int(mode in ["hit","point blank","near","hard","recovery","rotated","crossing","pair"]),label+" one budget or clean miss")
+	check(target.hits == int(mode in ["hit","point blank","near","hard","recovery","rotated","crossing","pair","jump"]),label+" one budget or clean miss")
 	if mode == "pair": check(roof.targets[1].hits == 0,label+" no second budget")
 	if mode == "hit":
 		var expected := 9. if pattern == "Arm cross" else 11.
@@ -141,6 +148,7 @@ func _phases(scene: PackedScene, style: int) -> void:
 	var roof = _equipped(scene,style)
 	var kit: Harness = roof.body.harness
 	var target: Partner = roof.targets[0]
+	target.position = roof.SITE + Vector3.BACK.rotated(Vector3.UP,deg_to_rad(40.))*1.45
 	var key := InputEventKey.new()
 	key.keycode = KEY_R
 	key.pressed = true

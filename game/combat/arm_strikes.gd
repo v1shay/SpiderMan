@@ -65,13 +65,25 @@ func start(harness, move: String) -> void:
 	bind(harness)
 	tips = kit.sample_strike(move,0.)
 
-func step(arena, dt: float) -> void:
+func _sample_attack(arena) -> void:
 	var age: float = arena.age
 	var impact: float = arena.impact
 	# A normalized half phase is the peak of each fitted clip.
 	var phase: float = .5*age/impact if age <= impact else .5+.5*(age-impact)/(arena.duration-impact)
-	var previous := tips
 	tips = kit.sample_strike(arena.move,phase)
+
+# The hero can jump during hitstop. Reattach the frozen pose without
+# advancing its clock or sweeping across the distance travelled.
+func hold(arena) -> void:
+	if arena.move in PATTERNS: _sample_attack(arena)
+	elif control > 0.: kit.sample_strike("Control",control)
+	elif raised > 0.: kit.sample_strike("Raise",raised)
+
+func step(arena, dt: float) -> void:
+	var age: float = arena.age
+	var impact: float = arena.impact
+	var previous := tips
+	_sample_attack(arena)
 	if arena.contact or age < impact-.035 or age-dt > impact+.075: return
 	for dummy in arena.targets:
 		if dummy.dead: continue
