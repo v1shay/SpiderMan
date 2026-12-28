@@ -7,6 +7,7 @@ const Display = preload("res://combat/display.gd")
 const Henchman = preload("res://combat/henchman.gd")
 const Squad = preload("res://combat/squad.gd")
 const Health = preload("res://combat/player_health.gd")
+const Opening = preload("res://combat/opening.gd")
 const CREW_MOST := 4
 # Seconds of quiet after the roof is cleared before the next crew arrives.
 const REMATCH := 7.
@@ -182,6 +183,7 @@ func player_open() -> bool:
 func hurt(kind: String, amount: int, way: Vector3, at: Vector3) -> void:
 	if body.combat_dodging and Dodge.evades(age): return
 	if not health.hurt(kind, amount, way): return
+	_opening_hit(squad.shooter if kind == "bullet" else squad.brawler)
 	burst.global_position = at
 	burst_age = 0.
 	burst_size = .8 if kind == "bullet" else .5
@@ -197,6 +199,7 @@ func restart() -> void:
 	active = false
 
 func _clear_crew() -> void:
+	body.combat_opening.reset()
 	cancel()
 	for silk in strands: silk.queue_free()
 	strands.clear()
@@ -453,6 +456,27 @@ func _step_dodge(dt: float) -> void:
 		if floor_hit and floor_hit.normal.y > .7: _carry(motion)
 	if age >= duration: _finish_move()
 
+func _opening_hit(who: Target) -> void:
+	if not who: return
+	var distance: float = body.global_position.distance_to(who.global_position)
+	if distance <= Opening.RANGE:
+		body.combat_opening.update(0., true, distance)
+	if who.dead: _update_opening(0.)
+
+func _update_opening(dt: float) -> void:
+	var opening: Opening = body.combat_opening
+	if opening.state == Opening.State.SPENT: return
+	var nearest := INF
+	var alert := false
+	for who: Henchman in targets:
+		if who.dead: continue
+		var distance: float = body.global_position.distance_to(who.global_position)
+		nearest = minf(nearest, distance)
+		if alert or opening.state != Opening.State.IDLE or distance > Opening.RANGE: continue
+		if who.unseen <= 1. and who.mind in [Henchman.Mind.CHASE, Henchman.Mind.ATTACK, Henchman.Mind.SHOOT, Henchman.Mind.COVER]:
+			alert = _clear_to(who)
+	opening.update_alert(dt, alert, nearest, body.grounded, body.velocity.length())
+
 func _can_attack() -> bool:
 	return not (body.wall_run.active or body.access.active() or body.grind.active
 		or body.thread_gap.active or body.sling.active or body.web_moves.pulling()
@@ -469,11 +493,14 @@ func _physics_process(dt: float) -> void:
 	var distance: float = body.global_position.distance_to(SITE)
 	if active and distance > EXIT: leave()
 	if blocked():
-		if active: cancel()
+		if active:
+			body.combat_opening.suspend()
+			cancel()
 		return
 	if not active:
 		if distance < ENTER: enter()
 		if not active: return
+	_update_opening(dt)
 	rhythm.tick(dt)
 	if rhythm.charging and not Input.is_key_pressed(KEY_R):
 		rhythm.charging = false
@@ -909,6 +936,7 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 		body.velocity.y = maxf(body.velocity.y, 3.4)
 
 func _impact(dummy: Target, at: Vector3, stop: float, strength: float) -> void:
+	_opening_hit(dummy)
 	freeze = stop
 	struck = dummy
 	shake = minf(1.3, maxf(shake, .35 + strength*.6))
@@ -1125,6 +1153,7 @@ func _step_barrage() -> void:
 		for dummy in targets:
 			if dummy.dead or not _in_barrage(dummy): continue
 			dummy.hit(8, Vector3.ZERO, "web")
+			_opening_hit(dummy)
 			if not caught.has(dummy): caught.append(dummy)
 			chain += 1
 			total += 8

@@ -202,6 +202,7 @@ var _last_pivot := Vector3.ZERO
 var _has_last_pivot := false
 var _swing_consumed := false
 var combat_dodging := false
+var combat_opening := preload("res://combat/opening.gd").new()
 var dazed := 0.
 # Shot and falling. Until the player presses something, he will not grab walls or
 # ledges by himself. player_health.gd sets `reeling`.
@@ -369,6 +370,7 @@ func _step_dash(dt: float, controls: Dictionary, held: bool) -> void:
 	burst = .46
 
 func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
+	combat_opening.reset()
 	combat_dodging = false
 	dazed = 0.
 	reeling = false
@@ -1256,7 +1258,7 @@ func _update_jump(dt: float, pressed: bool, held: bool, speed: float) -> void:
 			"rise_tuck": .55, "rise_bound": charge * (1.0 - running) * 1.46,
 		})
 		grounded = false
-		velocity = charge_jump.launch(charge, Hero.CHARACTERS[hero.index], horizontal(velocity), _contact_wish, look)
+		velocity = charge_jump.launch(charge, Hero.CHARACTERS[hero.index], horizontal(velocity), _contact_wish, look, combat_opening.assisted())
 		if charge > .4:
 			_takeoff_clip = "run_jump" if running > .45 else "jump_tuck"
 			_takeoff_time = .32
@@ -1532,11 +1534,13 @@ func _swing_forces(dt: float, wish: Vector3, sprint: bool) -> void:
 		var carve := course_change * smoothstep(5.0, 24.0, tangent.length())
 		var heading := Arc.line_heading(_course, normal, tangent, carve)
 		var target := _course.lerp(heading, taut).normalized()
+		var propulsion := combat_opening.line_scale()
 		if not _loop_completed:
 			var drive := target * Arc.pump(tangent.length(), normal.y, target.dot(tangent.normalized()),
 				sprint, wish.length()) * grip * dt
+			# Carry is scaled at release. Accumulate its input only once at full strength.
 			_swing_work += maxf(0.0, tangent.dot(drive)) * taut
-			velocity += drive
+			velocity += drive * propulsion
 		# Compress once through the bottom of a loaded arc, converting
 		# a small length of reeled silk into tangential speed.
 		if not _pump_spent and sprint and taut>.45 and absf(swing_angle)<.31 and tangent.length()>18. and _floor_distance>3. and rope_length>8.:
@@ -1545,7 +1549,7 @@ func _swing_forces(dt: float, wish: Vector3, sprint: bool) -> void:
 		if _pump>0.:
 			var reel:=minf(dt,_pump)*sin(PI*_pump/.33)*minf(5.,rope_length*.18)
 			var gain:=minf(16.*dt,tangent.length()*reel/rope_length)
-			velocity+=tangent.normalized()*gain
+			velocity+=tangent.normalized()*gain*propulsion
 			rope_length-=reel
 			_pump=maxf(0.,_pump-dt)
 		var plane := horizontal(velocity)
@@ -1809,6 +1813,7 @@ func _release_for_contact() -> void:
 		web = retiring_web
 		retiring_web = previous
 		web.clear_visual()
+		combat_opening.detach()
 		anchor = {}
 		_cast_pending = false
 	clear_flight()
@@ -2235,11 +2240,14 @@ func catch_web(pick: Dictionary, heading_hint: Vector3 = Vector3.ZERO) -> void:
 	clear_flight(true)
 	var ground_entry := grounded
 	var running_entry := grounded and horizontal(velocity).length() > 4.6
+	combat_opening.attach(anchor.type == "pole")
+	var propulsion := combat_opening.line_scale()
 	if anchor.type == "pole":
 		pole_count += 1
 	if grounded:
-		var incoming := horizontal(velocity)
-		velocity = _course * maxf(incoming.length(), 16.5) + Vector3.UP * 10.8
+		var incoming := horizontal(velocity).length()
+		var entry := lerpf(incoming, maxf(incoming, 16.5), propulsion)
+		velocity = _course * entry + Vector3.UP * (10.8 * propulsion)
 		_leave_vehicle(true)
 		_coyote = 0.0
 	grounded = false
@@ -2247,7 +2255,7 @@ func catch_web(pick: Dictionary, heading_hint: Vector3 = Vector3.ZERO) -> void:
 	var tangent := velocity.slide(n)
 	if tangent.length() < 13.0:
 		var impulse := (_course + Vector3.UP * .42).slide(n).normalized()
-		velocity += impulse * minf(4.4, (13.0 - tangent.length()) * .42)
+		velocity += impulse * minf(4.4, (13.0 - tangent.length()) * .42) * propulsion
 	var lateral := (Vector3(anchor.point) - global_position).dot(look.cross(Vector3.UP))
 	if not _has_last_pivot or absf(lateral) > .95:
 		hero.web_left = lateral < 0.0
@@ -2379,7 +2387,15 @@ func detach(jump: bool) -> void:
 	var radial := (global_position + CHEST - _last_pivot).normalized()
 	var line_height := (_last_pivot - global_position - CHEST).y
 	_low_release = (1.0 - smoothstep(9.0, 19.0, rope_length)) * (1.0 - smoothstep(2.0, 10.0, line_height))
-	_push = Arc.push_off(velocity, radial, _course, _floor_distance, _low_release) if jump else Vector3.ZERO
+	var propulsion := combat_opening.line_scale()
+	_push = Vector3.ZERO
+	if jump:
+		if propulsion == 1.:
+			_push = Arc.push_off(velocity, radial, _course, _floor_distance, _low_release)
+		else:
+			# Scale the free kick first, then apply Arc.push_off's full floor support.
+			_push = Arc.push_off(velocity, radial, _course, INF, _low_release) * propulsion
+			_push.y += maxf(0., 2.9 - velocity.y - _push.y) * (1. - smoothstep(.65, 3., _floor_distance))
 	# An ascending release carries upward without trading away its horizontal speed.
 	var plane := horizontal(velocity)
 	var forward := plane.normalized().dot(_course)
@@ -2388,7 +2404,8 @@ func detach(jump: bool) -> void:
 	carry *= 1.0 - .67 * smoothstep(.26, .69, climb)
 	if _loop_completed or not _loop_axis.is_zero_approx():
 		carry = 0.0
-	_push.y += Arc.climb_release_lift(velocity, rope_length) * (1.0 - .95 * _low_release) * smoothstep(-.15, .7, forward)
+	_push.y += Arc.climb_release_lift(velocity, rope_length) * (1.0 - .95 * _low_release) * smoothstep(-.15, .7, forward) * propulsion
+	carry *= propulsion
 	var forward_push := plane.normalized() * carry
 	if carry > 1.0 and _floor_distance > 5.0 and not _air_path_clear(velocity + _push + forward_push, .80):
 		forward_push *= .35
@@ -2407,6 +2424,7 @@ func detach(jump: bool) -> void:
 	_plan_release_tricks(exit, swing_pace, jump)
 	if not _loop_axis.is_zero_approx():
 		_exit_loop()
+	combat_opening.detach()
 	anchor = {}
 	_reattach = .09 if jump else .055
 	if jump:

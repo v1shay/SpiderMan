@@ -23,14 +23,16 @@ func stop() -> void:
 	twist = false
 	vertical = false
 
-func launch(charge: float, tag: String, incoming: Vector3, wish: Vector3, facing: Vector3) -> Vector3:
+func launch(charge: float, tag: String, incoming: Vector3, wish: Vector3, facing: Vector3, assisted := false) -> Vector3:
 	strength = charge
 	age = 0.
 	var stationary := wish.length_squared() <= .02 and incoming.length_squared() < .16
+	var rise := 12. + 21. * charge
+	var lift := .7 if assisted else 1.
 	vertical = charge > .4 and stationary
 	if vertical:
 		# Complete the turn early enough to open into falling idle at the apex.
-		var rise := 12. + 21. * charge
+		rise *= lift
 		turn_end = .76 * rise / Arc.AIR_GRAVITY
 		return UP * rise
 	acrobatic = tag in ["miles", "miles_hood"]
@@ -38,7 +40,9 @@ func launch(charge: float, tag: String, incoming: Vector3, wish: Vector3, facing
 	var course := wish.normalized() if wish.length_squared() > .02 else facing
 	var stride := lerpf(5., 19., wish.length()) + running * 10.
 	var carry := Vector3.ZERO if stationary else incoming.lerp(course * maxf(stride, incoming.length()), charge)
-	return carry + UP * (12. + 21. * charge + incoming.length() * .17)
+	if assisted and not stationary:
+		carry = incoming + .6 * (carry - incoming)
+	return carry + UP * ((rise + incoming.length() * .17) * lift)
 
 func camera(dt: float, held: float) -> void:
 	var rise := strength * smoothstep(0., .19, age) * (1. - smoothstep(.36, 1.2, age))
