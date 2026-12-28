@@ -660,7 +660,7 @@ func _physics_process(dt: float) -> void:
 	if pending == KEY_R and (web in [Web.FLYING, Web.LINE] or (web == Web.PULLING and move == "Yank")):
 		strike_left = BUFFER_MS*.001
 		if web == Web.LINE: pull_wanted = true
-		elif web == Web.PULLING and tether.global_position.distance_to(body.global_position) < 1.45:
+		elif web == Web.PULLING and _in_reel_reach():
 			_request()
 	elif pending == KEY_R:
 		strike_left -= dt
@@ -1114,7 +1114,7 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	_impact(dummy, at, stop if finisher else .03, damage/30.)
 	# A single lift permits a follow-up without discarding horizontal travel.
 	if finisher and scale_hit >= .8 and dummy.bound <= 0. and place in ["rise", "dive", "airzip"]:
-		body.velocity = AirCombat.rebound(place, body.velocity, forward)
+		body.combat_rebound(AirCombat.rebound(place, body.velocity, forward))
 	elif place == "juggle" and scale_hit >= .8:
 		body.velocity.y = maxf(body.velocity.y, 3.4)
 
@@ -1220,6 +1220,9 @@ func _start_pull() -> void:
 	caption = "ZIP IN" if tether.heavy else "PULL"
 	if not tether.heavy: tether.begin_pull()
 
+func _in_reel_reach() -> bool:
+	return tether.global_position.distance_to(body.global_position) < 1.45
+
 func _valid_tether() -> bool:
 	if not tether or tether != cast_target or tether.dead or tether.bound > 0. or tether.mark <= 0.: return false
 	if move == "Yank" and tether.heavy != reel_heavy: return false
@@ -1251,8 +1254,12 @@ func _step_web(dt: float) -> void:
 		Web.PULLING:
 			combo_left = LINK_TIME
 			if tether.heavy: _reel_self(dt)
-			# Keep the strand through grapple windup until hand contact.
-			elif not tether.pulled and place not in AirCombat.TETHERED: _let_go()
+			elif not tether.pulled and place not in AirCombat.TETHERED:
+				# A close pull can arrive stunned before the queued R is read.
+				if move == "Yank" and (tether.state != "stun" or not _in_reel_reach()):
+					_break_line()
+				elif move != "Yank" or pending != KEY_R:
+					_let_go()
 		Web.LOOSE:
 			if web_age > .14: _drop_web()
 
@@ -1263,13 +1270,16 @@ func _reel_self(dt: float) -> void:
 		return
 	var delta: Vector3 = tether.global_position - body.global_position
 	var gap := delta.length() - 1.25
-	if gap < .1 or web_age > 2.4:
-		if gap < .1 and pending == KEY_R: return
-		if gap < .1: tether.stun(.7)
+	if gap < .1:
+		if pending == KEY_R: return
+		tether.stun(.7)
 		body.velocity = Vector3.ZERO
 		_let_go()
 		return
 	body.velocity = Vector3.ZERO
+	if web_age > 2.4:
+		_break_line()
+		return
 	var motion := delta.normalized() * minf(gap, minf(REEL_SPEED, 9.+web_age*100.)*dt)
 	_carry(motion)
 

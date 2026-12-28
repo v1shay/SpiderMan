@@ -66,7 +66,10 @@ func run() -> void:
 	_studio_beats()
 	_links()
 	_air_attacks()
+	await _landed_rebounds()
 	await _grapples()
+	await _stalled_reels()
+	_reel_arrivals()
 	_contacts(henry)
 	_states(henry)
 	henry.free()
@@ -224,6 +227,7 @@ class LinkPlayer extends CharacterBody3D:
 	var camera := Camera3D.new()
 	var combat_opening := Opening.new()
 	var grounded := true
+	var _coyote := 0.
 	var combat_dodging := false
 	var reeling := false
 	var preview_mode := false
@@ -250,10 +254,27 @@ class LinkPlayer extends CharacterBody3D:
 	var street := self
 	func horizontal(value: Vector3) -> Vector3: return value.slide(Vector3.UP)
 	func knock(push: Vector3, _time: float) -> void: velocity = push
+	func combat_rebound(launch: Vector3) -> void:
+		velocity = launch
+		grounded = false
+		_coyote = 0.
 	func active() -> bool: return false
 	func pulling() -> bool: return false
 	func zipping() -> bool: return false
 	func carrying() -> bool: return false
+	func add_capsule() -> void:
+		var collider := CollisionShape3D.new()
+		collider.shape = CapsuleShape3D.new()
+		collider.shape.radius = .3
+		collider.shape.height = 1.8
+		collider.position.y = .9
+		add_child(collider)
+	func step_vertical() -> void:
+		# Like Traversal._integrate, a grounded step replaces vertical speed.
+		velocity.y = -1.9 if grounded else velocity.y - 20.8/60.
+		move_and_slide()
+		grounded = is_on_floor()
+		if grounded: _coyote = .11
 
 # Keep the practice partner within reach for all beats of a long take.
 class Partner extends Henchman:
@@ -403,6 +424,105 @@ func _box(at: Vector3, size: Vector3) -> StaticBody3D:
 	block.position = at
 	root.add_child(block)
 	return block
+
+func _landed_rebounds() -> void:
+	for action in ["rise", "dive", "airzip"]:
+		for miss in [false, true]:
+			var roof = _link_roof()
+			if not roof: return
+			var floor_body := _box(roof.SITE + Vector3.DOWN, Vector3(24.,2.,24.))
+			var player: LinkPlayer = roof.body
+			var target: Partner = roof.targets[0]
+			player.add_capsule()
+			player.hero.actor.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			player.grounded = false
+			player.position.y += .4
+			player.velocity.y = -6.
+			if action == "airzip":
+				target.set_heavy(true)
+				_held_line(roof)
+			_press_r(roof, 45, {"rise":KEY_W, "dive":KEY_S, "airzip":0}[action])
+			var started := false
+			var landed := false
+			var label := "%s after landing (miss %s)" % [action, miss]
+			for tick in 60:
+				await physics_frame
+				player.step_vertical()
+				if started and player.grounded: landed = true
+				roof._physics_process(1./60.)
+				if landed and not target.hits:
+					check(player.grounded and player.velocity.y <= 0., label+" no lift without contact")
+				if not started and roof.place == action:
+					started = true
+					check(not player.grounded, label+" starts airborne")
+					if miss: target.position.x += 6.
+				if target.hits or (started and not roof.move): break
+			check(started and landed and target.hits == int(not miss), label+" contact")
+			var at := player.position
+			if not miss: check(not player.grounded and player._coyote == 0., label+" leaves ground")
+			await physics_frame
+			player.step_vertical()
+			if miss: check(player.grounded and player.position.y <= at.y+.001, label+" no lift")
+			else: check(player.position.y > at.y+.04, label+" upward displacement")
+			floor_body.free()
+			roof.free()
+
+func _stalled_reels() -> void:
+	for heavy in [false, true]:
+		var roof = _link_roof()
+		if not roof: return
+		var player: LinkPlayer = roof.body
+		var target: Partner = roof.targets[0]
+		player.add_capsule()
+		player.hero.actor.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		target.set_heavy(heavy)
+		target.mobile = not heavy
+		target.position.z += 4.
+		_add_partner(roof, roof.SITE + Vector3.BACK*1.22)
+		var bystander: Partner = roof.targets[1]
+		var floor_body := _box(roof.SITE + Vector3.DOWN, Vector3(24.,2.,24.))
+		# Block the moving capsule below the sight ray.
+		var barrier := _box(roof.SITE + Vector3(0.,.35,.65 if heavy else 4.6), Vector3(3.,.7,.2))
+		_held_line(roof)
+		_press_r(roof, 45)
+		var label := "stalled "+("zip" if heavy else "pull")
+		var least_stamina := 100.
+		for tick in 195:
+			await physics_frame
+			var pulling: bool = roof.web == roof.Web.PULLING
+			roof._physics_process(1./60.)
+			least_stamina = minf(least_stamina, roof.rhythm.stamina)
+			if pulling and roof.web != roof.Web.PULLING:
+				check(not roof.pending and not roof.move, label+" cancels on timeout")
+			if tick == 132:
+				check(roof.pending == KEY_R and roof.web == roof.Web.PULLING and roof._clear_to(target)
+					and player.position.distance_to(target.position) > 4., label+" held before timeout")
+		check(not roof.pending and not roof.tether and not target.pulled and target.state != "stun", label+" released")
+		check(least_stamina == 100., label+" no stamina debit")
+		check(not target.hits and not bystander.hits, label+" no stray hit")
+		barrier.free()
+		floor_body.free()
+		roof.free()
+
+func _reel_arrivals() -> void:
+	for heavy in [false, true]:
+		for strike in [false, true]:
+			var roof = _link_roof()
+			if not roof: return
+			var target: Partner = roof.targets[0]
+			target.set_heavy(heavy)
+			target.mobile = not heavy
+			target.position = roof.SITE + Vector3.BACK*Target.HOLD
+			_held_line(roof)
+			roof._start_pull()
+			if strike: _press_r(roof, 45, KEY_A)
+			roof._physics_process(1./60.)
+			if strike:
+				check(roof.victim == target and roof.place == ("zip" if heavy else "throw")
+					and not roof.pending and roof.rhythm.stamina == 95., "close reel keeps queued attack")
+			else:
+				check(not roof.tether and target.state == "stun" and roof.rhythm.stamina == 100., "close reel stun")
+			roof.free()
 
 func _grapples() -> void:
 	var floor_body := _box(Vector3.ZERO, Vector3(24.,2.,24.))

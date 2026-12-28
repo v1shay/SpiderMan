@@ -790,6 +790,13 @@ func _step_slingshot(dt: float, controls: Dictionary) -> bool:
 	_update_pose(Vector3.ZERO, false)
 	return true
 
+## Contact can come after landing. Let flight integration carry the rebound
+## without triggering an assisted step or replacing the strike pose.
+func combat_rebound(launch: Vector3) -> void:
+	velocity = launch
+	grounded = false
+	_coyote = 0.
+
 ## Knocked off balance by a hit. He keeps falling and sliding, but the controls are
 ## dead for `time` seconds. Holding the web button through it catches at the end.
 func knock(push: Vector3, time: float) -> void:

@@ -320,7 +320,8 @@ func step(dt: float, player_pos: Vector3) -> void:
 		var gap := maxf(0., to_player.length() - HOLD)
 		velocity = to_player.normalized() * minf(minf(26., 9.+pull_age*90.), gap/dt)
 		rotation.y = atan2(to_player.x, to_player.z)
-		if gap < .06 or pull_age > 2.6: stun()
+		if gap < .06: stun()
+		elif pull_age > 2.6: release_pull()
 	else:
 		var drag := 15. if grounded else 2.
 		if not _striding():
