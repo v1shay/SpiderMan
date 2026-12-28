@@ -16,7 +16,7 @@ This guide covers the playable hero and Henry squad on `feature/nyc-combat-train
 | W, A, D or S then R | Press the direction within 250 ms before R while facing an opponent. The direction is remembered through the charge. In the air W and S select rise and dive. On a light line A/D throw and S slams. |
 | W W, A A, S S or D D | Press, release and press the same direction again within 250 ms to dodge. |
 | Tap T | Fire a web from the extended wrist. Gold WEBBED means one bonus remains. Aqua means it was spent. |
-| Hold T for 220 ms or longer | Keep a line. Release and press T again to reel, or release R to reel and attack. |
+| Hold T for 220 ms or longer | Release and wait for **WEB LINE**. Press T again to reel, or release R to reel and attack. |
 | U | Web Barrage. The HUD shows its remaining cooldown. |
 | 1 / 2 | Toggle Easy and Hard / swap which opponents are heavy. |
 | 3 / 4 / 5 | Reset the encounter and meters / toggle hitboxes and AI decisions / cycle the crew from one to four. |
@@ -42,9 +42,9 @@ A fresh body hit deals **42** damage with 12 m/s horizontal push and 3 m/s lift 
 | Release after | Tier | Stamina | Single-hit base | Speed | Min. recovery | R link point | Neutral ground sources |
 |---|---|---:|---:|---:|---:|---:|---:|
 | 0–119 ms | Light | 5 | 9–12 | 1.13× | 180 ms | 25% | 24 |
-| 120–299 ms | Medium | 10 | 16–24 | 1.05× | 240 ms | 30% | 26 |
-| 300–499 ms | Heavy | 18 | 30–49 | 1× | 320 ms | 40% | 30 |
-| 500 ms and up | Full | 18 | 44–49 | 0.95× | 380 ms | 45% | 34 |
+| 120–299 ms | Medium | 10 | 17–24 | 1.05× | 240 ms | 30% | 26 |
+| 300–499 ms | Heavy | 18 | 32–49 | 1× | 320 ms | 40% | 30 |
+| 500 ms and up | Full | 18 | 46–49 | 0.95× | 380 ms | 45% | 34 |
 
 Power rises within medium and heavy, and stops increasing at 500 ms. Each move has a weight from 12 to 32. That weight sets its position within the tier's damage range. The stamina meter holds 100, starts refilling after 550 ms and recovers 25 per second. A miss still costs stamina. Insufficient stamina flashes LOW STAMINA. Web shots, dodges, traversal and Barrage use no melee stamina.
 
@@ -147,7 +147,7 @@ On impact T deals 5 base damage scaled by zone, interrupts the opponent and leav
 
 - Tap for less than 220 ms within 3 m for a 6 m/s flat push away from your position at wrist release. Distance is measured in 3D to the actual opponent at impact. A longer hold or a more distant shot pushes at 5 m/s along the horizontal shot direction. Heavies take half and restrained opponents stay put.
 - If the shot lands before key-up, the game can adjust the push on release, including during hitstop. This adds no second hit or mark. Committing to the reel takes priority.
-- A held line lasts up to 1.6 seconds after release. Cover, a break beyond 36 m, expiry, a dodge or interruption can cut it.
+- Wait for **WEB LINE** before the second T. The game ignores that press while the shot is in flight. The 1.6-second timer starts once the shot has attached and you have released T. Cover, a break beyond 36 m, expiry, a dodge or interruption can cut it.
 - T again pulls a light enemy toward you at up to 26 m/s. A heavy pulls you toward him at up to 27 m/s. A plain reel stuns on arrival. R on a line waits for striking distance, then uses the [selected follow-up](#aerial-and-line-attacks).
 - Ground shots use Twip. Falling shots reflect it. Rising casts use `venom_zip_cast_quick` from the prepared WireAttack motion. High targets use `zip_cast_over`. Those special casts release at 84% of their clip and use the farther-reaching wrist. Yank draws the arm back.
 
@@ -360,7 +360,7 @@ Separate controlled Chrome replays during development used fixed starting positi
 
 | Exercise | Observed result |
 |---|---|
-| Same anchor, horizontal travel one second after catch | First 10.067 m, second 12.002 m, third and expired 13.529 m each. The original run covered 13.529 m. The first two catches held for 28 ticks and the others for 27. Both assisted swings landed on the roof. |
+| Same anchor, horizontal travel one second after catch | First 10.067 m, second 11.659 m, third 13.532 m and expired 13.529 m on the final build. The original run covered 13.529 m. Holds spanned 26–28 physics ticks. Both assisted swings landed on the roof. |
 | Standing jump, 40 ms tap and 740 ms hold | At 60 physics ticks/s, assisted apex heights above the roof were 1.656 and 12.725 m versus 3.406 and 26.035 m after clearing the crew. At 120 ticks/s the pairs were 1.674 and 12.774 m versus 3.432 and 25.980 m. These are simulation rates. |
 | Second Space from 3.2 m away | Waiting 130 ms after releasing a 40 ms jump cleared the opponent. Waiting 340 or 500 ms landed once for 63 or 34 damage respectively. |
 | T body hit, 250 ms of travel after hitstop | Close light travel rose from 0.729 to 0.963 m and heavy from 0.187 to 0.275 m. A distant light travelled 0.730 m. Each lost 5 HP. A 280 ms hold kept the line. |
@@ -368,6 +368,8 @@ Separate controlled Chrome replays during development used fixed starting positi
 | W and S airborne, 1.55 m horizontal gap | Each direction connected in ten trials spanning 0–620 ms after jump release. Moving targets can leave the arc. |
 | Active opponents | Both throws, slam, heavy resistance, pull and aerial zip were observed. One 4.7 m cast missed. One- and four-enemy fights on both difficulties produced shorter chains under pressure. |
 | Six kits, six close heavy starts each | Arm cross landed on start 2 and Arm smash on 5 in each set. A separate 5.5 s delay to voltage allowed two ordinary hits with no arms visible. After loading, an ordinary heavy preceded a 43-damage Arm cross. |
+| Launch and cover | An aligned pair took one hit each for 70 total. A solid wall stopped a repeat pass with no hits. |
+| Transfers | A 57 m/s flyover kept normal speed. With test anchors, the pole kept full propulsion, a rail departure consumed the first assisted catch, and a portal crossing cleared the second line. |
 | Clear and restart | Clearing the crew ended assistance. Rematch brought back two enemies. Death restarted with 100 HP and two enemies. |
 
 Earlier checks at `896f5da` also covered moving T shots. Eight shots while crossing the roof at roughly 20 m/s and six during swings marked the selected target. At about 19 m, two highlighted aerial casts landed and an unselected shot missed.

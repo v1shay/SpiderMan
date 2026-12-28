@@ -34,7 +34,7 @@ Press the direction within **250 ms before R**. It stays selected through a long
 
 Aim until the dot turns aqua. **Tap T** for a web shot. Within 3 m a short tap pushes a light opponent about a metre on level ground. A heavy moves less. Gold WEBBED gives +18 once on a damaging R or Arm Dash hit before repeat penalties. Try a tap followed by medium R. The shot cooldown lasts 650 ms from wrist release.
 
-**Hold T for at least 220 ms**, then release. For up to 1.6 seconds while the line lasts, press T again for a plain reel, or charge and release R to reel and attack. A light opponent comes to you. A heavy brings you to them.
+**Hold T for at least 220 ms**, then release. Wait for **WEB LINE** before pressing T again for a plain reel. A second tap in flight is ignored. You can also charge and release R to reel and attack. You have up to 1.6 seconds once the shot has attached and you have released T. A light opponent comes to you. A heavy brings you to them.
 
 - On a light line, A or D then R throws left or right. S then R slams. Neutral R or W then R keeps the pull.
 - On a heavy line, release neutral R while airborne for a wire strike and rebound. A directional request keeps the ordinary zip.
