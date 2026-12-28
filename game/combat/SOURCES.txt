@@ -71,3 +71,20 @@ strikes_extra.res
   WireSwing) use the normalized release resources. No additional licence
   inferred from the catalog. Confirm redistribution terms before public release.
   All spans are trimmed, stripped of horizontal movement and retimed in play.
+
+arm_strikes.res
+  Original Raise, Control, Arm cross and Arm smash tracks fitted to the
+  equipped project rigs. SMV2 Motion Studio Guard (3.0 s) and Reach (1.5 s)
+  pairs from Gameplay/arm_kits/<style>.glb/0001 - Guard.res and 0002 - Reach.res
+  in the animations-v2 release, verified against the packed kit poses.
+    N5539/N5540 alabaster     N5541/N5542 aurum
+    N5543/N5544 gunmetal      N5545/N5546 ignition
+    N5547/N5548 tendril       N5549/N5550 voltage
+  tools/combat/bake_arm_strikes.gd records the source and scene SHA-256
+  digests, samples Guard at 1.50 s and Reach at 0.75 s, and fits each chain.
+  Raise holds at its last key. Control follows the grapple. The heavy
+  tracks peak at half phase and fold during recovery. No extra kit meshes.
+  Arm cross uses N6254 WireSwing, frames 0-10 at 0.37 s, impact frame 6.
+  Arm smash uses N3934 Homemade skill03-02, frames 6-13 at 0.56 s, impact
+  frame 8. Both reuse the strikes_extra.res spans and credits above.
+  Confirm redistribution terms for the project kits before public release.

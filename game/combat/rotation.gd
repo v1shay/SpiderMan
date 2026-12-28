@@ -59,9 +59,16 @@ func pick(group: String, level: int, eligible: Array, preferred: Array) -> Strin
 			elif score == best and when == prior and not bucket.first:
 				ties += 1
 				if random.randi_range(1, ties) == 1: chosen = id
-	turn += 1
+	var result: String = choices[chosen]
+	record_external(result)
 	bucket.used[chosen] = true
-	bucket.cuts[choices[chosen]] = turn
+	bucket.cuts[result] = turn
+	return result
+
+# Equipped attacks belong to the same source history, outside any pool.
+func record_external(move: String) -> void:
+	var chosen := Moves.source_id(move)
+	turn += 1
 	last_play[chosen] = turn
 	if recent.size() >= 3:
 		var sequence := _sequence(chosen)
@@ -75,7 +82,6 @@ func pick(group: String, level: int, eligible: Array, preferred: Array) -> Strin
 		sequences[sequence] = turn
 	recent.append(chosen)
 	if recent.size() > 8: recent.remove_at(0)
-	return choices[chosen]
 
 # Exact ordering for the opener. On later passes treat plays from the
 # same eight-attack window as tied so a fixed input can change order.

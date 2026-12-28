@@ -1,0 +1,83 @@
+extends RefCounted
+const Hitbox = preload("res://combat/hitbox.gd")
+const Moves = preload("res://combat/moves.gd")
+const Rotation = preload("res://combat/rotation.gd")
+const PATTERNS := ["Arm cross", "Arm smash"]
+var next_pattern := 0
+var ordinary_left := 1
+var tips := PackedVector3Array()
+
+# Capture the exact kit. Pending HTTP loads must never take over a live sweep.
+var kit
+var generation := -1
+var suit := -1
+var raised := 0.
+var control := 0.
+
+static func eligible(group: String, level: int, gap: float, loaded: bool, grounded: bool) -> bool:
+	return loaded and grounded and group == "close" and level >= 2 and gap <= 1.75
+
+# Called only for accepted, equipped starts. A deferred slot stays due.
+func choose(bank: Rotation) -> String:
+	if ordinary_left:
+		ordinary_left -= 1
+		return ""
+	var move: String = PATTERNS[next_pattern]
+	if not bank.recent.is_empty() and bank.recent[-1] == Moves.source_id(move): return ""
+	bank.record_external(move)
+	next_pattern = (next_pattern+1)%PATTERNS.size()
+	ordinary_left = 2
+	return move
+
+func valid(body) -> bool:
+	return is_instance_valid(kit) and body.get("harness") == kit and generation == kit.generation \
+		and kit.hero == body.hero and suit == body.hero.index and kit.strike_ready() and kit.striking \
+		and kit.arms.is_visible_in_tree()
+
+func bind(harness) -> void:
+	kit = harness
+	generation = kit.generation
+	suit = kit.hero.index
+
+func clear() -> void:
+	if is_instance_valid(kit): kit.end_strike()
+	kit = null
+	tips.clear()
+	raised = 0.
+	control = 0.
+
+func display(harness, lift: float, gripping: bool, dt: float) -> void:
+	if not kit:
+		if (not gripping and lift <= 0.) or not harness or not harness.strike_ready(): return
+		bind(harness)
+	if gripping and raised < 1.:
+		raised = move_toward(raised,1.,dt/.05)
+	else:
+		control = move_toward(control,1. if gripping else 0.,dt/.08)
+		if control == 0.: raised = maxf(lift,move_toward(raised,0.,dt/.14))
+	if control > 0.: kit.sample_strike("Control",control)
+	elif raised > 0.: kit.sample_strike("Raise",raised)
+	else: clear()
+
+func start(harness, move: String) -> void:
+	raised = 0.
+	control = 0.
+	bind(harness)
+	tips = kit.sample_strike(move,0.)
+
+func step(arena, dt: float) -> void:
+	var age: float = arena.age
+	var impact: float = arena.impact
+	# A normalized half phase is the peak of each fitted clip.
+	var phase: float = .5*age/impact if age <= impact else .5+.5*(age-impact)/(arena.duration-impact)
+	var previous := tips
+	tips = kit.sample_strike(arena.move,phase)
+	if arena.contact or age < impact-.035 or age-dt > impact+.075: return
+	for dummy in arena.targets:
+		if dummy.dead: continue
+		var motion: Vector3 = dummy.global_position-dummy.previous
+		for i in tips.size():
+			var part := Hitbox.sweep(dummy.rig,previous[i]+motion,tips[i],.12)
+			if part < 0 or not arena._ray(arena.body.global_position+Vector3.UP,Hitbox.point).is_empty(): continue
+			arena._land(dummy,part,Hitbox.point)
+			return

@@ -1,6 +1,7 @@
 extends SceneTree
 ## From the repository root, with a Godot 4 debug/editor executable:
 ## godot --headless --path game --script "$PWD/tools/combat_test.gd"
+const ArmStrikes = preload("res://combat/arm_strikes.gd")
 const AirCombat = preload("res://combat/air_combat.gd")
 const Dodge = preload("res://combat/dodge.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
@@ -16,6 +17,7 @@ var failures := 0
 
 ## A Mixamo body standing in for the player's suit.
 class Striker extends Node3D:
+	var index := 0
 	var model: Node3D
 	var rig: Skeleton3D
 	var motion_neutral := []
@@ -56,6 +58,7 @@ func run() -> void:
 	_hitbox(henry)
 	_opening()
 	_rhythm()
+	_arm_heavies()
 	_studio_bank()
 	await _warm_takes()
 	_pools()
@@ -216,6 +219,7 @@ class LinkPlayer extends CharacterBody3D:
 	var starter
 	var quick_locker
 	var hud_enabled := false
+	var harness
 	var hero: Striker
 	var camera := Camera3D.new()
 	var combat_opening := Opening.new()
@@ -225,6 +229,9 @@ class LinkPlayer extends CharacterBody3D:
 	var preview_mode := false
 	var ui_pointer := false
 	var dash_age := 2.
+	var dash_bank := 0.
+	var vault := "forward"
+	var look := Vector3.BACK
 	var facing := Vector3.BACK
 	var _move_intent := Vector3.ZERO
 	var anchor := {}
@@ -235,12 +242,14 @@ class LinkPlayer extends CharacterBody3D:
 	var sling := wall_run
 	var pole := wall_run
 	var facade := wall_run
-	var flow := {"wings": wall_run}
+	var flow := {"wings": {"active":false, "queued":false, "amount":0.}}
 	var actions := {"skim": false, "goal": false}
 	var flair := {"move": -1}
 	var access := self
 	var web_moves := self
 	var street := self
+	func horizontal(value: Vector3) -> Vector3: return value.slide(Vector3.UP)
+	func knock(push: Vector3, _time: float) -> void: velocity = push
 	func active() -> bool: return false
 	func pulling() -> bool: return false
 	func zipping() -> bool: return false
@@ -302,6 +311,32 @@ func _press_r(roof, ms := 0, direction := 0) -> void:
 	roof.rhythm.pressed_at -= ms
 	event.pressed = false
 	roof.handle(event)
+
+func _arm_heavies() -> void:
+	check(ArmStrikes.eligible("close",2,1.75,true,true) and ArmStrikes.eligible("close",3,1.,true,true), "heavy and full")
+	check(not ArmStrikes.eligible("close",1,1.,true,true) and not ArmStrikes.eligible("close",2,1.,false,true), "ordinary fallback")
+	for row in [["hook",1.,true],["mid",1.76,true],["close",1.751,true],["close",1.,false],["pull",1.,true]]:
+		check(not ArmStrikes.eligible(row[0], 2, row[1], true, row[2]), "only neutral grounded close")
+	var arms := ArmStrikes.new()
+	var bank := Rotation.new(7)
+	var picks := []
+	for i in range(1,12):
+		var name := arms.choose(bank)
+		if name:
+			picks.append([i,name])
+		else:
+			name = bank.pick("close", 2, Moves.pool("close", 2), [])
+		check(bank.recent[-1] == Moves.source_id(name) and bank.turn == i, "one source record")
+	check(picks == [[2,"Arm cross"],[5,"Arm smash"],[8,"Arm cross"],[11,"Arm smash"]], "arm cadence")
+	check(bank.buckets.ground2.used.size() == 7, "arm starts preserve ordinary rotation")
+	print("Equipped heavies ", picks)
+	arms = ArmStrikes.new()
+	check(not arms.choose(bank), "first heavy is ordinary")
+	bank.record_external("Swinging fist")
+	check(not arms.choose(bank), "defer matching source")
+	bank.record_external("Drive hook")
+	check(arms.choose(bank) == "Arm cross", "resume deferred pattern")
+	check(Moves.source_id("Arm smash") == Moves.source_id("Double palm"), "shared smash source")
 
 func _air_attacks() -> void:
 	check(AirCombat.family("pull", KEY_A, false, true, false) == "throw", "side throw")
@@ -710,6 +745,13 @@ func _pools() -> void:
 	check(sources.size()-additions.size() >= 53 and playable.size()-additions.size() >= 62, "original sources and edits")
 	check(additions.size() >= 16 and sources.size() >= 69 and Moves.FOLLOW_UPS.size() >= 15, "playable expansion")
 	check(Moves.source_id("Cross") == Moves.source_id("Cross jab"), "one take")
+	var arms := ArmStrikes.new()
+	var bank := Rotation.new(7)
+	for i in 5:
+		var special := arms.choose(bank)
+		if special:
+			check(sources.has(Moves.source_id(special)), "arm pattern uses existing source")
+			playable[special] = true
 	for name in Moves.TAKES:
 		if Moves.TAKES[name][6] and name != "Twip":
 			check(playable.has(name), name+" can be selected in play")
@@ -840,6 +882,8 @@ func _contacts(henry: Target) -> void:
 			check(source.length + .001 >= maxf(take[1], take[2])/30., move + " source length")
 			if not take[6] or move == "Twip": continue
 			check(Moves.impact_time(move) < .27, move + " starts fast enough")
+			# Actual accessory sweeps run against all six scenes in arm_strike_test.
+			if move in ArmStrikes.PATTERNS: continue
 			var bank: AnimationLibrary = striker.actor.get_animation_library("")
 			if bank.has_animation(move): bank.remove_animation(move)
 			bank.add_animation(move, Moves.fit(striker, move, mirror))

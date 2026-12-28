@@ -1,5 +1,5 @@
 extends Node3D
-## Suit-bound dash rig. Only the equipped kit is resident.
+## Suit-bound dash and combat rig. Only the equipped kit is resident.
 const STYLES := ["alabaster","ignition","aurum","gunmetal","voltage","tendril"]
 var hero
 var selected := -1
@@ -13,6 +13,10 @@ var roots: Array[int] = []
 var tips: Array[int] = []
 var trails
 var active := false
+var striking := false
+# Shared with combat so a swap can invalidate history before the next tick.
+var strike_points := PackedVector3Array()
+const STRIKES = preload("res://combat/arm_strikes.res")
 
 static func for_suit(tag: String) -> int:
 	match tag:
@@ -83,11 +87,13 @@ func select_style(id: int):
 		var state := GLTFState.new()
 		if doc.append_from_file("res://"+path, state) != OK:return
 		rig = doc.generate_scene(state) as Node3D
-	if not rig: return
+	if rig: _equip(rig,id)
+
+func _equip(rig: Node3D, id: int) -> void:
 	var anim := rig.get_node_or_null("AnimationPlayer") as AnimationPlayer
 	if not anim or not anim.has_animation("Guard") or not anim.has_animation("Reach"):
 		rig.free()
-		push_error("Missing accessory clips "+path)
+		push_error("Missing accessory clips "+STYLES[id])
 		return
 	if arms:
 		arms.hide()
@@ -103,6 +109,7 @@ func select_style(id: int):
 		roots.append(joints.find_bone(side + ("00" if id == 5 else "Socket")))
 		tips.append(joints.find_bone(side + ("20" if id == 5 else "Tip")))
 	animator = anim
+	animator.add_animation_library("combat",STRIKES)
 	animator.play("Guard")
 	animator.pause()
 	if not trails:
@@ -115,7 +122,7 @@ func _prime_draw() -> void:
 	if DisplayServer.get_name() == "headless":return
 	var token := generation
 	await get_tree().process_frame
-	if not is_inside_tree() or token != generation or active:return
+	if not is_inside_tree() or token != generation or active or striking:return
 	var view := get_viewport()
 	var camera := view.get_camera_3d()
 	if not camera:return
@@ -127,14 +134,63 @@ func _prime_draw() -> void:
 	global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * .00001),center)
 	arms.show()
 	await RenderingServer.frame_post_draw
-	if token == generation and not active:
+	if token == generation and not active and not striking:
 		reset_visual()
 		global_transform = Transform3D.IDENTITY
 
 func reset_visual():
+	end_strike()
+	if active: joints.reset_bone_poses()
 	active = false
 	if arms: arms.hide()
 	if trails: trails.clear()
+
+func strike_ready() -> bool:
+	return loaded() and not active and is_visible_in_tree() and hero.is_visible_in_tree() \
+		and roots.size() == 4 and not (-1 in roots or -1 in tips)
+
+func end_strike() -> void:
+	if not striking: return
+	striking = false
+	strike_points.clear()
+	arms.hide()
+	joints.reset_bone_poses()
+	trails.clear()
+
+func strike_reach(move: String) -> float:
+	return STRIKES.get_animation(STYLES[selected]+" "+move).get_meta("reach")
+
+func sample_strike(move: String, phase: float) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	if not strike_ready(): return points
+	if not striking:
+		# The previous dash may have left a different scale at every joint.
+		joints.reset_bone_poses()
+		trails.clear()
+		striking = true
+	animator.play("combat/"+STYLES[selected]+" "+move,0.)
+	animator.seek(clampf(phase,0.,1.),true)
+	animator.pause()
+	align_back()
+	# Traversal renders the interpolated body at the next idle tick. Use
+	# the current physics position and strike yaw even on catch-up ticks.
+	var heading: Vector3 = hero.training_heading
+	var frame: Basis = hero.global_basis.orthonormalized()
+	if not heading.is_zero_approx():
+		frame = Basis.looking_at(-heading,Vector3.UP)
+		var correction: Basis = frame*hero.global_basis.orthonormalized().inverse()
+		global_transform = Transform3D(correction*global_basis,
+			get_parent().global_position+correction*(global_position-hero.global_position))
+	# The sockets follow Spine2. Articulate out from them in strike space.
+	var turn := (global_basis.inverse()*frame).get_rotation_quaternion()
+	for socket in roots:
+		joints.set_bone_pose_rotation(socket,turn*joints.get_bone_pose_rotation(socket))
+	joints.force_update_all_bone_transforms()
+	arms.show()
+	for tip in tips:
+		points.append(joints.to_global(joints.get_bone_global_pose(tip).origin))
+	strike_points = points
+	return points
 
 static func shape_body(actor, t: float, vault: String = "forward"):
 	var tuck := 1.-smoothstep(.04,.24,t)
@@ -240,6 +296,7 @@ func _process(dt):
 	if t >= END or rider.grounded or rider.wall_run.active or rider.access.active() or not loaded():
 		if active: reset_visual()
 		return
+	end_strike()
 	var v: Vector3 = rider.velocity
 	var direction: Vector3 = rider.horizontal(v)
 	if direction.length_squared()<4.: direction = rider.look*2.

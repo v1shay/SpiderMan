@@ -96,6 +96,9 @@ const TAKES = {
 	"Wire boots": ["N6251", 0, 17, 0.46, 6, "RightFoot", 26, 1.0, 0.11, 8.0, "down"],
 	"Reel catch": ["N6253", 0, 17, 0.4, 6, "LeftHand", 18, 1.0, 0.055, 2.6, "light"],
 	"Swinging fist": ["N6254", 0, 10, 0.34, 6, "RightHand", 19, 1.0, 0.055, 2.6, "light"],
+	# Reuse the Swinging fist and Double palm cuts. Only the kit can hit.
+	"Arm cross": ["N6254", 0, 10, .37, 6, "", 30, 1.35, .12, 9., "heavy"],
+	"Arm smash": ["N3934", 0, 7, .56, 2, "", 32, 1.35, .13, 11., "down"],
 	"Barrage": ["Spin_In_Place", 3, 34, 1.75, 0, "", 0, 0., 0., 0., ""],
 	# The web arm thrown out straight, then the same take drawn back.
 	"Twip": ["spot_skill02", 53, 56.3, .19, 56, "LeftHand", 5, 0., .04, 5., "web"],

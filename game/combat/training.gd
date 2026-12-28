@@ -1,5 +1,6 @@
 extends Node3D
 ## Branch-only practice area. World geometry and the city's population are read-only.
+const ArmStrikes = preload("res://combat/arm_strikes.gd")
 const AirCombat = preload("res://combat/air_combat.gd")
 const Target = preload("res://combat/target.gd")
 const Links = preload("res://combat/links.gd")
@@ -53,6 +54,7 @@ var victim: Target
 var chain := 0
 var total := 0
 var combo_left := 0.
+var arm_strikes := ArmStrikes.new()
 var rotation_bank := Rotation.new()
 var last_strike := ""
 var link_target: Target
@@ -424,6 +426,7 @@ func leave() -> void:
 	body.camera.v_offset = 0.
 
 func _finish_move() -> void:
+	if move in ArmStrikes.PATTERNS: arm_strikes.clear()
 	body.combat_dodging = false
 	observed.clear()
 	if move == "Barrage":
@@ -449,6 +452,7 @@ func _break_line() -> void:
 	if move == "Yank" or place in AirCombat.TETHERED: _finish_move()
 
 func _drop_web() -> void:
+	if web in [Web.LINE, Web.PULLING] and move not in ArmStrikes.PATTERNS: arm_strikes.clear()
 	web_delta = Vector3.ZERO
 	cast_target = null
 	if tether: tether.release_pull()
@@ -465,6 +469,7 @@ func _break_combo() -> void:
 	caption = ""
 
 func cancel() -> void:
+	arm_strikes.clear()
 	_discard_dash()
 	dodge.clear_tap()
 	_finish_move()
@@ -605,6 +610,9 @@ func _physics_process(dt: float) -> void:
 	if not active:
 		if distance < ENTER: enter()
 		if not active: return
+	if (arm_strikes.kit != null or move in ArmStrikes.PATTERNS) and not arm_strikes.valid(body):
+		if move in ArmStrikes.PATTERNS or rhythm.charging: cancel()
+		else: arm_strikes.clear()
 	_update_opening(dt)
 	rhythm.tick(dt)
 	if rhythm.charging and not Input.is_key_pressed(KEY_R):
@@ -660,6 +668,23 @@ func _physics_process(dt: float) -> void:
 	elif pending and Time.get_ticks_msec() > queued_until: pending = 0
 	elif pending and _ready_for_next(false): _request()
 	_hold_stance(dt)
+	_arm_visuals(dt)
+
+# Raise as R approaches heavy charge. The grapple keeps the same grip
+# through the internal transitions into and out of Yank, until hand contact.
+func _arm_visuals(dt: float) -> void:
+	if move in ArmStrikes.PATTERNS: return
+	var grip := tether != null and ((place in AirCombat.TETHERED and not contact)
+		or (pending == KEY_R and (web == Web.LINE or (move == "Yank" and web == Web.PULLING)))
+		or (rhythm.charging and charging_on_line and branch_target == tether))
+	var lift := 0.
+	if (rhythm.charging and not branch and not charging_on_line and body.grounded
+			and is_instance_valid(branch_target) and not branch_target.dead):
+		var delta: Vector3 = branch_target.global_position-body.global_position
+		if delta.slide(Vector3.UP).length() <= 1.75 and absf(delta.y) <= .45 and not branch_target.downed():
+			lift = smoothstep(150.,float(Rhythm.HEAVY),float(Time.get_ticks_msec()-rhythm.pressed_at))
+	if grip or lift > 0. or arm_strikes.kit:
+		arm_strikes.display(body.get("harness"),lift,grip,dt)
 
 func _ready_for_next(melee := true) -> bool:
 	if move == "": return true
@@ -864,7 +889,12 @@ func _request() -> void:
 	var preferred := []
 	if victim and victim == previous_target and not victim.dead and combo_left > 0. and _clear_to(victim):
 		preferred = Links.preferred(last_strike, group, level)
-	move = rotation_bank.pick(group, level, Moves.pool(group, level), preferred)
+	if victim and not on_line and not queued_airborne and not queued_direction:
+		var harness = body.get("harness")
+		var equipped: bool = harness != null and harness.strike_ready()
+		if ArmStrikes.eligible(group, level, delta.slide(Vector3.UP).length(), equipped, body.grounded):
+			move = arm_strikes.choose(rotation_bank)
+	if not move: move = rotation_bank.pick(group, level, Moves.pool(group, level), preferred)
 	last_strike = move
 	var chosen_direction := direction if special or group in ["up","back","hook"] else 0
 	intent = Rhythm.key(chosen_direction, level, on_line)
@@ -892,8 +922,13 @@ func _set_beat(index: int) -> void:
 	limb = Moves.limb_of(move, mirrored, beat)
 	from_joint = limb.replace("Hand","ForeArm").replace("Foot","Leg")
 	impact = Moves.impact_time(move, beat)/rate
-	previous_tip = _joint(limb)
 	var clip: Animation = body.hero.player.get_animation(body.hero.player.current_animation)
+	if move in ArmStrikes.PATTERNS:
+		arm_strikes.start(body.harness,move)
+		tip_at = Moves.tip(body.hero,clip,"Spine2",impact*rate)
+		tip_at.z += body.harness.strike_reach(move)
+		return
+	previous_tip = _joint(limb)
 	var key := "tip%d" % beat
 	if not clip.has_meta(key): clip.set_meta(key, Moves.tip(body.hero, clip, limb, impact*rate))
 	tip_at = clip.get_meta(key)
@@ -979,6 +1014,9 @@ func _melee(dt: float) -> void:
 		return
 	if body.grounded and place not in ["juggle","catch"]: _brake(dt)
 	if victim and lunge_left > 0. and not contact and age - dt < impact: _lunge(dt)
+	if move in ArmStrikes.PATTERNS:
+		arm_strikes.step(self,dt)
+		return
 	var tip := _joint(limb)
 	if not contact and age >= impact - .035 and age - dt <= impact + .075:
 		var size := (.13 if limb.ends_with("Foot") else .10) + (.12 if easy else .07)
