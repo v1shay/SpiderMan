@@ -69,6 +69,7 @@ func run() -> void:
 	await _landed_rebounds()
 	await _grapples()
 	await _stalled_reels()
+	await _late_throw()
 	_reel_arrivals()
 	_contacts(henry)
 	_states(henry)
@@ -503,6 +504,36 @@ func _stalled_reels() -> void:
 		barrier.free()
 		floor_body.free()
 		roof.free()
+
+func _late_throw() -> void:
+	# A low obstacle holds the target outside the usual stun gap but
+	# inside throwing range. The pull expires during the throw's windup.
+	var roof = _link_roof()
+	if not roof: return
+	var player: LinkPlayer = roof.body
+	var target: Partner = roof.targets[0]
+	player.add_capsule()
+	player.hero.actor.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	target.mobile = true
+	target.position = roof.SITE + Vector3.BACK*5.2
+	var floor_body := _box(roof.SITE + Vector3.DOWN, Vector3(24.,2.,24.))
+	var barrier := _box(roof.SITE + Vector3(0.,.35,.79), Vector3(3.,.7,.2))
+	_held_line(roof)
+	roof._start_pull()
+	for tick in 180:
+		await physics_frame
+		if tick == 153:
+			var distance := player.position.distance_to(target.position)
+			check(target.pulled and distance > 1.1 and distance < 1.3, "light stalled in throwing range")
+			_press_r(roof, 45, KEY_A)
+		roof._physics_process(1./60.)
+		if tick == 153:
+			check(roof.place == "throw" and roof.rhythm.stamina == 95., "late throw starts once")
+		if target.hits: break
+	check(target.hits == 1, "reachable throw survives the pull timeout")
+	barrier.free()
+	floor_body.free()
+	roof.free()
 
 func _reel_arrivals() -> void:
 	for heavy in [false, true]:

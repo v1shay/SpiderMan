@@ -6,6 +6,7 @@ const HENRY = preload("res://combat/henry.scn")
 const WEB = preload("res://combat/silk.res")
 const WEB_TIME := 5.
 const HOLD := .95
+const REEL_REACH := 1.45
 # Shared, so the shaders compiled behind the opening survive leaving the roof.
 static var skin := _skin()
 static var patch := _silk()
@@ -320,8 +321,12 @@ func step(dt: float, player_pos: Vector3) -> void:
 		var gap := maxf(0., to_player.length() - HOLD)
 		velocity = to_player.normalized() * minf(minf(26., 9.+pull_age*90.), gap/dt)
 		rotation.y = atan2(to_player.x, to_player.z)
-		if gap < .06: stun()
-		elif pull_age > 2.6: release_pull()
+		# A low obstacle can stop the pull inside striking distance.
+		# Keep a throw already winding up valid when the reel expires.
+		if gap < .06 or (pull_age > 2.6 and to_player.length() < REEL_REACH):
+			stun()
+		elif pull_age > 2.6:
+			release_pull()
 	else:
 		var drag := 15. if grounded else 2.
 		if not _striding():

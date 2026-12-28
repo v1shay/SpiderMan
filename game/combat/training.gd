@@ -1221,7 +1221,7 @@ func _start_pull() -> void:
 	if not tether.heavy: tether.begin_pull()
 
 func _in_reel_reach() -> bool:
-	return tether.global_position.distance_to(body.global_position) < 1.45
+	return tether.global_position.distance_to(body.global_position) < Target.REEL_REACH
 
 func _valid_tether() -> bool:
 	if not tether or tether != cast_target or tether.dead or tether.bound > 0. or tether.mark <= 0.: return false
