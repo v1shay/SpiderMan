@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --path game --script "$PWD/tools/combat_test.gd"
 const Dodge = preload("res://combat/dodge.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
+const Rotation = preload("res://combat/rotation.gd")
 const Moves = preload("res://combat/moves.gd")
 const Target = preload("res://combat/target.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
@@ -54,7 +55,11 @@ func run() -> void:
 	_hitbox(henry)
 	_opening()
 	_rhythm()
+	_studio_bank()
+	await _warm_takes()
 	_pools()
+	_rotation_session()
+	_studio_beats()
 	_links()
 	_contacts(henry)
 	_states(henry)
@@ -319,8 +324,10 @@ func _link_gates() -> void:
 	check(roof.move == "Cross" and roof._ready_for_next() and not roof._can_dodge(), "only melee takes the early cancel")
 	for tick in 5: roof._physics_process(.01)
 	check(roof._can_dodge(), "original dodge window")
-	roof.cancel()
-	roof.rhythm = Rhythm.new()
+	roof.free()
+
+	roof = _link_roof()
+	if not roof: return
 	roof.tether = roof.targets[0]
 	roof.tether.position = roof.body.position + Vector3.BACK*4.
 	roof._start_pull()
@@ -353,7 +360,8 @@ func _buffered_strikes() -> void:
 	for scenario in ["link", "cancel", "exhausted", "expired", "whiff"]:
 		var roof = _link_roof()
 		if not roof: return
-		roof.rotations.ground2 = Moves.pool("close",2).find("Triple wheel")
+		for pick in 3:
+			roof.rotation_bank.pick("close", 2, Moves.pool("close", 2), [])
 		_press_r(roof, 340)
 		roof._physics_process(.01)
 		check(roof.move == "Triple wheel" and roof.rhythm.stamina == 82., "one heavy start")
@@ -387,6 +395,7 @@ func _buffered_strikes() -> void:
 				starts += 1
 				check(partner.hits == 3 and is_equal_approx(elapsed,.34), "Triple wheel completes before link at %.2f" % elapsed)
 				check(roof.previous_tip.is_equal_approx(roof._joint(roof.limb)), "seed new limb")
+		check(roof.rotation_bank.turn == 4+starts, "no rotation on rejected input")
 		if scenario == "link":
 			check(starts == 1 and roof.rhythm.stamina == 95. and not idle_between and not roof.pending, "one buffered light")
 		else:
@@ -399,6 +408,11 @@ func _link_routes() -> void:
 	for scenario in ["neutral", "direction", "interrupted", "expired", "different", "intercepted"]:
 		var roof = _link_roof()
 		if not roof: return
+		# Make Drive the default medium. A confirmed link should still
+		# prefer Body one-two once it is outside the eight-source window.
+		for option in ["Body one-two", "Quick lead", "Low jab", "Straight",
+				"Toe strike", "Snap kick", "Lead snap", "Flash punch"]:
+			roof.rotation_bank.pick("close", 0, [option], [])
 		_press_r(roof)
 		roof._physics_process(.01)
 		if scenario == "intercepted":
@@ -411,7 +425,6 @@ func _link_routes() -> void:
 		if scenario == "intercepted":
 			check(roof.victim == roof.targets[1] and roof.targets[0].hits == 1, "second body intercepts opener")
 			roof.targets[1].position += Vector3.RIGHT*6.
-		roof.rotations.ground1 = 1
 		if scenario == "interrupted": roof.cancel()
 		if scenario == "expired":
 			for tick in 130: roof._physics_process(.01)
@@ -424,7 +437,7 @@ func _link_routes() -> void:
 			roof._physics_process(.01)
 			if roof.move != "Cross": break
 		if scenario == "neutral":
-			check(roof.move == "Body one-two" and roof.rhythm.stamina == 85., "confirmed preference before cursor")
+			check(roof.move == "Body one-two" and roof.rhythm.stamina == 85., "confirmed preference before older cuts")
 			for tick in 50:
 				roof._physics_process(.01)
 				if roof.chain == 3: break
@@ -441,6 +454,67 @@ func _link_routes() -> void:
 			check(roof.move == "Drive", "clear preference on "+scenario)
 		roof.free()
 
+# Use real input and hitstop. A second contact that passes against Guard
+# in isolation can still miss a partner bent over by the opening hit.
+func _studio_beats() -> void:
+	for row in [["Inverted pair", "close", 340, 0], ["Rolling chop", "close", 180, 0],
+			["Floor wheel", "close", 540, 0], ["Rake and return", "up", 180, KEY_W],
+			["Descending cross", "close", 540, 0], ["Dive and kick", "back", 340, KEY_S]]:
+		for easy in [true, false]:
+			var roof = _link_roof()
+			if not roof: return
+			roof.easy = easy
+			var tier := Rhythm.tier(row[2])
+			var pool := Moves.pool(row[1], tier)
+			for i in pool.find(row[0]):
+				roof.rotation_bank.pick(row[1], tier, pool, [])
+			_press_r(roof, row[2], row[3])
+			roof._physics_process(1./60.)
+			check(roof.move == row[0], "selected "+row[0])
+			for tick in 120:
+				roof._physics_process(1./60.)
+				if not roof.move: break
+			check(roof.targets[0].hits == Moves.hit_count(row[0]), "all live beats of "+row[0])
+			roof.free()
+
+func _studio_bank() -> void:
+	var path := ProjectSettings.globalize_path("res://").path_join("../tools/combat/extra_takes.json")
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var hashes := {}
+	for row in manifest.takes:
+		var id: String = row.motion_id
+		var clip := Moves.STUDIO.get_animation(id)
+		check(clip != null and Moves.source_id(row.name) == id, "Studio source "+id)
+		if not clip: continue
+		for key in ["motion_id", "source", "sha256", "first", "last"]:
+			check(clip.get_meta(key) == row[key], id+" baked "+key)
+		check(row.sha256.length() == 64 and not hashes.has(row.sha256), id+" unique CDN digest")
+		hashes[row.sha256] = true
+		var take: Array = Moves.TAKES[row.name]
+		check(take[1] == 0 and take[2] == row.last-row.first and is_equal_approx(take[3], row.seconds), id+" cut")
+		check(take[6] == row.damage and take[10] == row.finish, id+" damage and reaction")
+		check(Moves.hit_count(row.name) == row.beats.size(), id+" all authored beats")
+		for beat in row.beats.size():
+			var at: float = (row.beats[beat][0]-row.first)*row.seconds/(row.last-row.first)
+			check(is_equal_approx(at, Moves.impact_time(row.name, beat)) and Moves.limb_of(row.name, false, beat) == row.beats[beat][1], id+" beat offset")
+		for pair in row.groups:
+			var group: String = "close" if pair[0] == "ground" else pair[0]
+			check(row.name in Moves.pool(group, pair[1]), id+" registered "+group)
+	check(hashes.size() == Moves.STUDIO.get_animation_list().size(), "only approved spans")
+
+func _warm_takes() -> void:
+	var roof = _link_roof()
+	if not roof: return
+	var start := Engine.get_process_frames()
+	await roof._warm_takes()
+	var elapsed := Engine.get_process_frames()-start
+	var prepared: AnimationLibrary = roof.body.hero.prepared
+	for move in Moves.TAKES:
+		check(prepared.has_animation("training_"+move.replace(" ", "_")), move+" prepared")
+	print("Warm takes ", prepared.get_animation_list().size(), " in ", elapsed, " frames")
+	check(elapsed <= ceili(Moves.TAKES.size()/2.), "batch warm takes")
+	roof.free()
+
 func _pools() -> void:
 	var playable := {}
 	var hashes := {}
@@ -451,39 +525,122 @@ func _pools() -> void:
 		check(digest.length() == 64 and not hashes.has(digest), source+" has a distinct FBX")
 		hashes[digest] = true
 	check(hashes.size() >= 23, "All 23 additional FBX takes are present")
+	var sources := {}
+	var additions := {}
 	for place in Moves.SETS:
+		var repeats := []
 		for level in 4:
-			var pool: Array = Moves.pool(place, level)
-			if place in ["close","mid","far"]:
-				var unique := {}
-				for name in pool: unique[Moves.TAKES[name][0]] = true
-				check(unique.size() >= [20,24,28,32][level], "%s level %d has %d sources" % [place,level,unique.size()])
-			var last := ""
+			var pool := Moves.pool(place, level)
+			var unique := {}
+			for name in pool:
+				var id := Moves.source_id(name)
+				unique[id] = true
+				sources[id] = true
+				if Moves.STUDIO.has_animation(Moves.TAKES[name][0]): additions[id] = true
+			var floor_count := 6 if place in Moves.DIRECTIONS.values() else 3
+			if place in ["close","mid","far"]: floor_count = [20,24,28,32][level]
+			check(unique.size() >= floor_count, "%s level %d has %d sources" % [place,level,unique.size()])
+			var rotation := Rotation.new(7)
 			var seen := {}
-			for press in pool.size()*2:
-				var move := Moves.strike(place, level, press, last)
+			var cycle := {}
+			var last := ""
+			var first_repeat := 0
+			for press in unique.size()*maxi(4, pool.size()-unique.size()+1):
+				# A preferred cut cannot monopolize a source with several edits.
+				var move := rotation.pick(place, level, pool, [pool[0]])
+				var id := Moves.source_id(move)
 				check(move in pool and Moves.TAKES[move][6] > 0, "%s has %s" % [place, move])
-				check(pool.size() == 1 or move != last, "%s repeats %s" % [place, move])
+				check(unique.size() == 1 or id != last, "%s repeats %s" % [place, move])
+				if first_repeat == 0 and cycle.has(id): first_repeat = press+1
+				if cycle.size() == unique.size(): cycle.clear()
+				check(not cycle.has(id), "%s exhausts sources before recycling %s" % [place, id])
+				cycle[id] = true
 				seen[move] = true
 				playable[move] = true
-				last = move
-			check(seen.size() == pool.size(), place + " plays its whole pool")
+				last = id
+			check(first_repeat == unique.size()+1, "first repeat in "+place)
+			repeats.append(first_repeat)
+			check(seen.size() == pool.size(), place+" has no starved cuts")
+		print("First repeated source (1-based) ", place, " ", repeats)
+	print("Playable ", playable.size(), " moves, ", sources.size(), " sources, ", additions.size(), " new")
+	check(sources.size()-additions.size() >= 53 and playable.size()-additions.size() >= 62, "original sources and edits")
+	check(additions.size() >= 16 and sources.size() >= 69 and Moves.FOLLOW_UPS.size() >= 15, "playable expansion")
+	check(Moves.source_id("Cross") == Moves.source_id("Cross jab"), "one take")
 	for name in Moves.TAKES:
 		if Moves.TAKES[name][6] and name != "Twip":
 			check(playable.has(name), name+" can be selected in play")
-	check(Moves.FOLLOW_UPS.size() >= 11, "At least eleven multi-contact attacks")
 	for name in Moves.FOLLOW_UPS:
 		var count := Moves.hit_count(name)
 		check(absf(Moves.beat_power(name, 32)*count-40.) <= count*.5, name+" shares one damage budget")
 	for key in Moves.DIRECTIONS:
 		for level in 4:
-			var first: String = Moves.pool(Moves.DIRECTIONS[key], level)[0]
+			var first := Rotation.new(7).pick(Moves.DIRECTIONS[key], level, Moves.pool(Moves.DIRECTIONS[key], level), [])
 			check(Moves.hit_count(first) >= 2, "Directional combo opener "+first)
 		check(Moves.family("close",key) == Moves.DIRECTIONS[key], "Direction %s" % key)
 		check(Moves.family("juggle",key) == "juggle", "Aerial context takes priority")
 	check(Moves.spot(1., 0., false, false) == "close" and Moves.spot(2., 0., false, false) == "mid" and Moves.spot(3.5, 0., false, false) == "far", "Distance bands")
 	check(Moves.spot(1., 1., true, true) == "below" and Moves.spot(1., 0., true, false) == "behind" and Moves.spot(1., 0., false, true) == "side", "Angles")
 	check(Moves.damage(20, 0., false, 1.5) == 30 and Moves.damage(25, 100., true) == 58 and Moves.damage(25, -9., false) == 25, "Damage")
+
+func _rotation_session() -> void:
+	var roof = _link_roof()
+	if not roof: return
+	roof.rotation_bank = Rotation.new(7)
+	var pair := ["Cross", "Drive"]
+	var before: String = roof.rotation_bank.pick("close", 0, pair, [])
+	roof._clear_crew()
+	check(roof.rotation_bank.pick("mid", 0, pair, [before]) != before, "crew and range retain progress")
+	check(roof.rotation_bank.pick("down", 0, ["Drive"], []) == "Drive", "singleton fallback")
+	var selector := Rotation.new(7)
+	check(selector.pick("up", 2, pair, []) == "Cross", "authored opener")
+	selector.pick("catch", 0, ["Drive"], [])
+	check(selector.pick("up", 3, pair, []) == "Cross", "defer sole unused repeat")
+	check(selector.pick("up", 2, pair, []) == "Drive", "heavy/full keep deferred source")
+	for group in ["close","mid","far"]:
+		selector.pick(group, 1, ["Drive", "Body one-two", "Side kick"], [])
+	check(selector.buckets.ground1.used.size() == 3, "one ground bucket across range")
+	var contexts := ["close","hook","up","juggle","catch","back","down","pull","zip","swing","above","below","side","behind"]
+	roof.rotation_bank = Rotation.new(7)
+	var history := PackedStringArray()
+	var seen := {}
+	var seen_moves := {}
+	var legal_moves := {}
+	var last := ""
+	var repeats := 0
+	var first_source := 0
+	var repeated_window := ""
+	var first_sequence := 0
+	var sources := {}
+	for i in 1800:
+		if i and i%60 == 0: roof._clear_crew()
+		var group: String = contexts[i%contexts.size()]
+		var level := floori(float(i)/contexts.size())%4
+		var pool := Moves.pool(group, level)
+		for option in pool: legal_moves[option] = true
+		var move: String = roof.rotation_bank.pick(group, level, pool, Links.preferred(last, group, level))
+		var id := Moves.source_id(move)
+		check(move in pool, "legal mixed selection")
+		if last and Moves.source_id(last) == id: repeats += 1
+		if not first_source and sources.has(id): first_source = i+1
+		sources[id] = true
+		seen_moves[move] = true
+		last = move
+		history.append(id)
+		if history.size() == 4:
+			var sequence := ",".join(history)
+			if not first_sequence and seen.has(sequence):
+				first_sequence = i+1
+				repeated_window = sequence
+			seen[sequence] = true
+			history.remove_at(0)
+	print("Mixed 1800 draws: ", seen_moves.size(), " moves, first repeated source ", first_source,
+		", first repeated sequence ends at ", first_sequence, " (", repeated_window, "), adjacent repeats ", repeats,
+		", unique windows ", seen.size(), "/1797 = ", seen.size()/1797.)
+	check(repeats == 0 and seen.size()/1797. >= .95, "mixed session")
+	check(seen_moves.size() == legal_moves.size(), "no starved cuts")
+	for i in 64: roof.rotation_bank.pick("close", 0, Moves.pool("close", 0), [])
+	check(roof.rotation_bank.windows.size() == 1800 and roof.rotation_bank.sequences.size() <= 1800, "bounded sequence history")
+	roof.free()
 
 func _dodges(striker: Striker) -> void:
 	var input := Dodge.new()

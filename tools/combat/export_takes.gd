@@ -20,10 +20,19 @@ func _initialize():
 	call_deferred('run')
 func run():
 	var lib=AnimationLibrary.new();var out={}
-	for path in DirAccess.get_files_at("/tmp/nyc-combat-lab/glb"):
+	export_glbs("/tmp/nyc-combat-lab/glb", lib, out)
+	var f=FileAccess.open("clips.json",FileAccess.WRITE);f.store_string(JSON.stringify(out));f.close()
+	print(ResourceSaver.save(lib,"res://all.res",ResourceSaver.FLAG_COMPRESS)," clips ",out.size())
+	quit()
+
+# The Motion Studio baker uses the same skin bind transforms as the original
+# hero banks, directly from the source models in combat-clips.
+func export_glbs(folder: String, lib: AnimationLibrary, out: Dictionary, models := {}):
+	for path in DirAccess.get_files_at(folder):
+		if not models.is_empty() and not models.has(path): continue
 		var pack={"spider-gwen-across-the-spider-verse.glb":"gwen","spider-man-homemade-suit-homecoming.glb":"homemade","spider-man-pavitr-prabhakar.glb":"pavitr","the-spot-across-the-spider-verse.glb":"spot"}[path]
 		var g=GLTFDocument.new();var st=GLTFState.new()
-		g.append_from_file("/tmp/nyc-combat-lab/glb/"+path,st)
+		g.append_from_file(folder.path_join(path),st)
 		var model=g.generate_scene(st);root.add_child(model)
 		var rig:Skeleton3D=model.find_children("*","Skeleton3D",true,false)[0]
 		var player:AnimationPlayer=model.find_children("*","AnimationPlayer",true,false)[0]
@@ -87,6 +96,3 @@ func run():
 			lib.add_animation(pack+"_"+nm.replace("-","_"),clip)
 			out[pack+"_"+nm.replace("-","_")]=frames
 		model.free()
-	var f=FileAccess.open("clips.json",FileAccess.WRITE);f.store_string(JSON.stringify(out));f.close()
-	print(ResourceSaver.save(lib,"res://all.res",ResourceSaver.FLAG_COMPRESS)," clips ",out.size())
-	quit()

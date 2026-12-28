@@ -3,6 +3,7 @@ extends RefCounted
 ## existing rig adapter fits the selected keys to each suit. See SOURCES.txt.
 const Motion = preload("res://venom_motion.gd")
 const Dodge = preload("res://combat/dodge.gd")
+const STUDIO = preload("res://combat/strikes_extra.res")
 const STRIKES = preload("res://combat/strikes.res")
 const TECHNIQUE = preload("res://combat/technique.res")
 const BANK = preload("res://combat/moves.res")
@@ -72,6 +73,29 @@ const TAKES = {
 	"Drive hook": ["spot_atk01", 1, 19, 0.5, 5.0, "RightHand", 25, 1.0, 0.085, 5.0, "heavy"],
 	"Double hook": ["spot_skill02", 2, 30, 0.62, 7.0, "RightHand", 24, 1.0, 0.085, 5.0, "heavy"],
 	"Wheel pair": ["gwen_skill03_02", 19, 50, 0.68, 26.0, "LeftFoot", 28, 1.0, 0.11, 8.0, "down"],
+	# Studio spans are baked from frame zero of the cut.
+	"High snap": ["N3867", 0, 9, 0.32, 5, "LeftFoot", 17, 1.0, 0.055, 2.6, "light"],
+	"Inverted pair": ["N3876", 0, 30, 0.84, 6, "RightHand", 26, 1.0, 0.1, 1.8, "launch"],
+	"Rolling chop": ["N3880", 0, 13, 0.5, 4, "RightHand", 21, 1.0, 0.085, 5.0, "heavy"],
+	"Turning palm": ["N3883", 0, 10, 0.36, 6, "RightHand", 21, 1.0, 0.085, 5.0, "heavy"],
+	"Falling palm": ["N3884", 0, 14, 0.39, 7, "LeftHand", 19, 1.0, 0.055, 2.6, "light"],
+	"Floor wheel": ["N3886", 0, 19, 0.79, 5, "RightFoot", 31, 1.0, 0.11, 8.0, "down"],
+	"Rake and return": ["N3926", 0, 15, 0.56, 5, "LeftHand", 23, 1.0, 0.085, 5.0, "heavy"],
+	"Plunge": ["N3927", 0, 10, 0.38, 3, "RightHand", 25, 1.0, 0.11, 8.0, "down"],
+	"Spring kick": ["N3929", 0, 7, 0.35, 4, "LeftFoot", 23, 1.0, 0.1, 1.8, "launch"],
+	"Vaulting fist": ["N3933", 0, 11, 0.41, 4, "LeftHand", 24, 1.0, 0.1, 1.8, "launch"],
+	"Double palm": ["N3934", 0, 7, 0.45, 2, "RightHand", 23, 1.0, 0.11, 8.0, "down"],
+	"Descending cross": ["N3939", 0, 10, 0.51, 2, "LeftHand", 29, 1.0, 0.11, 8.0, "down"],
+	"Somersault heel": ["N3945", 0, 7, 0.31, 6, "RightFoot", 28, 1.0, 0.1, 1.8, "launch"],
+	"Anvil": ["N3984", 0, 7, 0.45, 1, "RightHand", 30, 1.0, 0.11, 8.0, "down"],
+	"Body check": ["N3988", 0, 11, 0.33, 4, "RightHand", 16, 1.0, 0.055, 2.6, "light"],
+	"Skimming hook": ["N3989", 0, 8, 0.3, 3, "RightHand", 18, 1.0, 0.055, 2.6, "light"],
+	"Dive and kick": ["N6224", 0, 20, 0.63, 3, "RightHand", 28, 1.0, 0.11, 8.0, "down"],
+	"Wire drive": ["N6241", 0, 16, 0.44, 7, "RightHand", 25, 1.0, 0.085, 5.0, "heavy"],
+	"Floor press": ["N6244", 0, 12, 0.4, 6, "LeftHand", 20, 1.0, 0.11, 8.0, "down"],
+	"Wire boots": ["N6251", 0, 17, 0.46, 6, "RightFoot", 26, 1.0, 0.11, 8.0, "down"],
+	"Reel catch": ["N6253", 0, 17, 0.4, 6, "LeftHand", 18, 1.0, 0.055, 2.6, "light"],
+	"Swinging fist": ["N6254", 0, 10, 0.34, 6, "RightHand", 19, 1.0, 0.055, 2.6, "light"],
 	"Barrage": ["Spin_In_Place", 3, 34, 1.75, 0, "", 0, 0., 0., 0., ""],
 	# The web arm thrown out straight, then the same take drawn back.
 	"Twip": ["spot_skill02", 53, 56.3, .19, 56, "LeftHand", 5, 0., .04, 5., "web"],
@@ -86,6 +110,12 @@ const TAKES = {
 }
 # Each follow-up is another contact in the same unbroken source animation.
 const FOLLOW_UPS = {
+	"Inverted pair": [[26, "LeftHand"]],
+	"Rolling chop": [[7, "LeftHand"]],
+	"Floor wheel": [[8, "LeftFoot"], [10, "RightFoot"], [13, "LeftFoot"]],
+	"Rake and return": [[13, "LeftHand"]],
+	"Descending cross": [[4, "RightHand"]],
+	"Dive and kick": [[14, "RightFoot"]],
 	"Triple wheel": [[104.0, "LeftFoot"], [113.0, "RightFoot"]],
 	"Scissor pair": [[28.0, "LeftFoot"]],
 	"Body one-two": [[20.0, "RightHand"]],
@@ -101,30 +131,36 @@ const FOLLOW_UPS = {
 # Ground attacks rotate across distance bands. Context rows with three
 # entries share their heavy animation choices with full charge.
 const GROUND = [
-	["Cross", "Lead snap", "Snap kick", "Quick lead", "Straight", "Flash punch", "Low jab", "Gut hook", "Front thrust", "Short hook", "Toe strike", "Drive", "Inside crescent", "Long cross", "Hook", "Outside crescent", "Body one-two", "Heel thrust", "High kick", "Diving fist"],
-	["Body one-two", "Drive", "Side kick", "Double hook", "High hammer", "Kick and palm", "Gut hook", "Power hook", "Turning crescent", "Cross jab", "Roundhouse", "Front thrust", "Long cross", "High kick", "Split kicks", "Short hook", "Heel thrust", "Armada", "Inside crescent", "Cartwheel kick", "Power roundhouse", "Scissor pair", "Compass kick", "Push kick"],
-	["Drive hook", "Armada", "Power hook", "Triple wheel", "Palm slam", "Turning heel", "Double hook", "Overhead heel", "Roundhouse", "High hammer", "Double spin", "Side kick", "Kick and palm", "Drop hammer", "Push kick", "Power roundhouse", "Scissor pair", "Turning crescent", "High kick", "Ground hammer", "Cartwheel kick", "Wheel pair", "Reverse compass", "Drop kick", "Split kicks", "Compass kick", "Heel thrust", "Flurry"],
-	["Flurry", "Turning heel", "Wheel pair", "Palm slam", "Triple wheel", "Intercept", "Drop hammer", "Double spin", "Haymaker", "Ground hammer", "Power roundhouse", "Kick and palm", "Power hook", "Overhead heel", "Scissor pair", "Drop kick", "Push kick", "Cartwheel kick", "Double hook", "Side kick", "High hammer", "Armada", "Split kicks", "Reverse compass", "High kick", "Turning crescent", "Roundhouse", "Compass kick", "Heel thrust", "Body one-two", "Flying kick", "Cross jab"],
+	["Cross", "Lead snap", "Snap kick", "Quick lead", "Straight", "Flash punch", "Low jab", "Gut hook", "Front thrust", "Short hook", "Toe strike", "Drive", "Inside crescent", "Long cross", "Hook", "Outside crescent", "Body one-two", "Heel thrust", "High kick", "Diving fist", "High snap", "Body check", "Skimming hook", "Reel catch"],
+	["Body one-two", "Drive", "Side kick", "Double hook", "High hammer", "Kick and palm", "Gut hook", "Power hook", "Turning crescent", "Cross jab", "Roundhouse", "Front thrust", "Long cross", "High kick", "Split kicks", "Short hook", "Heel thrust", "Armada", "Inside crescent", "Cartwheel kick", "Power roundhouse", "Scissor pair", "Compass kick", "Push kick", "Rolling chop", "Turning palm"],
+	["Drive hook", "Armada", "Power hook", "Triple wheel", "Palm slam", "Turning heel", "Double hook", "Overhead heel", "Roundhouse", "High hammer", "Double spin", "Side kick", "Kick and palm", "Drop hammer", "Push kick", "Power roundhouse", "Scissor pair", "Turning crescent", "High kick", "Ground hammer", "Cartwheel kick", "Wheel pair", "Reverse compass", "Drop kick", "Split kicks", "Compass kick", "Heel thrust", "Flurry", "Inverted pair", "Wire drive"],
+	["Flurry", "Turning heel", "Wheel pair", "Palm slam", "Triple wheel", "Intercept", "Drop hammer", "Double spin", "Haymaker", "Ground hammer", "Power roundhouse", "Kick and palm", "Power hook", "Overhead heel", "Scissor pair", "Drop kick", "Push kick", "Cartwheel kick", "Double hook", "Side kick", "High hammer", "Armada", "Split kicks", "Reverse compass", "High kick", "Turning crescent", "Roundhouse", "Compass kick", "Heel thrust", "Body one-two", "Flying kick", "Cross jab", "Floor wheel", "Descending cross"],
 ]
 const SETS = {
 	"close": GROUND, "mid": GROUND, "far": GROUND,
-	"behind": [["Body one-two", "Low jab", "Straight"], ["Drive hook", "Body hook", "Roundhouse"], ["Flurry", "Windmill", "Haymaker"]],
-	"side": [["Cross jab", "Short hook", "Hook"], ["Scissor pair", "Roundhouse", "Body hook", "Side kick"], ["Wheel pair", "Cartwheel kick", "Windmill"]],
-	"above": [["Axe kick"], ["Swing kick", "Axe kick"], ["Axe kick", "Palm slam"]],
-	"below": [["Rising blow"], ["Rising kick", "Uppercut"], ["Leaping uppercut", "Rising kick"]],
-	"swing": [["Swing kick", "Intercept"], ["Flying kick", "Swing kick"], ["Intercept", "Flying kick"]],
-	"juggle": [["Rising blow", "Flip kick"], ["Flip kick", "Rising kick"], ["Rising kick", "Flip kick"]],
-	"catch": [["Cross jab", "Straight", "Jab"], ["Body one-two", "Drive", "Push kick"], ["Drive hook", "Haymaker", "Power hook"]],
-	"down": [["Sweep"], ["Leg sweep", "Sweep"], ["Palm slam"]],
-	"pull": [["Cross jab", "Low jab"], ["Body one-two", "Drive", "Body hook"], ["Flurry", "Haymaker", "Palm slam"]],
-	"zip": [["Split kicks", "Intercept", "Swing kick"], ["Scissor pair", "Swing kick", "Flying kick"], ["Wheel pair", "Intercept", "Flying kick"]],
-	"up": [["Cross jab", "Uppercut", "Rising blow"], ["Drive hook", "Rising kick", "Uppercut", "Rising blow"], ["Flurry", "Leaping uppercut", "Rising kick"]],
-	"hook": [["Body one-two", "Hook", "Body hook", "Short hook"], ["Double hook", "Body hook", "Short hook", "Hook", "Power hook", "Cartwheel kick"], ["Double spin", "Cartwheel kick", "Power hook", "Haymaker"]],
-	"back": [["Split kicks", "Push kick", "Sweep"], ["Kick and palm", "Sweep", "Side kick", "Leg sweep", "Push kick", "Roundhouse"], ["Triple wheel", "Side kick", "Windmill", "Push kick"]],
+	"behind": [["Body one-two", "Low jab", "Straight", "Turning palm", "Falling palm", "Body check"], ["Drive hook", "Body hook", "Roundhouse", "Rake and return", "Swinging fist"], ["Flurry", "Windmill", "Haymaker", "Skimming hook", "Wire drive"]],
+	"side": [["Cross jab", "Short hook", "Hook", "Rolling chop", "Body check"], ["Scissor pair", "Roundhouse", "Body hook", "Side kick", "Turning palm", "Rake and return"], ["Wheel pair", "Cartwheel kick", "Windmill", "Floor wheel", "Skimming hook"]],
+	"above": [["Axe kick", "Falling palm", "Dive and kick"], ["Swing kick", "Axe kick", "Plunge", "Double palm"], ["Axe kick", "Palm slam", "Descending cross", "Anvil", "Dive and kick"]],
+	"below": [["Rising blow", "High snap", "Vaulting fist"], ["Rising kick", "Uppercut", "Spring kick", "Somersault heel"], ["Leaping uppercut", "Rising kick", "Inverted pair", "Vaulting fist", "Somersault heel"]],
+	"swing": [["Swing kick", "Intercept", "High snap", "Falling palm", "Wire boots", "Swinging fist"], ["Flying kick", "Swing kick", "Spring kick", "Dive and kick", "Swinging fist"], ["Intercept", "Flying kick", "Descending cross", "Somersault heel", "Wire drive"]],
+	"juggle": [["Rising blow", "Flip kick", "High snap", "Vaulting fist"], ["Flip kick", "Rising kick", "Inverted pair", "Rake and return", "Spring kick"], ["Rising kick", "Flip kick", "Somersault heel", "Dive and kick"]],
+	"catch": [["Cross jab", "Straight", "Jab", "Falling palm", "Body check", "Reel catch"], ["Body one-two", "Drive", "Push kick", "Rolling chop", "Plunge"], ["Drive hook", "Haymaker", "Power hook", "Double palm", "Anvil"]],
+	"down": [["Sweep", "Double palm", "Floor press", "Wire boots"], ["Leg sweep", "Sweep", "Plunge", "Floor press", "Wire boots"], ["Palm slam", "Double palm", "Anvil", "Floor press"]],
+	"pull": [["Cross jab", "Low jab", "Turning palm", "Body check", "Reel catch"], ["Body one-two", "Drive", "Body hook", "Rolling chop", "Reel catch"], ["Flurry", "Haymaker", "Palm slam", "Floor wheel", "Skimming hook", "Wire drive"]],
+	"zip": [["Split kicks", "Intercept", "Swing kick", "Turning palm", "Wire boots", "Swinging fist"], ["Scissor pair", "Swing kick", "Flying kick", "Spring kick", "Wire drive", "Wire boots"], ["Wheel pair", "Intercept", "Flying kick", "Dive and kick", "Wire drive", "Wire boots"]],
+	"up": [["Cross jab", "Uppercut", "Rising blow", "High snap", "Vaulting fist", "Reel catch"], ["Drive hook", "Rising kick", "Uppercut", "Rising blow", "Rake and return", "Spring kick", "Swinging fist"], ["Flurry", "Leaping uppercut", "Rising kick", "Inverted pair", "Vaulting fist", "Somersault heel"]],
+	"hook": [["Body one-two", "Hook", "Body hook", "Short hook", "Rolling chop", "Body check", "Skimming hook"], ["Double hook", "Body hook", "Short hook", "Hook", "Power hook", "Cartwheel kick", "Turning palm", "Rake and return", "Reel catch"], ["Double spin", "Cartwheel kick", "Power hook", "Haymaker", "Inverted pair", "Floor wheel", "Skimming hook", "Wire drive"]],
+	"back": [["Split kicks", "Push kick", "Sweep", "Rolling chop", "Falling palm", "Body check"], ["Kick and palm", "Sweep", "Side kick", "Leg sweep", "Push kick", "Roundhouse", "Plunge", "Wire boots"], ["Triple wheel", "Side kick", "Windmill", "Push kick", "Floor wheel", "Descending cross", "Dive and kick"]],
 }
 const DIRECTIONS = {KEY_W:"up", KEY_A:"hook", KEY_D:"hook", KEY_S:"back"}
 
+# Each original take key is a source, even for alternate edits. The Studio
+# bank stores only one representative per audited family under its N ID.
+static func source_id(move: String) -> String:
+	return TAKES[move][0]
+
 static func source(take: Array) -> Animation:
+	if STUDIO.has_animation(take[0]): return STUDIO.get_animation(take[0])
 	if STRIKES.has_animation(take[0]): return STRIKES.get_animation(take[0])
 	if TECHNIQUE.has_animation(take[0]): return TECHNIQUE.get_animation(take[0])
 	return (EXTRA if EXTRA.has_animation(take[0]) else BANK).get_animation(take[0])

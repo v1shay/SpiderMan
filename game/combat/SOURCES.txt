@@ -54,3 +54,20 @@ strikes.res
   Six clips from the credited Kabiidev models above (CC BY 4.0), retargeted
   and stripped of horizontal travel. See tools/combat/bake_strikes.gd.
   Frame windows, impact limbs and follow-up hits are in moves.gd.
+
+strikes_extra.res
+  22 additional spans selected in SMV2 Motion Studio from the project's
+  animations-v2 release. Source IDs, archive paths, SHA-256 digests, original
+  frames, retiming, contacts and groups are in tools/combat/extra_takes.json.
+  See tools/combat/bake_extra.gd and tasks/rooftop-animations.md.
+  https://smv2-motion-studio.v1shay.chatgpt.site/
+  https://github.com/v1shay/spiderCDN/releases/tag/animations-v2
+  16 takes from Spider-Gwen, Homemade Suit and The Spot by Kabiidev,
+  https://sketchfab.com/kabiidev, CC BY 4.0
+  https://creativecommons.org/licenses/by/4.0/
+  Fitted from the corresponding project GLBs to the shared neutral skeleton.
+  Six project gameplay clips from Rig Clips/Gameplay/venom_gameplay
+  (JumpAttackDesc, SuperWireAttack, WallAttackEnd, WireAttack, WirePull,
+  WireSwing) use the normalized release resources. No additional licence
+  inferred from the catalog. Confirm redistribution terms before public release.
+  All spans are trimmed, stripped of horizontal movement and retimed in play.

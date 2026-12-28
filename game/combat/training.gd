@@ -2,6 +2,7 @@ extends Node3D
 ## Branch-only practice area. World geometry and the city's population are read-only.
 const Target = preload("res://combat/target.gd")
 const Links = preload("res://combat/links.gd")
+const Rotation = preload("res://combat/rotation.gd")
 const Moves = preload("res://combat/moves.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
 const Display = preload("res://combat/display.gd")
@@ -51,7 +52,7 @@ var victim: Target
 var chain := 0
 var total := 0
 var combo_left := 0.
-var rotations := {}
+var rotation_bank := Rotation.new()
 var last_strike := ""
 var link_target: Target
 var beat := 0
@@ -249,6 +250,17 @@ func _count_down(dt: float) -> void:
 			_clear_crew()
 			enter()
 
+func _warm_takes() -> void:
+	# Fit two clips per frame while the opening hides the roof. Reflected
+	# variants still bind on demand to the current suit.
+	var count := 0
+	for take in Moves.TAKES:
+		if Moves.TAKES[take][6] or take in ["Yank","Stance","Barrage","Hurt 1","Hurt 2","Hurt heavy","Shot","Kip up"]:
+			Moves.prepare(body.hero, take, false)
+			count += 1
+			if count%2 == 0: await get_tree().process_frame
+	if count%2: await get_tree().process_frame
+
 func warm(camera: Camera3D) -> void:
 	# Draw Henry, his webbing, the impact star and the full HUD behind the
 	# opening, so their shaders and glyphs are ready before the first punch.
@@ -278,10 +290,7 @@ func warm(camera: Camera3D) -> void:
 	stage.add_child(lamp)
 	# The renderer pairs a new light with the mesh one frame later.
 	for frame in 2: await RenderingServer.frame_post_draw
-	for take in Moves.TAKES:
-		if Moves.TAKES[take][6] or take in ["Yank","Stance","Barrage","Hurt 1","Hurt 2","Hurt heavy","Shot","Kip up"]:
-			Moves.prepare(body.hero, take, false)
-			await get_tree().process_frame
+	await _warm_takes()
 	for pair in Dodge.OPTIONS.values():
 		for row in pair: Moves.prepare(body.hero, row[0], row[1])
 		await get_tree().process_frame
@@ -824,16 +833,10 @@ func _request() -> void:
 	var group := Moves.family(place, direction)
 	# A left input must never mirror a later aerial follow-up.
 	mirrored = (group == "hook" and direction == KEY_A) or (group == "side" and swing_side)
-	var bucket := ("ground" if group in ["close","mid","far"] else group) + str(mini(level, Moves.SETS[group].size()-1))
-	var index: int = rotations.get(bucket, 0)
-	move = Moves.strike(group, level, index, last_strike)
+	var preferred := []
 	if victim and victim == previous_target and not victim.dead and combo_left > 0. and _clear_to(victim):
-		for next in Links.preferred(last_strike, group, level):
-			if next != last_strike:
-				move = next
-				break
-	var pool := Moves.pool(group, level)
-	rotations[bucket] = (pool.find(move)+1) % pool.size()
+		preferred = Links.preferred(last_strike, group, level)
+	move = rotation_bank.pick(group, level, Moves.pool(group, level), preferred)
 	last_strike = move
 	var chosen_direction := direction if group in ["up","back","hook"] else 0
 	intent = Rhythm.key(chosen_direction, level, on_line)
