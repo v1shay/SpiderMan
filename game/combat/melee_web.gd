@@ -69,12 +69,31 @@ static func _valid(arena: Node, who: Node) -> bool:
 		and who.global_position.distance_squared_to(arena.body.global_position) <= RANGE*RANGE
 
 static func distant(arena: Node) -> Node:
-	var who: Node = arena.focus
-	if not arena.body.grounded or not _valid(arena,who) or who.downed(): return null
-	var to: Vector3 = who.global_position-arena.body.global_position
-	if absf(to.y) > .85 or to.slide(Vector3.UP).length() <= (3.4 if arena.easy else 2.8): return null
-	if to.normalized().dot(arena.queued_aim) < .86 or not arena._clear_to(who): return null
-	return who if _available(arena,true) or _available(arena,false) else null
+	if not arena.body.grounded or not (_available(arena,true) or _available(arena,false)): return null
+	# The over-shoulder reticle can miss a body directly in the strike lane,
+	# particularly as the camera eases back after a previous attack. Preserve
+	# precise T aim, but allow R to use the same forward intent as a lunge.
+	var best: Node
+	var score := INF
+	var reach := 3.4 if arena.easy else 2.8
+	for who in arena.targets:
+		if not _valid(arena,who) or who.downed(): continue
+		var to: Vector3 = who.global_position-arena.body.global_position
+		if absf(to.y) > .85 or to.slide(Vector3.UP).length() <= reach: continue
+		var along: float = to.dot(arena.queued_aim)
+		if along < .86*to.length(): continue
+		var lateral: float = to.slide(Vector3.UP).cross(arena.queued_aim).length()
+		if who != arena.focus:
+			if lateral > .55+along*(.15 if arena.easy else .10): continue
+			var view: Vector3 = -arena.body.camera.global_basis.z
+			if absf(view.y) > .52: continue
+		if not arena._clear_to(who): continue
+		if who == arena.focus: return who
+		var cost := lateral+along*.06
+		if cost < score:
+			best = who
+			score = cost
+	return best
 
 static func moving(who: Node) -> bool:
 	return not who.downed() and who.velocity.slide(Vector3.UP).length_squared() > .75*.75

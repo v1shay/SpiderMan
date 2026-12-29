@@ -118,6 +118,18 @@ func _web_melee(mixed: bool, easy: bool) -> void:
 	roof.free()
 
 func _approach() -> void:
+	var lane = _link_roof()
+	var aimed: Partner = lane.targets[0]
+	lane.easy = false
+	lane.queued_aim = Vector3.BACK
+	aimed.position = lane.SITE + Vector3(0.,0.,9.)
+	check(not lane.focus and Webs.distant(lane) == aimed,"directly aimed R with an offset reticle")
+	aimed.position.x += 2.
+	check(not Webs.distant(lane),"no off-axis zip outside the hard lane")
+	aimed.position.x -= 2.
+	lane.body.camera.rotation.x = 1.
+	check(not Webs.distant(lane),"looking overhead excludes aim fallback")
+	lane.free()
 	for row in [[9.,60],[9.,180],[9.,350],[9.,500],[12.,60],[12.1,60]]:
 		var roof = _link_roof()
 		var who: Partner = roof.targets[0]
