@@ -13,6 +13,7 @@ func run() -> void:
 	_recovery_counter()
 	_air_exchange()
 	_crew_roles()
+	await _edge_rescue()
 	print("Rooftop checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -292,3 +293,31 @@ func _crew_roles() -> void:
 	check(roof.environment.pair_contact(gunner,other,5),"swept throw collision")
 	check(not roof.environment.pair_contact(gunner,other,5) and other.health == 160. and other.state == "stun", "one physical stagger")
 	roof.free()
+
+func _edge_rescue() -> void:
+	var roof = _link_roof()
+	var deck := _box(roof.SITE-Vector3.UP*.5,Vector3(6.,1.,6.))
+	_add_partner(roof,roof.SITE-Vector3.BACK*1.25)
+	await physics_frame
+	var pair: Array = roof.targets.duplicate()
+	for i in 2:
+		var who: Partner = pair[i]
+		var side := Vector3.BACK if i == 0 else Vector3.FORWARD
+		who.position = roof.SITE+side*2.95
+		roof.rescue.track(who,who.position)
+		check(not roof.rescue.catch_fall(who),"supported opponent stays active")
+		who.position = roof.SITE+side*3.55-Vector3.UP*.85
+		who.velocity = side*4.+Vector3.DOWN*4.
+		who.dead = i == 1
+		check(roof.rescue.catch_fall(who) and not roof.rescue.catch_fall(who), "one arrest for each opponent")
+	roof._count_down(DT)
+	check(roof.targets.is_empty() and roof.beaten.is_empty() and roof.cleared > 6.9, "rematch starts immediately")
+	check(roof.rescue.entries.size() == 2,"two independent rescues")
+	for tick in 30: roof.rescue.step(.01)
+	for tick in 499: roof.rescue.step(.01)
+	check(roof.rescue.entries.size() == 2 and pair[0].visible and pair[1].visible, "visible 4.99 seconds after arrest")
+	roof.rescue.step(.01)
+	check(roof.rescue.entries.is_empty() and pair[0].is_queued_for_deletion(), "removed at five seconds")
+	roof._clear_crew()
+	roof.free()
+	deck.free()

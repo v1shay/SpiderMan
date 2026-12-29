@@ -63,6 +63,7 @@ var combo_left := 0.
 var arm_strikes := ArmStrikes.new()
 var rotation_bank := Rotation.new()
 var environment := CombatEnvironment.new()
+var rescue := preload("res://combat/rescue.gd").new()
 var air := AirCombat.new()
 var guard := Guard.new()
 var counter: Target
@@ -192,6 +193,7 @@ func setup(game) -> void:
 	host = game
 	body = game.player
 	environment.arena = self
+	rescue.arena = self
 	if body.has_method("combat_follow"): body.combat_pursuit = try_follow_launch
 	body.combat_opening.blocked = blocked
 	body.dash_started.connect(_on_dash_started)
@@ -260,7 +262,27 @@ func restart() -> void:
 	host.nyc.teleport(SITE + Vector3(0., .3, 9.), 0.)
 	active = false
 
+func rescue_cast(at: Vector3) -> void:
+	if move or health.busy() or pending or rhythm.charging or guard.active or web != Web.NONE: return
+	if not body.grounded or not body.anchor.is_empty() or not _can_attack(): return
+	forward = (at-body.global_position).slide(Vector3.UP).normalized()
+	if forward.is_zero_approx(): return
+	move = "Safety"
+	age = 0.
+	stance = false
+	Moves.play(body.hero,"Twip",false,forward)
+	duration = body.hero.player.current_animation_length
+
+func rescue_strand():
+	var line := Silk.new()
+	line.render_thin_strand = true
+	line.strand_scale = 2.2
+	add_child(line)
+	line.set_physics_process(false)
+	return line
+
 func _clear_crew() -> void:
+	rescue.clear()
 	environment.clear()
 	body.combat_opening.reset()
 	dash_contact.reset()
@@ -279,18 +301,25 @@ func _clear_crew() -> void:
 func _count_down(dt: float) -> void:
 	for i in range(targets.size()-1, -1, -1):
 		var who := targets[i]
-		if not who.dead or who == struck: continue
+		if who == struck: continue
+		rescue.track(who,who.global_position)
+		rescue.catch_fall(who)
+		if not who.dead: continue
 		if tether == who: _break_line()
 		if focus == who: focus = null
 		if victim == who: victim = null
 		if cast_target == who: cast_target = null
 		squad.leave(who)
 		targets.remove_at(i)
-		beaten.append(who)
+		if not rescue.owns(who): beaten.append(who)
 		if targets.is_empty():
 			cleared = REMATCH
 			health.treat()
-	for who in beaten: who.step(dt, body.global_position)
+	for i in range(beaten.size()-1,-1,-1):
+		var who := beaten[i]
+		rescue.track(who,who.global_position)
+		who.step(dt, body.global_position)
+		if rescue.catch_fall(who): beaten.remove_at(i)
 	if cleared > 0.:
 		cleared = maxf(0., cleared-dt)
 		if cleared == 0.:
@@ -611,7 +640,7 @@ func interrupt_sequence(_reason: String) -> void:
 		manual_branch = ""
 	sequence.clear()
 	inputs.clear()
-	if move in Moves.TAKES and Moves.TAKES[move][6]:
+	if move == "Safety" or (move in Moves.TAKES and Moves.TAKES[move][6]):
 		_finish_move()
 		_break_combo()
 		if struck: struck.resume()
@@ -807,6 +836,7 @@ func _physics_process(dt: float) -> void:
 	environment.step(dt)
 	_resolve_dash_segments()
 	if freeze > 0.: return
+	rescue.step(dt)
 	_count_down(dt)
 	health.step(dt)
 	if not active or health.busy():
@@ -869,7 +899,7 @@ func _arm_visuals(dt: float) -> void:
 		arm_strikes.display(body.get("harness"),lift,grip,dt)
 
 func _ready_for_next(melee := true) -> bool:
-	if move == "": return true
+	if move in ["","Safety"]: return true
 	if air.grip: return false
 	if move == "Yank": return web != Web.PULLING or age > .1
 	if move == "Twip": return web != Web.NONE
@@ -1381,6 +1411,8 @@ func _advance(dt: float) -> void:
 		_step_dodge(dt)
 		return
 	match move:
+		"Safety":
+			if age >= duration: _finish_move()
 		"Barrage":
 			_step_barrage()
 		"Twip":
