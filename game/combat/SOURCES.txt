@@ -13,6 +13,15 @@ moves.res
   https://sketchfab.com/kabiidev
   Uppercut and Mma_Kick are Adobe Mixamo takes. https://www.mixamo.com/
 
+paired_takes.res
+  Based on spot_hit, gwen_hit, homemade_hit and homemade_die from the
+  Kabiidev models credited under moves.res. https://sketchfab.com/kabiidev
+  CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+  Added recoil keys, mirrored reactions and fitted Henry's bind pose and
+  floor clearance. Player reactions are fitted to the active rig at runtime.
+  See tools/combat/bake_pairs.gd, tools/combat/audit_pairs.gd and
+  tools/combat/reaction_pairs.json for the contact map and source audit.
+
 henry_takes.res, hero_takes.res
   Adobe Mixamo takes. https://www.mixamo.com/ Check Adobe's terms before release.
   Rifle: Rifle_Down_To_Aim, Firing_Rifle_4, Fire_Rifle, Reloading, Rifle_Idle,
