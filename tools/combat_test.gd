@@ -241,6 +241,12 @@ class LinkPlayer extends CharacterBody3D:
 	var grounded := true
 	var _coyote := 0.
 	var combat_dodging := false
+	var combat_pursuit: Callable
+	var combat_float := 0.
+	func combat_follow(_point: Vector3) -> bool:
+		combat_rebound(Vector3.UP*8.)
+		return true
+	func combat_air_hit() -> void: combat_float = .18
 	var reeling := false
 	var dazed := 0.
 	var preview_mode := false

@@ -11,6 +11,7 @@ func run() -> void:
 	_manual_priority()
 	_guard_contact()
 	_recovery_counter()
+	_air_exchange()
 	print("Rooftop checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -242,3 +243,28 @@ func _manual_priority() -> void:
 		elif scenario != "reel_strike":
 			check(who.hits == 1 and not roof.sweep_target and roof.move not in ["Sweep","Wire drive"],"no stale manual strike "+scenario)
 		roof.free()
+
+func _air_exchange() -> void:
+	var roof = _link_roof()
+	var who: Partner = roof.targets[0]
+	roof.rotation_bank.pick("up",0,["Cross jab"],[])
+	_press_r(roof,60,KEY_W)
+	for tick in 60:
+		roof._physics_process(DT)
+		if who.hits: break
+	check(who.velocity.y > 0. and roof.body.grounded, "uppercut launches opponent alone")
+	roof.combat_time += .551
+	check(not roof.try_follow_launch(),"pursuit expired")
+	roof.combat_time -= .001
+	check(roof.try_follow_launch() and not roof.body.grounded and roof.body.velocity.y > 0.,"voluntary pursuit inclusive")
+	check(not roof.try_follow_launch(),"pursuit spent once")
+	roof.free()
+	for direction in [KEY_A,KEY_D,KEY_S,0]:
+		var air = AirCombat.new()
+		air.direction = direction
+		var push: Vector3 = air.redirect(Vector3.FORWARD)
+		match direction:
+			KEY_A: check(push.x < 0.,"redirect left")
+			KEY_D: check(push.x > 0.,"redirect right")
+			KEY_S: check(push.y == -10.,"downward redirect")
+			_: check(push.z < 0.,"throw forward")

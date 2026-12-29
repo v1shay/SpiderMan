@@ -213,6 +213,8 @@ var _last_pivot := Vector3.ZERO
 var _has_last_pivot := false
 var _swing_consumed := false
 var combat_dodging := false
+var combat_pursuit: Callable
+var combat_float := 0.
 const TrainingRoof = preload("res://combat/training_roof.gd")
 var _combat_floor := -INF
 var _combat_edge := 1.
@@ -797,6 +799,26 @@ func _step_slingshot(dt: float, controls: Dictionary) -> bool:
 
 ## Contact can come after landing. Let flight integration carry the rebound
 ## without triggering an assisted step or replacing the strike pose.
+func combat_follow(point: Vector3) -> bool:
+	if not grounded or not anchor.is_empty() or dazed > 0. or ui_pointer: return false
+	var delta := point-global_position
+	var flat := horizontal(delta)
+	var travel := flat.normalized()*clampf(flat.length()-1.1,0.,1.6)
+	var lift := clampf(delta.y+1.4,1.6,2.5)
+	if test_move(global_transform,Vector3.UP*lift + travel): return false
+	cancel_charge()
+	_jump_buffer = 0.
+	_air_jump_available = true
+	_takeoff_time = .18
+	_takeoff_clip = "rise_tuck"
+	_rise_clip = "rise_reach"
+	combat_rebound(horizontal(velocity).limit_length(5.)*.35 + travel*3. + Vector3.UP*sqrt(2.*G*lift))
+	_leave_vehicle(true)
+	return true
+
+func combat_air_hit() -> void:
+	if not grounded: combat_float = .18
+
 func combat_rebound(launch: Vector3) -> void:
 	velocity = launch
 	grounded = false
@@ -1104,6 +1126,8 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 			var turn := _course.signed_angle_to(carry, Vector3.UP)
 			_course = _course.rotated(Vector3.UP, turn * follow * (1.0 - steer_input * .82))
 	_weave_command = absf(move.x) > .10 or absf(_aim_rotation) > .18 or _course.dot(intent) < .985
+	if jump and grounded and anchor.is_empty() and combat_pursuit.is_valid() and combat_pursuit.call():
+		jump = false
 	_update_jump(dt, jump, controls.get("jump_held", false), speed)
 
 	# A held line keeps its arc. A new heading can steer it out of the loop plane.
@@ -1369,6 +1393,7 @@ func _decrement(dt: float) -> void:
 	burst = move_toward(burst, 0.0, dt * 2.6)
 
 func _integrate(dt: float, wish: Vector3, sprint: bool) -> void:
+	if grounded or not anchor.is_empty() or dash_age < .96 or flow.wings.active: combat_float = 0.
 	if nyc_active and actions.skim and anchor.is_empty() and velocity.y<=1.:
 		actions.steer_water(dt,wish,sprint)
 		return
@@ -1401,6 +1426,7 @@ func _integrate(dt: float, wish: Vector3, sprint: bool) -> void:
 		_swing_forces(dt, wish, sprint)
 	else:
 		_integrate_flight(dt, wish)
+	combat_float = maxf(0.,combat_float-dt)
 	flow.apply_draft()
 	velocity = velocity.limit_length(flow.wings.FLIGHT_LIMIT if flow.wings.active else Arc.MAX_SPEED)
 
@@ -1447,7 +1473,8 @@ func _integrate_flight(dt: float, wish: Vector3) -> void:
 	elif velocity.y < 0.0 and _tuck + _spread > .001:
 		velocity = Arc.descent_velocity(velocity, look, _tuck, _spread, dt)
 	else:
-		velocity.y -= G * lerpf(1.0, .35, air_float) * dt
+		var eased := minf(dt,combat_float)
+		velocity.y -= G*(lerpf(1.0,.35,air_float)*(dt-eased) + .45*eased)
 	var vertical_after_gravity := velocity.y
 	# A blow carries him the way it was going, wherever the camera points.
 	if dazed > 0. or limp: return

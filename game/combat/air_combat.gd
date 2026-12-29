@@ -37,3 +37,50 @@ static func rebound(place: String, velocity: Vector3, forward: Vector3) -> Vecto
 			velocity -= forward*4.
 			velocity.y = maxf(velocity.y, 4.5)
 	return velocity
+
+var launch_target: Node
+var expires := -INF
+var direction := 0
+var grip: Node
+var release_at := 0.
+var hand_offset := Vector3.ZERO
+
+func clear() -> void:
+	launch_target = null
+	expires = -INF
+	grip = null
+
+func redirect(heading: Vector3) -> Vector3:
+	if direction == KEY_S: return impulse("slam", heading, false)
+	if direction in [KEY_A, KEY_D]: return impulse("throw",heading,direction == KEY_A)
+	return heading*11. + Vector3.UP*3.
+
+func can_catch(who, body) -> bool:
+	if not who or body.grounded or not body.anchor.is_empty() or who.heavy or who.dead: return false
+	var delta: Vector3 = who.global_position-body.global_position
+	return who.downed() and not who.is_on_floor() and who.velocity.y < 0. and absf(delta.y) <= 1.2 and delta.slide(Vector3.UP).length() <= 2.4
+
+# Start only on a swept hand contact. The follow-through carries the target
+# for a short part of the original performance, then the hand lets go.
+func catch_body(arena, who) -> void:
+	grip = who
+	hand_offset = who.global_position-arena._joint(arena.limb)
+	release_at = minf(arena.duration-.02,arena.age+.14)
+	who.velocity = Vector3.ZERO
+
+func step(arena, dt: float) -> void:
+	if not grip: return
+	var who = grip
+	if who.dead or arena.body.grounded or not arena._clear_to(who):
+		grip = null
+		return
+	var motion: Vector3 = arena._joint(arena.limb)+hand_offset-who.global_position
+	if who.move_and_collide(motion.limit_length(14.*dt)):
+		grip = null
+		return
+	who.velocity = Vector3.ZERO
+	if arena.age >= release_at:
+		who.velocity = redirect(arena.forward)
+		who.ground_bounce = direction == KEY_S
+		arena.environment.throw_body(who)
+		grip = null

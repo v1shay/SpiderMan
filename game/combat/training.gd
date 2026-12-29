@@ -4,6 +4,7 @@ const ArmStrikes = preload("res://combat/arm_strikes.gd")
 const AirCombat = preload("res://combat/air_combat.gd")
 const Target = preload("res://combat/target.gd")
 const Links = preload("res://combat/links.gd")
+const CombatEnvironment = preload("res://combat/environment.gd")
 const Guard = preload("res://combat/guard.gd")
 const Sequence = preload("res://combat/sequence.gd")
 const Intent = preload("res://combat/intent.gd")
@@ -61,6 +62,8 @@ var total := 0
 var combo_left := 0.
 var arm_strikes := ArmStrikes.new()
 var rotation_bank := Rotation.new()
+var environment := CombatEnvironment.new()
+var air := AirCombat.new()
 var guard := Guard.new()
 var counter: Target
 var counter_move := ""
@@ -188,6 +191,8 @@ func setup(game) -> void:
 	name = "CombatTraining"
 	host = game
 	body = game.player
+	environment.arena = self
+	if body.has_method("combat_follow"): body.combat_pursuit = try_follow_launch
 	body.combat_opening.blocked = blocked
 	body.dash_started.connect(_on_dash_started)
 	if body.has_signal("combat_departed"): body.combat_departed.connect(interrupt_sequence)
@@ -253,6 +258,7 @@ func restart() -> void:
 	active = false
 
 func _clear_crew() -> void:
+	environment.clear()
 	body.combat_opening.reset()
 	dash_contact.reset()
 	cancel()
@@ -501,6 +507,7 @@ func leave() -> void:
 	body.camera.v_offset = 0.
 
 func _finish_move() -> void:
+	air.grip = null
 	if move in ArmStrikes.PATTERNS: arm_strikes.clear()
 	body.combat_dodging = false
 	observed.clear()
@@ -569,11 +576,25 @@ func _break_combo() -> void:
 	total = 0
 	caption = ""
 
+func try_follow_launch() -> bool:
+	var who: Target = air.launch_target
+	if not active or blocked() or health.busy() or not _can_attack() or not body.grounded or combat_time > air.expires+.000001: return false
+	if not is_instance_valid(who) or who.dead or who not in targets or not who.downed() or not _clear_to(who): return false
+	var gap: float = who.global_position.distance_to(body.global_position)
+	if gap > 4. or (who.velocity.y <= 0. and gap > 2.5): return false
+	if not body.combat_follow(who.global_position): return false
+	interrupt_sequence("pursuit")
+	return true
+
 func interrupt_sequence(_reason: String) -> void:
 	if not active or health.busy(): return
 	counter = null
 	counter_move = ""
-	if _reason != "guard": guard.release()
+	air.clear()
+	if body.has_method("combat_air_hit"): body.combat_float = 0.
+	if _reason != "guard":
+		guard.release()
+		guard.attacker = null
 	sweep_target = null
 	tap_target = null
 	strike_after_cast = false
@@ -595,6 +616,8 @@ func interrupt_sequence(_reason: String) -> void:
 	queued_target = null
 
 func cancel() -> void:
+	air.clear()
+	if body.has_method("combat_air_hit"): body.combat_float = 0.
 	strike_after_cast = false
 	guard.reset()
 	counter = null
@@ -652,6 +675,7 @@ func _step_dodge(dt: float) -> void:
 		var motion := dodge.travel * step
 		var ahead: Vector3 = body.global_position + motion + motion.normalized()*.32
 		var floor_hit := _ray(ahead+Vector3.UP*.35, ahead-Vector3.UP*.55)
+		if environment.rebound(motion): return
 		if floor_hit and floor_hit.normal.y > .7: _carry(motion)
 	if age >= duration: _finish_move()
 
@@ -774,6 +798,7 @@ func _physics_process(dt: float) -> void:
 	if tap_left <= 0.: tap_target = null
 	squad.step(dt)
 	for dummy in targets: dummy.step(dt, body.global_position)
+	environment.step(dt)
 	_resolve_dash_segments()
 	if freeze > 0.: return
 	_count_down(dt)
@@ -814,7 +839,7 @@ func _physics_process(dt: float) -> void:
 		strike_after_cast = false
 		reel_queued = false
 	elif pending and (Dodge.OPTIONS.has(pending) or _ready_for_next(false) or (pending == KEY_T and _ready_for_next())): _request()
-	elif not pending and not rhythm.charging and not sequence.remaining.is_empty() and _ready_for_next():
+	elif not pending and not rhythm.charging and not sequence.remaining.is_empty() and not air.grip and _ready_for_next():
 		_continue_sequence()
 	_hold_stance(dt)
 	_arm_visuals(dt)
@@ -839,6 +864,7 @@ func _arm_visuals(dt: float) -> void:
 
 func _ready_for_next(melee := true) -> bool:
 	if move == "": return true
+	if air.grip: return false
 	if move == "Yank": return web != Web.PULLING or age > .1
 	if move == "Twip": return web != Web.NONE
 	if body.combat_dodging or move == "Barrage": return false
@@ -858,6 +884,7 @@ func _hold_stance(dt: float) -> void:
 	var want: bool = (guard.active or (combo_left > 0. and body.grounded and body._move_intent.length_squared() < .02
 		and body.velocity.slide(Vector3.UP).length() < 1.))
 	if want and not stance:
+		if guard.active: forward = body.facing
 		Moves.play(body.hero, "Stance", false, forward)
 	elif stance and not want:
 		body.hero.training_heading = Vector3.ZERO
@@ -1155,6 +1182,10 @@ func _request() -> void:
 	var follow := sequence.remaining.duplicate() if combat_time-sequence.last_hit <= LINK_TIME else []
 	sequence.begin(level, group, victim, combat_time)
 	var explicit: String = {"strike":"Wire drive", "reel_strike":"Reel catch", "uppercut":"Uppercut", "swing_kick":"Swing kick"}.get(manual_branch,"")
+	if level < 3 and not on_line and direction != KEY_W and air.can_catch(victim,body):
+		place = "intercept"
+		air.direction = queued_direction
+		explicit = "Reel catch"
 	var countered := counter_move != ""
 	if countered:
 		explicit = counter_move
@@ -1331,7 +1362,9 @@ func _advance(dt: float) -> void:
 			_melee(dt)
 			if age >= duration:
 				# A swing that met nothing leaves him open for a moment.
-				if not connected: squad.opening = .45
+				if not connected:
+					squad.opening = .45
+					if body.has_method("combat_air_hit"): body.combat_float = 0.
 				if not sequence.confirmed or not contact:
 					sequence.clear()
 					inputs.clear()
@@ -1346,6 +1379,9 @@ func _face(dummy: Target) -> void:
 func _melee(dt: float) -> void:
 	# The opponent can die, become bound or lose the line this very tick,
 	# before _step_web runs. Never sweep a grapple onto a different body.
+	if air.grip:
+		air.step(self,dt)
+		return
 	var grapple := _committed_line()
 	if grapple and not connected and not _valid_tether():
 		_break_line()
@@ -1360,6 +1396,7 @@ func _melee(dt: float) -> void:
 		var size := _strike_radius(limb)
 		var root := _joint(from_joint)
 		for dummy in targets:
+			if place == "intercept" and (dummy != victim or not air.can_catch(dummy,body)): continue
 			if dummy.dead or ((grapple or manual_branch == "sweep") and dummy != victim): continue
 			var skip := Hitbox.intent(tip.y - dummy.global_position.y, age - impact) if not dummy.downed() else 0
 			# Sweep in the target's frame so a fast approach cannot tunnel. The
@@ -1444,7 +1481,16 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	elif place in ["rise", "dive", "throw", "slam"]:
 		push = AirCombat.impulse(place, forward, mirrored)
 		reaction = "launch" if push.y > 0. else "down"
+	if finisher and place in ["dive","slam"] and scale_hit >= .8 and not dummy.is_on_floor():
+		dummy.ground_bounce = true
 	dummy.hit(damage, push*scale_hit, reaction, zone)
+	if not body.grounded and body.has_method("combat_air_hit"): body.combat_air_hit()
+	if finisher and scale_hit >= .8 and not dummy.dead and dummy.bound <= 0.:
+		if reaction == "launch" and body.grounded and dummy.velocity.y > 0.:
+			air.launch_target = dummy
+			air.expires = combat_time+.55
+		elif place == "intercept": air.catch_body(self,dummy)
+		elif place == "throw": environment.throw_body(dummy)
 	if finisher:
 		sequence.hit_at = combat_time
 		sequence.confirm(dummy, scale_hit >= .8, sequence.timed, sequence.changed)

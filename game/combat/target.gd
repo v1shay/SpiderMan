@@ -41,6 +41,7 @@ var pull_age := 0.
 var pull_approach := Vector3.ZERO
 var idle := 0.
 var dead := false
+var ground_bounce := false
 
 static func _picture(path: String) -> ImageTexture:
 	var image := Image.new()
@@ -142,6 +143,7 @@ func _enter(next: String, clip: String, time := INF, blend := .04) -> void:
 	clock = actor.current_animation_length if is_inf(time) else time
 
 func reset() -> void:
+	ground_bounce = false
 	global_position = home
 	previous = home
 	velocity = Vector3.ZERO
@@ -245,7 +247,7 @@ func hit(amount: int, impulse: Vector3, reaction: String, zone := Hitbox.BODY) -
 	# Turn to face the blow, so every fall goes away from the attacker.
 	if away.length_squared() > .01: rotation.y = atan2(-away.x, -away.z)
 	# Another hit on a falling body keeps it in the air.
-	if downed() and reaction != "web":
+	if downed() and reaction != "web" and not ground_bounce:
 		velocity.y = maxf(velocity.y, 5.)
 		reaction = "launch"
 	match reaction:
@@ -333,7 +335,13 @@ func step(dt: float, player_pos: Vector3) -> void:
 			velocity.x = move_toward(velocity.x, 0., drag * dt)
 			velocity.z = move_toward(velocity.z, 0., drag * dt)
 		velocity.y -= 22. * dt
+	var descending := velocity.y < 0.
 	move_and_slide()
+	if ground_bounce and is_on_floor() and descending:
+		ground_bounce = false
+		if not dead and not grounded:
+			velocity.y = 4.
+			_enter("fall","Fall",.4)
 	var travelled := (global_position - previous) / dt
 	if pulled and travelled.length_squared() > pull_approach.length_squared():
 		pull_approach = travelled
