@@ -107,5 +107,5 @@ static func strike(dummy: Henchman, part: int, travel: Vector3, origin: Vector3)
 	if direction.is_zero_approx(): direction = (dummy.global_position-origin).slide(Vector3.UP).normalized()
 	if direction.is_zero_approx(): direction = Vector3.FORWARD
 	dummy.primed = false
-	dummy.hit(damage, (direction*12. + Vector3.UP*3.)*scale_hit, "down", zone)
+	dummy.hit(damage, (direction*12. + Vector3.UP*3.)*scale_hit, "down", zone, "Arm Dash")
 	return damage

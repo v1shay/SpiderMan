@@ -6,7 +6,7 @@ For new selections, start in [SMV2 Motion Studio](https://smv2-motion-studio.v1s
 
 Double-tap the same key within 250 ms. Each direction alternates between its two rows, starting with the first. All eight played in the earlier branch’s Chrome rooftop test. Travel is the intended distance on clear ground, before any movement from the first tap.
 
-| Keys | Move | Row | Source file | Frames at 30 Hz | Duration | Travel |
+| Keys | Move | Row | Source file | Frames at 30 Hz | Duration before 0.90× | Travel |
 |---|---|---:|---|---:|---:|---:|
 | W W | Dive roll | 6087 | `Mixamo/FBX/action_adventure_pack/falling_to_roll_bc002eda.fbx` | 1–44 | 0.61 s | 3.2 m |
 | W W | Twist flip | 6312 | `Mixamo/FBX/individual_clips/front_twist_flip_191f8a08.fbx` | 10–60 | 0.73 s | 3.6 m |
@@ -19,11 +19,15 @@ Double-tap the same key within 250 ms. Each direction alternates between its two
 
 The [bake script](../tools/combat/bake_dodges.gd) reads eight different source FBXs. Low spin and Side spring are reflected to face the requested direction. Each counts once. The [controller](../game/combat/dodge.gd) handles horizontal movement separately so the mesh stays with the collision body.
 
+## Contextual actions and reactions
+
+The [special bank](../game/combat/SOURCES.txt) contains five original attacks and three prop gestures. Its contact and release frames are in [moves.gd](../game/combat/moves.gd). The [baker](../tools/combat/bake_pairs.gd) fits 71 response variants from credited local hit and fall takes with additional torso, head and arm keys. These include mirrored and knockdown variants. Compatible moves can share a response. The [audit](../tools/combat/reaction_pairs.json) records each move, contact, recipient, reaction and source gap separately.
+
 ## Attack inventory
 
 There are **84 ordinary R moves from 75 underlying body motions**. The [first 62 moves](../FIGHTING-SYSTEM.md#hero-animation-list) use 53 takes. The 22 additions below each contribute a distinct take. Seventeen of the 84 moves have multiple contacts. Two equipped attacks bring the name count to **86** and reuse body motions. Raising and controlling the arms, kit styles, mirror images, alternate cuts and playback speeds add no body sources. Arm Dash uses traversal movement and a separate body collision test.
 
-[Catalog](../game/combat/catalog.gd) assigns each ordinary body source to one standalone tier. The earlier showcase reel illustrates the previous allocation. No new body assets were imported for this change.
+[Catalog](../game/combat/catalog.gd) assigns each ordinary body source to one standalone tier. The earlier showcase reel illustrates the previous allocation. The original tier allocation uses only those 75 sources. The extension adds five contextual attacks and three object-handling clips outside the ordinary rotation.
 
 | Tier | Named moves | Distinct takes | Neutral takes | Examples |
 |---|---:|---:|---:|---|
@@ -52,41 +56,87 @@ With fixed neutral eligibility the first repeat occurred on draws **22, 18 and 1
 
 ### Additional Motion Studio attacks
 
-[Studio N IDs](https://smv2-motion-studio.v1shay.chatgpt.site/?suit=homecoming#N3867) and release rows are separate indexes. The table uses inclusive original 30 Hz frames. RH and LH mean right and left hand, RF and LF mean right and left foot. Runtime frame offsets start at the beginning of each baked span. The source duration is the full take. Playback is the fitted cut before charge speed changes. The [manifest](../tools/combat/extra_takes.json) records full rig identifiers, paths, SHA-256 digests and initial assignments. [Catalog](../game/combat/catalog.gd) supplies the current tier, aerial and grapple assignments.
+[Studio N IDs](https://smv2-motion-studio.v1shay.chatgpt.site/?suit=homecoming#N3867) and release rows are separate indexes. The table uses inclusive 30 Hz frame slots. The last slot of N6251 and N6254 samples the exact source endpoint between ticks. RH and LH mean right and left hand, RF and LF mean right and left foot. Runtime frame offsets start at the beginning of each baked span. The source duration is the full take. Playback is the fitted cut before charge speed changes. The [manifest](../tools/combat/extra_takes.json) records full rig identifiers, paths, SHA-256 digests and initial assignments. [Catalog](../game/combat/catalog.gd) supplies the current tier, aerial and grapple assignments.
 
 | Studio | Move | Rig and take | Source (s) | Catalog row | Frames | Contacts | Playback (s) | Finish |
 |---|---|---|---:|---:|---:|---|---:|---|
 | N3867 | High snap | Gwen `atk02` | 0.3 | 3891 | 0–9 | 5 LF | 0.32 | light |
-| N3876 | Inverted pair | Gwen `skill02` | 2.4 | 3900 | 20–50 | 26 RH, 46 LH | 0.84 | launch |
+| N3876 | Inverted pair | Gwen `skill02` | 2.4 | 3900 | 20–72 | 26 RH, 46 LH | 1.456 | launch |
 | N3880 | Rolling chop | Gwen `skill04-01` | 2.833 | 3904 | 4–17 | 8 RH, 11 LH | 0.5 | heavy |
 | N3883 | Turning palm | Gwen `skill05-02` | 2.4 | 3907 | 32–42 | 38 RH | 0.36 | heavy |
 | N3884 | Falling palm | Gwen `skill07-01` | 4 | 3908 | 22–36 | 29 LH | 0.39 | light |
 | N3886 | Floor wheel | Gwen `skill07-02` | 9.567 | 3910 | 112–131 | 117 RF, 120 LF, 122 RF, 125 LF | 0.79 | down |
 | N3926 | Rake and return | Homemade `skill01-01` | 1 | 3950 | 5–20 | 10 LH, 18 LH | 0.56 | heavy |
-| N3927 | Plunge | Homemade `skill01-02` | 1.667 | 3951 | 37–47 | 40 RH | 0.38 | down |
+| N3927 | Plunge | Homemade `skill01-02` | 1.667 | 3951 | 37–49 | 40 RH | 0.456 | down |
 | N3929 | Spring kick | Homemade `skill02-02` | 0.8 | 3953 | 8–15 | 12 LF | 0.35 | launch |
 | N3933 | Vaulting fist | Homemade `skill03-01` | 0.833 | 3957 | 0–11 | 4 LH | 0.41 | launch |
-| N3934 | Double palm | Homemade `skill03-02` | 0.633 | 3958 | 6–13 | 8 RH | 0.45 | down |
-| N3939 | Descending cross | Homemade `skill04-03` | 0.767 | 3963 | 11–21 | 13 LH, 15 RH | 0.51 | down |
-| N3945 | Somersault heel | Homemade `skill07-04` | 1.4 | 3969 | 10–17 | 16 RF | 0.295 | launch |
-| N3984 | Anvil | Spot `sv_spot01_skill03-02` | 1.64 | 4008 | 25–32 | 26 RH | 0.45 | down |
-| N3988 | Body check | Spot `sv_spot01_skill04-03` | 1.04 | 4012 | 0–11 | 4 RH | 0.33 | light |
-| N3989 | Skimming hook | Spot `sv_spot01_skill05-01` | 0.48 | 4013 | 0–8 | 3 RH | 0.3 | light |
-| N6224 | Dive and kick | venom_gameplay `JumpAttackDesc` | 0.867 | 14787 | 0–20 | 3 RH, 14 RF | 0.63 | down |
-| N6241 | Wire drive | venom_gameplay `SuperWireAttack` | 1 | 14804 | 3–19 | 10 RH | 0.44 | heavy |
-| N6244 | Floor press | venom_gameplay `WallAttackEnd` | 1.333 | 14807 | 5–17 | 11 LH | 0.4 | down |
-| N6251 | Wire boots | venom_gameplay `WireAttack` | 0.778 | 14814 | 2–19 | 8 RF | 0.46 | down |
-| N6253 | Reel catch | venom_gameplay `WirePull` | 1.333 | 14816 | 0–17 | 6 LH | 0.4 | light |
-| N6254 | Swinging fist | venom_gameplay `WireSwing` | 0.892 | 14817 | 0–10 | 6 RH | 0.34 | light |
+| N3934 | Double palm | Homemade `skill03-02` | 0.633 | 3958 | 6–18 | 8 RH | 0.771429 | down |
+| N3939 | Descending cross | Homemade `skill04-03` | 0.767 | 3963 | 11–23 | 13 LH, 15 RH | 0.612 | down |
+| N3945 | Somersault heel | Homemade `skill07-04` | 1.4 | 3969 | 10–41 | 16 RF | 1.306429 | launch |
+| N3984 | Anvil | Spot `sv_spot01_skill03-02` | 1.64 | 4008 | 25–49 | 26 RH | 1.542857 | down |
+| N3988 | Body check | Spot `sv_spot01_skill04-03` | 1.04 | 4012 | 0–31 | 4 RH | 0.93 | light |
+| N3989 | Skimming hook | Spot `sv_spot01_skill05-01` | 0.48 | 4013 | 0–9 | 3 RH | 0.3375 | light |
+| N6224 | Dive and kick | venom_gameplay `JumpAttackDesc` | 0.867 | 14787 | 0–26 | 3 RH, 14 RF | 0.819 | down |
+| N6241 | Wire drive | venom_gameplay `SuperWireAttack` | 1 | 14804 | 0–30 | 10 RH | 0.5775 | heavy |
+| N6244 | Floor press | venom_gameplay `WallAttackEnd` | 1.333 | 14807 | 0–40 | 11 LH | 0.727273 | down |
+| N6251 | Wire boots | venom_gameplay `WireAttack` | 0.778 | 14814 | 0–24 | 8 RF | 0.487059 | down |
+| N6253 | Reel catch | venom_gameplay `WirePull` | 1.333 | 14816 | 0–40 | 6 LH | 0.941176 | light |
+| N6254 | Swinging fist | venom_gameplay `WireSwing` | 0.892 | 14817 | 0–27 | 6 RH | 0.918 | light |
+
+### Timing audit and restored spans
+
+Run the [timing fixture](../tools/combat_timing_test.gd) from the repository root using the commands below. Its first table reports each source, saved range, fitted range, fitted seconds and contact time in clip seconds. It covers 84 ordinary attacks, two arm patterns, eight dodges, seven enemy strikes, rifle and movement clips, special moves, web casts, object handling, finishers and reactions. The fixture checks every fitted body key against the saved source and maps the six gameplay clips back to the independently packed traversal library. It also rejects a copy of Cross jab shortened just before the second contact. The direct source comparison on the 22 Studio spans checked 17,060 saved keys, including the two vertical adjustments below. The repeat bake produced the same digest.
+
+Full-take and saved-span lengths answer different questions. For the older whole-take banks the source column measures the neutral animation available to the runtime. Some original authoring files and the upper cast's suit-specific source are unavailable to this fixture. For dodges and Henry’s cut banks the original durations come from the installed FBXs and the Henry GLB. The eight dodge files matched their embedded digests. The enemy FBX bank has no embedded per-source digest. For Studio character rows the catalog length can exceed the normalized GLB by one 30 Hz sample. N3927, N3933, N3934, N3945 and N3984 end at GLB frames 49, 24, 18, 41 and 49 respectively.
+
+| Reviewed action | Old frames | New frames | What changed |
+|---|---:|---:|---|
+| Reel catch | 0–17 | 0–40 | The wrist retracts and the torso settles. The left hand still contacts at 141.2 ms. |
+| Swinging fist | 0–10 | 0–27 | The inversion continues past contact at 204 ms. Arm cross still stops at 10. |
+| Wire drive | 3–19 | 0–30 | Restored approach and recoil. Source frame 10 is now baked frame 10, at 192.5 ms. |
+| Wire boots | 2–19 | 0–24 | Restored the opening tuck and rise through the fractional endpoint. The right foot hits at 162.4 ms. |
+| Floor press | 5–17 | 0–40 | Follow the dive into the plant and stand. Frame 11 still contacts at 200 ms. |
+| Dive and kick | 0–20 | 0–26 | Kept both contacts at 94.5 and 441 ms and restored the exit. |
+| Somersault heel | 10–17 | 10–41 | The kick at 16 now turns through the apex at 22 and lands at 31 before settling. |
+| Flip kick | 13–27 | 13–31 | Both feet come back down after the airborne kick. |
+| Scissor pair | 15–40 | 15–83 | The full return to the feet follows both kicks. |
+
+All 26 extended actions keep their source contact frames, limbs and nominal impact offsets within 0.01 ms. Restoring the beginning of a take changes the number of keys before contact. Fitted sampling can therefore shift the projected endpoint. The largest shift on the reference rig was 6.96 cm at Rising kick. The combat suite measures the actual fitted limbs again in both orientations. Floor press and Swinging fist were designed for a wall and an airborne arc. The [manifest](../tools/combat/extra_takes.json) raises their hips in rest-height units at frames 3–8 and 11–27 respectively so the hands, feet and head clear a flat roof on the test rig. All rotations are preserved. The second adjustment starts after Arm cross ends. Somersault heel alone allows a normalized hip offset up to 1.86 to include its apex.
+
+| Bank | Selection and exceptions |
+|---|---|
+| `strikes_extra.res` | Inverted pair begins after a separate flip. Plunge, Double palm, Descending cross and Anvil begin when their drops return to playable height. Each now runs through the end of the normalized take. Body check keeps its exit. Skimming hook stops before the root drops 4.77 hip heights below rest. |
+| Other Studio sections | Rolling chop and Falling palm stop in the planted hold before a separate attack. Turning palm ends at the next takeoff. Floor wheel retains its four-contact rotation at 112–131 inside a 287-frame sequence. The following pass leaves the roof. Rake and return, Spring kick and Vaulting fist end at the ascent into the next aerial section. High snap already uses its full take. |
+| `moves.res` | Rising kick, Push kick, Cartwheel kick and Intercept now finish their takes. Swing kick excludes the underground start and ends after the plant, before a near-static tail. Cross and Jab, Drive and Haymaker, the two hooks, Rising blow, Sweep and Windmill are independently playable parts of longer combinations. Cross jab already spans 0–12. Hook and Body hook isolate different punches in 90 frames. Extending either across the other attacks would introduce unscored swings. |
+| `strikes.res` | Flash punch now finishes its take. Split kicks extends through the landing at 20 before another strike in the 145-frame sequence. Drop kick adds the plant. Flurry, Double spin, Kick and palm and the remaining wheel variants isolate particular passes or beat groups. The other capoeira cuts exclude preparatory steps, repeated swings or returns to the dance loop. |
+| `technique.res`, `hero_takes.res` | Flying kick and Leaping uppercut now include their settle. Other standing strikes omit idle leads or tails. Barrage uses one turn with six pulses. Kip up uses the rise between the initial prone hold and the standing hold. |
+| Dodges and Henry | The eight dodge cuts isolate a single displacement and plant. Backflip excludes the following uppercut. The rifle and melee cuts separate aim, fire, reload, attack and locomotion. Kneel aim is a held pose. Henry’s native Guard, Kneel, Run and Back loop. The paired responses use full neutral sources with separate impact keys. |
+| Web and other actions | Twip and reversed Yank share just one wrist extension in `spot_skill02`. Safety reuses Twip. High and airborne casts use short suit segments. A grapple can hold or release early on contact, interruption or obstruction. Finishers reuse the body rows selected by [Finish](../game/combat/finish.gd). Object hold and Stance loop. Arm Dash follows traversal and has no combat clip. |
+
+### Measured exits
+
+The headless fixture steps the actual rooftop controller at 60 and 120 physics ticks per second with matching manual player advances. It uses a stationary practice opponent and substitutes the strand renderer. The clock below starts on R release and includes impact pauses. The applied animation position is read before another action or Stance can replace it in the same tick. These are representative input traces. The per-clip inventory above checks fitted poses independently of opponent motion.
+
+| Route | 60 Hz | 120 Hz |
+|---|---|---|
+| Body one-two alone | Ends at 650 ms | Ends at 633 ms |
+| Buffered R on first contact | Straight starts at 650 ms | Straight starts at 633 ms |
+| Full, seed 6 | Cross → Body one-two → Power hook. Four contacts, ends at 1.633 s | Same sequence and contacts, ends at 1.592 s |
+| Light-line throw | Reel catch releases on contact at 150 ms, ends at 1.033 s | Releases at 133 ms, ends at 1.008 s |
+| Dash after beat one | Interrupts at 119 ms of the clip | Interrupts at 110 ms of the clip |
+
+At the original pace, a buffered or automatic Body one-two left at 358 ms of its 540 ms clip at both frequencies. It now reaches 540 ms in all three uninterrupted cases. Heavy and Full kit strikes keep their own authoring spans. The fitted arm timing and accessory sweep suite covered all six styles. The older Flash punch source puts one foot joint about 11 cm below the test floor in its crouch. Correcting the source height requires a change to the older strikes bank. A stationary fixture cannot establish moving-opponent eligibility, per-suit floor clearance or browser presentation timing.
 
 ### Equipped arm patterns
 
-The body reuses two cuts above. Four deployed tips share one contact, with no hand or foot fallback. The fitted track peaks halfway through its normalized phase. [Arm strikes](../game/combat/arm_strikes.gd) maps that peak to the body's impact time, then folds through recovery. The table gives the nominal body clip at heavy speed. Full plays the opener at 0.95×. An equipped follow-up uses Heavy speed. Slots 2, 5, 7, 10 and 12 of each eligible cycle alternate the two patterns. A broken route can leave its pattern due.
+Each pattern has an independent body span inside a longer saved take. Four deployed tips share one contact, with no hand or foot fallback. The fitted track peaks halfway through its normalized phase. [Arm strikes](../game/combat/arm_strikes.gd) maps that peak to the body's impact time, then folds through recovery. The table gives unscaled clip time. Heavy plays at 0.90× and Full opens at 0.855×. An equipped follow-up uses Heavy speed. Slots 2, 5, 7, 10 and 12 of each eligible cycle alternate the two patterns. A broken route can leave its pattern due.
 
 | Attack | Body take | Original frames | Playback | Impact frame and time | Weight | Base push and finish |
 |---|---|---:|---:|---|---:|---|
 | Arm cross | N6254 WireSwing | 0–10 | 370 ms | 6 at 222 ms | 30 | 9 m/s, heavy |
 | Arm smash | N3934 Homemade skill03-02 | 6–13 | 560 ms | 8 at 160 ms | 32 | 11 m/s, down |
+
+The kit’s Guard pose remains an equipment reference. Henry also has his own Guard idle. The old player H block is gone. Stance can still loop between hits.
 
 The [kit baker](../tools/combat/bake_arm_strikes.gd) samples Guard at 1.50 s of 3 s and Reach at 0.75 s of 1.5 s. Raw Reach leaves the upper tips too far apart. Fitted chains bring them across the center or down from overhead, with the lower tips reaching inside the arc. Each style has four clips in [arm_strikes.res](../game/combat/arm_strikes.res). Raise holds its final pose and Control follows the grapple. Only Arm cross and Arm smash can hit.
 
@@ -108,22 +158,23 @@ Use the [animations-v2 release](https://github.com/v1shay/spiderCDN/releases/tag
 ```sh
 "$GODOT" --headless --path game --script "$PWD/tools/combat/bake_extra.gd" -- "$ANIMATIONS"
 "$GODOT" --headless --path game --script "$PWD/tools/combat/bake_arm_strikes.gd" -- "$PWD/dist/arm_kits" "$ANIMATIONS"
+"$GODOT" --headless --path game --script "$PWD/tools/combat_timing_test.gd"
 "$GODOT" --headless --fixed-fps 60 --path game --script "$PWD/tools/combat_test.gd"
 "$GODOT" --headless --fixed-fps 60 --path game --script "$PWD/tools/arm_strike_test.gd"
 ```
 
-The body baker verifies the CDN files and three [project models](../combat-clips/INDEX.md). The release's Homemade rig has a trailing ` (1)` in its name. The project GLB omits it. Character clips need the GLB's skeleton and bind transforms. The six gameplay clips are already normalized. Only the selected windows ship in the compressed bank. The suite checks the cut offsets, playback times, limbs and assignments against the manifest. See [source credits and release caveats](../game/combat/SOURCES.txt).
+The body baker verifies the CDN files and three [project models](../combat-clips/INDEX.md). The release's Homemade rig has a trailing ` (1)` in its name. The project GLB omits it. Character clips need the GLB's skeleton and bind transforms. The six gameplay clips are already normalized. The compressed bank holds the full six gameplay takes and the reviewed character spans. The suite checks the cut offsets, playback times, limbs and assignments against the manifest. See [source credits and release caveats](../game/combat/SOURCES.txt).
 
 The arm baker checks six packed scene hashes and verifies the twelve supplied sources against the equipped tracks. Repeat bakes matched the checked-in SHA-256 values.
 
 | Bank | SHA-256 |
 |---|---|
-| `strikes_extra.res` | `8dd9f1a6c61d0910be74e0ee5cba2e9d412230d6a887546d800c1e1a4429fbfa` |
+| `strikes_extra.res` | `58c77e10631f276ad7963a9a5ab42cfc61b5efe5411b5aaf4e3dbb894264ef26` |
 | `arm_strikes.res` | `400523af4d81c8fd362d77a19cf219a6d293f89d805afd872e91dc1e4c56420c` |
 
 ### Audition notes
 
-The audit compared four limb paths at 61 phases and checked neighboring contact frames. Across 84 playable cuts, including comparisons against reflections, the closest new pair with any other cut was Reel catch and Lead snap at 0.32 m root mean square limb separation. Inverted pair uses the descending left hand at frame 46 because the earlier high pass at 30 missed a staggering opponent.
+Before the span changes, the audit compared four limb paths at 61 phases and checked neighboring contact frames. Across 84 playable cuts, including comparisons against reflections, the closest new pair with any other cut was Reel catch and Lead snap at 0.32 m root mean square limb separation. Inverted pair uses the descending left hand at frame 46 because the earlier high pass at 30 missed a staggering opponent.
 
 | Excluded from body additions | Reason |
 |---|---|

@@ -141,7 +141,7 @@ static func _endpoint(hero: Node, clip: Animation, at: float, inward: float) -> 
 		"angular_velocity": facing.signed_angle_to(next, Vector3.UP)/inward}
 
 static func profile(hero: Node, move: String, mirrored: bool) -> Dictionary:
-	if home(move) < 0: return {}
+	if home(move) < 0 and move not in Moves.SPECIAL_ATTACKS: return {}
 	var clip: Animation = hero.prepared.get_animation(Moves.prepare(hero, move, mirrored))
 	if clip.has_meta("strike_profile"): return clip.get_meta("strike_profile")
 	for label in LIMBS + ["Hips", "LeftForeArm", "RightForeArm", "LeftLeg", "RightLeg"]:

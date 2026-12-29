@@ -1,5 +1,40 @@
 # Rooftop combat verification
 
+## Automatic counters and earned finishes
+
+Tested December 28, 2026 on `feature/rooftop-combat-redesign`. Use the [quick guide](../COMBAT-MASTERY.md) for current inputs. Both web boot packs, 297 region indexes and 88,513 map files passed validation. The desktop pack was 24,777,266 bytes, up 808,000 bytes from the previous build. Its SHA-256 was `8f0531ea79f3993dff2c121c273fb4e1ccb962368824a9ab184b7e13159a6449`.
+
+**Automatic melee webs appeared on 610 of 831 starts (73.4%).** Every run cleared 60%. Route A uses R alone. Route B includes manual T branches, launch pursuit and evades. The replays used the exported desktop pack, city collision across 49 cells, a moving crew of three and the equipped Gunmetal kit. Each melee start counts once including misses and interruptions. A visible automatic strand counts even if it misses. Manual T, swing lines and safety catches earn no credit.
+
+| Physics Hz | Route | Visible webs / starts | Share | Attached | Starts with contact |
+|---:|---|---:|---:|---:|---:|
+| 60 | A Easy | 81 / 100 | 81.0% | 80 | 86 |
+| 60 | A Hard | 67 / 105 | 63.8% | 67 | 65 |
+| 60 | B Easy | 81 / 110 | 73.6% | 81 | 93 |
+| 60 | B Hard | 81 / 109 | 74.3% | 78 | 89 |
+| 120 | A Easy | 80 / 102 | 78.4% | 76 | 86 |
+| 120 | A Hard | 75 / 100 | 75.0% | 74 | 83 |
+| 120 | B Easy | 70 / 100 | 70.0% | 68 | 79 |
+| 120 | B Hard | 75 / 105 | 71.4% | 73 | 83 |
+
+### Contact and movement checks
+
+- **Pacing and poses.** All ten [combat suites](../FIGHTING-SYSTEM.md#verification) passed at fixed 60 and 120 fps. The timing fixtures separately set physics rates. The [span review](../tasks/rooftop-animations.md) covers 26 extended actions. Body one-two now finishes all 540 ms of fitted motion even on an automatic follow-up. The special suite checked 240 sweeps and 64 dodge transitions. The six arm kits passed 20,768 samples with zero measured tip error.
+- **Rendered samples.** On a plain test floor at 60 Hz, R alone produced visible webs for 16 ticks on Cross jab and 34 on Drive. A double-tap against Front kick produced Cartwheel into Slip counter on the left and Side spring into Pivot counter on the right. Each landed one hit for 22 damage, left the player at 100 HP and reached 0.55× combat time.
+- **Earned finishes.** Takedown, disarm at both weights and heavy guard break each confirmed at both rates and took Focus from 80 to 30. Q and left mouse each started a swing. The rooftop suite also interrupted the heavy sequence between contacts and verified no late damage or Focus debit.
+- **Paired reactions.** The [source audit](../tools/combat/reaction_pairs.json) covers 146 Studio victim entries across 109 families. No original pair had verifiable matching source, rig and timing data. The playable map uses 71 locally fitted variants for 123 outgoing and eight incoming beats. All 262 mirrored and unmirrored test events selected their mapped responses. The worst grip gap in the isolated hold fixture was 0.47 mm. Outside hits on either participant broke the hold or finisher and played the new injury.
+- **Props.** Tests covered aiming at a rifle versus its owner, interruption during aim and reload, throwing at another fighter, moving targets, cover, missed throws, F carry conflicts and streamed object cleanup. The rendered encounter spawned three loose objects.
+- **Traversal.** The first assisted swing stayed on the roof and a deliberate second swing could leave at both rates. The deck and air above it had zero vent lift. The control vent still worked. At 120 Hz each directional aerial interception held for 17 ticks. The slam produced one bounce. A launch without Space left the player grounded.
+- **Edge rescues.** Successful knockoffs passed all seven rescue scenarios at each rate, including simultaneous catches and interruption. The initial 120 Hz right-edge attempt never reached a knockoff. With the web random seed fixed at 13007 a Gut hook took 10 HP and interrupted Wire boots at 142 ms. With seed 1 the web stunned the attacker, the kick landed and the safety catch ran. Both outcomes preserve the opponent’s ability to interrupt.
+
+### Scope and limits
+
+Chrome’s fullscreen size check timed out before navigation. A separate headless Chrome run loaded the fall opening, reached the locker, entered gameplay and moved for four seconds. It reported 122 live tiles, a 1440 × 900 viewport, canvas, WebGL drawing buffer and world, render scale 1, and no captured errors. Rooftop combat used native Godot 4.7 with the exported desktop pack. There was no continuous browser fight or sustained browser frame pacing measurement. The reference rig showed a 6.96 cm contact shift on Rising kick after fitting. The older Flash punch crouch still places one foot joint about 11 cm below the fixture floor. No production or old-branch changes were made.
+
+## Historical results before automatic dodge counters
+
+The following results describe earlier builds. H and the manual finisher prompts below are retired.
+
 Tested December 28, 2026 on `feature/rooftop-combat-redesign`, gameplay commit `906b683`. The [quick guide](../COMBAT-MASTERY.md) gives the route from the locker. The previous showcase and its repeated charge levels belong to `feature/nyc-combat-training` at `64abee0`.
 
 **Automatic webs appeared on 327 of 439 melee starts (74.5%).** Each route cleared the requested 60% independently. The first assisted swing landed on the roof in all 48 trials. The second deliberate outward swing left the platform at both physics rates. The deck vent produced no launch, lift or boost cue.

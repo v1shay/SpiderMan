@@ -1,10 +1,9 @@
 extends RefCounted
-## Only a damaging final beat can shorten a strike's recovery.
+## A link can omit the extra gameplay lockout after the authored clip.
 const Catalog = preload("res://combat/catalog.gd")
-const RECOVERY_FRACTION := [.25, .30, .40, .45]
 
-static func ready(age: float, impact: float, duration: float, level: int, final_hit: bool, landed: bool, spent: bool) -> bool:
-	return final_hit and landed and not spent and age >= lerpf(impact, duration, RECOVERY_FRACTION[level])
+static func ready(age: float, end: float, final_hit: bool, landed: bool, spent: bool) -> bool:
+	return final_hit and landed and not spent and age >= end
 
 # Position and input have already picked the family. Ground distance bands
 # share one route, just as they share the strike rotation.
@@ -26,7 +25,7 @@ static func preferred(previous: String, group: String, level: int) -> Array:
 
 # Each pair stores the performance and the required target state at its start.
 # A different standing target can take the next hit, but a throw needs its grip.
-const APPROACH := [["Cross","Straight","Long cross"],["Drive","Power hook","Wire drive"],["Palm slam","Leaping uppercut"]]
+const APPROACH := [["Cross","Silk hook","Straight","Long cross"],["Drive","Web vault","Power hook","Wire drive"],["Palm slam","Leaping uppercut"]]
 const CHEST_ZIP := [["Cross","stand"],["Body one-two","stand"],["Power hook","stand"]]
 const LAUNCH := [["Straight","stand"],["Uppercut","stand"],["Flip kick","air"]]
 const ZIP_ROUTES := [

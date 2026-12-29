@@ -1,6 +1,8 @@
 extends RefCounted
 ## Spider-Man's side of the fight: health, bullet wounds, reactions, the fall after
 ## a shot, and the restart. `arena` is training.gd.
+const Reactions = preload("res://combat/reactions.gd")
+const Hitbox = preload("res://combat/hitbox.gd")
 const Moves = preload("res://combat/moves.gd")
 const FULL := 100.
 # The second bullet ends the run, however much health is left.
@@ -23,6 +25,7 @@ var top := 0.
 var cause := ""
 var flash := 0.
 var turn := 0
+var last_contact := {}
 
 func setup(owner_arena) -> void:
 	arena = owner_arena
@@ -32,6 +35,7 @@ func limit() -> float:
 
 func reset() -> void:
 	if state != "": _free()
+	last_contact = {}
 	health = FULL
 	wounds = 0
 	calm = 0.
@@ -52,7 +56,7 @@ func busy() -> bool:
 func open() -> bool:
 	return state in ["", "flinch"] and grace <= 0.
 
-func hurt(kind: String, amount: int, way: Vector3) -> bool:
+func hurt(kind: String, amount: int, way: Vector3, move := "", at := Vector3.INF) -> bool:
 	if state in ["down", "up", "dead"] or grace > 0.: return false
 	var body = arena.body
 	var flat := way.slide(Vector3.UP).normalized()
@@ -60,6 +64,14 @@ func hurt(kind: String, amount: int, way: Vector3) -> bool:
 	health = maxf(0., health-amount)
 	calm = 0.
 	flash = 1.
+	var point: Vector3 = at if at.is_finite() else body.global_position+Vector3.UP
+	var offset: Vector3 = point-body.global_position
+	var zone := Hitbox.HEAD if offset.y > 1.42 else (Hitbox.LEG if offset.y < .8 else Hitbox.BODY)
+	var side := offset.dot(flat.cross(Vector3.UP))
+	var mirror := side < 0. if absf(side) > .04 else move in ["Jab","Gut hook","Front kick"]
+	if kind == "bullet": move = "Bullet"
+	var key := Reactions.incoming(move,health <= 0.)
+	last_contact = Reactions.event(turn+1,body,move,0,zone,state,mirror,point,key,true)
 	arena.cancel()
 	if kind == "bullet":
 		wounds += 1
@@ -67,20 +79,25 @@ func hurt(kind: String, amount: int, way: Vector3) -> bool:
 		falling = true
 		top = body.global_position.y
 		body.knock(flat*8.5 + Vector3.UP*3.4, .62)
-		_play("down", "Shot", flat, INF)
 	elif kind == "heavy":
 		body.knock(flat*5., .34)
-		_play("flinch", "Hurt heavy", flat, .5)
 	else:
 		body.knock(flat*2.6, .2)
-		_play("flinch", "Hurt 1" if turn % 2 else "Hurt 2", flat, .34)
+	if key:
+		state = "down" if kind == "bullet" or health <= 0. else "flinch"
+		Reactions.play_hero(body.hero,key,mirror,-flat)
+		clock = body.hero.player.current_animation_length
+	elif kind == "heavy":
+		_play("flinch", "Hurt heavy", flat, INF)
+	else:
+		_play("flinch", "Hurt 1" if mirror else "Hurt 2", flat, INF)
 	turn += 1
 	if health <= 0.: _die("SHOT DOWN" if kind == "bullet" else "KNOCKED OUT", flat)
 	return true
 
 func _play(next: String, clip: String, away: Vector3, time: float) -> void:
 	state = next
-	Moves.play(arena.body.hero, clip, false, -away)
+	Moves.play(arena.body.hero, clip, false, -away, false, Reactions.RATE)
 	clock = arena.body.hero.player.current_animation_length if is_inf(time) else time
 
 func _die(why: String, away := Vector3.ZERO) -> void:
@@ -127,7 +144,7 @@ func step(dt: float) -> void:
 				health = 0.
 				_die("YOU DIDN'T CATCH YOUR FALL")
 	if state == "": return
-	clock = maxf(0., clock-dt)
+	clock = maxf(0., clock-dt*(1. if state == "dead" else Reactions.RATE))
 	match state:
 		"flinch":
 			if clock == 0.:
@@ -142,7 +159,7 @@ func step(dt: float) -> void:
 				body.dazed = maxf(body.dazed, .1)
 				if clock == 0.:
 					_play("up", "Kip up", -body.hero.training_heading, INF)
-					body.dazed = clock
+					body.dazed = clock/Reactions.RATE
 		"up":
 			if clock == 0.:
 				falling = false

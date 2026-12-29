@@ -128,14 +128,18 @@ func set_heavy(on: bool) -> void:
 	reset_structure()
 	to_self = Transform3D(Basis.from_scale(model.scale), Vector3.ZERO) * (model.get_node("Turn") as Node3D).transform
 
-func disarm() -> void:
-	if not armed: return
+func disarm() -> bool:
+	if not armed: return false
 	armed = false
 	rifle.hide()
 	_drop_everything()
+	gun_time = 0.
+	strike_age = 0.
+	tip = Vector3.INF
 	rounds = 0
 	cooldown = .45
 	mind = Mind.CHASE
+	return true
 
 func reset() -> void:
 	reset_structure()
@@ -167,7 +171,7 @@ func _play(name: String, blend := .18, rate := 1., restart := false) -> void:
 		if restart: actor.stop(true)
 		clip = name
 		actor.play("fight/" + name if TAKES.has_animation(name) else name, blend)
-	actor.speed_scale = rate
+	actor.speed_scale = rate if STRIKES.has(name) else rate*Reactions.RATE
 
 func _drop_everything() -> void:
 	gun = ""
@@ -192,23 +196,30 @@ func menace() -> float:
 
 # ---- What happens to him ----
 
-func hit(amount: int, impulse: Vector3, reaction: String, zone := Hitbox.BODY) -> void:
+func hit(amount: int, impulse: Vector3, reaction: String, zone := Hitbox.BODY,
+		move := "", beat := 0, mirrored := false, at := Vector3.INF) -> void:
 	if dead: return
+	if Reactions.mapped(move,beat): clip = ""
 	health = maxf(0., health-amount)
 	if health <= 0.:
 		bound = 0.
 		dead = true
 		_drop_everything()
-		super(amount, impulse, "launch" if reaction == "launch" else "down", zone)
+		super(amount, impulse, "launch" if reaction == "launch" else "down", zone, move, beat, mirrored, at)
 		thought = "Down"
 		return
 	if squad: squad.alert(self, squad.arena.body.global_position)
 	last_seen = squad.arena.body.global_position if squad else global_position
 	unseen = minf(unseen, 1.)
 	if mind in [Mind.PATROL, Mind.SEARCH]: mind = Mind.CHASE
-	# An attack he has already felt no longer rocks him. He takes what is left of
-	# it and carries on with what he was doing.
+	# Keep repeat resistance even when an authored response interrupts him.
 	if level > 0 and reaction != "web" and not downed() and not pulled and state != "stun":
+		if Reactions.mapped(move,beat):
+			var resisted := velocity + impulse.slide(Vector3.UP)*.25
+			_drop_everything()
+			super(amount,impulse,reaction,zone,move,beat,mirrored,at)
+			velocity = resisted
+			return
 		last_damage = amount
 		last_zone = zone
 		flash = .6
@@ -218,7 +229,7 @@ func hit(amount: int, impulse: Vector3, reaction: String, zone := Hitbox.BODY) -
 		_dress()
 		return
 	_drop_everything()
-	super(amount, impulse, reaction, zone)
+	super(amount, impulse, reaction, zone, move, beat, mirrored, at)
 
 ## The player has started an attack at him. `key` is what the player chose, not the
 ## clip that came out, so a new animation does not fool him. Returns how stale it is.
@@ -294,6 +305,7 @@ func step(dt: float, player_pos: Vector3) -> void:
 	_respond(dt)
 	cooldown = maxf(0., cooldown-dt)
 	super(dt, player_pos)
+	if state == "guard" and broken > 0. and not dead: stun(broken)
 
 # ---- Senses ----
 
@@ -561,7 +573,7 @@ func _aim_from_here() -> void:
 func _shoot(dt: float, gap: float) -> void:
 	if not armed: return
 	var chest: Vector3 = squad.player_chest()
-	gun_time += dt
+	gun_time += dt*(Reactions.RATE if gun in ["raise","fire","reload"] else 1.)
 	if gun in ["raise", "aim", "lock"] and not squad.arena.player_open():
 		_stop_gun()
 		cooldown = .6
@@ -662,7 +674,7 @@ func _start_strike(name: String) -> void:
 	struck_player = false
 	tip = Vector3.INF
 	thought = name
-	_play(name, .10, 1. if hard() else .88, true)
+	_play(name, .10, (1. if hard() else .88)*Reactions.RATE, true)
 
 func _joint(index: int) -> Vector3:
 	if index < 0: return rifle.global_transform * Vector3(0., 0., .22)
@@ -683,12 +695,18 @@ func _swing(dt: float, to_player: Vector3) -> void:
 	if not struck_player and lead < CONTACT_EARLY and lead > -CONTACT_LATE and tip.is_finite():
 		var feet: Vector3 = squad.arena.body.global_position
 		var pair := Geometry3D.get_closest_points_between_segments(tip, now, feet+Vector3.UP*squad.BODY_LOW, feet+Vector3.UP*squad.BODY_HIGH)
-		if pair[0].distance_to(pair[1]) < squad.BODY_RADIUS + (.22 if row[1] < 0 else .16) and squad.sight(chest(), pair[1]):
+		var radius: float = squad.BODY_RADIUS + (.22 if row[1] < 0 else .16)
+		var hit: bool = pair[0].distance_to(pair[1]) < radius and squad.sight(chest(), pair[1])
+		var arena = squad.arena
+		if arena.has_method("perfect_evade") and arena.perfect_evade(self,tip,now,radius,hit):
 			struck_player = true
-			squad.arena.hurt(row[4], row[2], global_basis.z, pair[1], self)
-			if not strike: return # A parry has already released this attack.
+			if not strike: return
+		elif hit:
+			struck_player = true
+			arena.hurt(row[4], row[2], global_basis.z, pair[1], self)
+			if not strike: return
 	tip = now
-	if strike_age >= TAKES.get_animation(strike).length - .05:
+	if strike_age >= TAKES.get_animation(strike).length:
 		last_strike = strike
 		strike = ""
 		cooldown = randf_range(.25, .7) if hard() else randf_range(.6, 1.2)

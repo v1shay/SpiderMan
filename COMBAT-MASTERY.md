@@ -4,11 +4,11 @@ Open the [fall route](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall), pres
 
 ## Try one exchange
 
-1. Aim at a standing opponent and **tap R**. Punches, kicks, acrobatics and automatic wrist webs share R. Watch for silk to arc out from a wrist and stick to the opponent. An assisted hit names the technique after **+ WEB**. No T press is required. Some attacks are plain strikes.
+1. Aim at a standing opponent and **tap R**. Punches, kicks, acrobatics and automatic wrist webs share R. Watch for silk to arc out from a wrist and stick to the opponent. An assisted hit names the technique after **+ WEB**. No T press is required. Some attacks are plain strikes. Try a neutral Light for **Silk hook**, a swinging or aerial Medium for **Web vault**, and T then R for **Sling strike**. These rotate with other eligible attacks.
 2. Release another R around the last impact. Change direction or charge to keep the opponent guessing. Two clean, varied or well-timed strikes can start a sequence. Three ordinary clean strikes can do it too.
-3. Hold R through **Full**, then release. Steer toward another opponent between hits. A jump, a swing, a grounded evade or guard can cut the combination short. Incoming hits can interrupt you.
+3. Hold R through **Full**, then release. Steer toward another opponent between hits. A jump, a swing or a grounded evade can cut the combination short. Incoming hits can interrupt you.
 4. Try **W then R** until a launch connects. You stay on the ground. Tap **Space** within 550 ms to follow. In the air try W then R to climb or S then R to dive. Against a descending light enemy, use R to catch, A/D then R to redirect or S then R to drive them down.
-5. Face the attacker. When gold **WINDUP** changes to aqua **H PARRY**, tap **H**. Tap **R** before the **PARRY R Counter** bar runs out. Watch the gold structure bar and your Focus. When the finisher prompt appears, hold **H** and press **Q**.
+5. Watch for the cue over the attacker. Double-tap **A** or **D** just before the blow lands. A perfect dodge automatically counters if the attacker stays within reach. Break their structure and land a close strike with **50 Focus** to finish automatically.
 
 ## Charge and movement
 
@@ -27,6 +27,8 @@ Press a direction within 250 ms before R. W favors a launch, A or D selects a si
 
 ## Web shots and grapples
 
+**Throw a prop.** Aim at a highlighted rock, crate or rifle within 12 m. Hold **T** for at least 220 ms to pull it in. Turn to aim and release **T** to throw. You can release while it’s coming toward you. For a normal enemy tether, aim at the body.
+
 Aim until the dot turns aqua. Tap T for a web shot. Within 3 m a tap pushes a light target roughly a metre. A heavy moves less. A gold WEBBED mark adds 18 to the next damaging R or Arm Dash hit before repeat penalties. Automatic R webs leave the manual T cooldown and mark system alone.
 
 | Input | Result |
@@ -43,9 +45,9 @@ Keep the target in sight. Geometry can cut a web, and a missed shot cannot reel.
 
 ## Defense and crew
 
-- **H** guards in the direction the camera faces when you press it. A quick tap can parry one frontal melee blow for 150 ms, even if you release H sooner. Tap R within 600 ms to counter. Holding H guards up to two blocks or 900 ms, then leaves a 450 ms opening. Release before guarding again. Bullets and flank attacks bypass guard.
+- **Perfect dodge** a melee strike 50–150 ms into the evade to gain 20 Focus and remove 25 structure. Slip counter or Pivot counter can follow against the same attacker. H has no combat action.
 - **Double-tap WASD** within 250 ms to dodge in that direction. The evade window runs from 50 to 320 ms. Dodge into a wall with a clear opponent nearby to rebound. During a surviving get-up, R in the final 200 ms can sweep an approaching attacker.
-- **H + Q** needs 50 Focus, broken enemy structure and a clear target within 2.5 m. The opportunity lasts up to 2.5 seconds. A heavy needs both hits. Missing or getting interrupted before the takedown keeps your Focus.
+- **Automatic finishers** need a confirmed strike, 50 Focus and a clear path to the same opponent within 2.5 m. Broken structure lasts up to 2.5 seconds. Heavy opponents require two contacts. You keep your Focus if the final hit misses or gets interrupted.
 - **U** remains Web Barrage with a 30-second cooldown. F and E retain their city actions.
 - **1** changes difficulty, **2** swaps weights, **3** resets, **4** shows hitboxes and decisions and **5** cycles crew size. Two opponents spawn by default. Try three for a brawler, enforcer and rifleman. The first bullet halves maximum health until the roof clears. A second ends the run.
 

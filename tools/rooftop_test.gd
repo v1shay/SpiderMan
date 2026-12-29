@@ -11,12 +11,13 @@ func run() -> void:
 	_manual_priority()
 	_charged_reels()
 	_follow_through()
-	_guard_contact()
-	_tap_parry()
+	_perfect_dodge()
+	_impact_clock()
 	_recovery_counter()
 	_air_exchange()
 	_crew_roles()
 	_earned_finish()
+	_finish_contact()
 	await _environment_actions()
 	await _edge_rescue()
 	print("Rooftop checks completed with %d failures" % failures)
@@ -149,7 +150,7 @@ func _two_taps() -> void:
 		roof.free()
 
 func _manual_branches() -> void:
-	for row in [[0,60,"Wire drive"],[1,119,"Uppercut"],[1,120,"Swing kick"],[1,500,"Swing kick"],[2,0,"Sweep"]]:
+	for row in [[0,60,"Sling strike"],[1,119,"Uppercut"],[1,120,"Swing kick"],[1,500,"Swing kick"],[2,0,"Sweep"]]:
 		var roof = _link_roof()
 		var who: Partner = roof.targets[0]
 		for r in row[0]:
@@ -172,80 +173,56 @@ func _manual_branches() -> void:
 		if row[0] == 2: check(roof.rhythm.stamina >= 85., "earned sweep no debit")
 		roof.free()
 
-func _guard_contact() -> void:
-	var roof = _link_roof()
-	var who: Partner = roof.targets[0]
-	var guard = roof.guard
-	_key(roof,KEY_H,true)
-	guard.step(.15)
-	roof.hurt("heavy",10,Vector3.FORWARD,who.chest(),who)
-	check(roof.health.health == 100. and guard.counter_target() == who, "150ms parry identifies attacker")
-	check(guard.resolve("light",who,1.) == "block","parry consumed once")
-	guard.step(.60)
-	check(not guard.counter_target(),"parry expires")
-	guard.reset()
-	guard.press()
-	guard.step(.151)
-	check(guard.resolve("heavy",who,1.) == "block" and guard.resolve("light",who,1.) == "block", "late guard stops two")
-	check(guard.resolve("heavy",who,1.) == "hit", "third hit breaks guard")
-	guard.step(.46)
-	guard.press()
-	check(not guard.active, "release required after exhaustion")
-	guard.release()
-	guard.press()
-	check(guard.resolve("bullet",who,1.) == "hit" and guard.resolve("heavy",who,.49) == "hit","flank and bullets bypass guard")
-	guard.step(.9)
-	check(not guard.active and guard.locked > 0., "guard times out")
-	guard.release()
-	guard.press()
-	check(not guard.active, "cannot guard during punish")
-	roof.free()
+func _perfect_dodge() -> void:
+	for hz in [60,120]:
+		var dt: float = 1./hz
+		for scenario in ["live","departure","early","late","distant","cancel","bullet","lost"]:
+			var roof = _link_roof()
+			var who: Partner = roof.targets[0]
+			who.squad = roof.squad
+			_tap(roof,KEY_D)
+			_tap(roof,KEY_D)
+			roof._physics_process(dt)
+			check(roof.body.combat_dodging,"double tap starts a dodge")
+			who._start_strike("Front kick")
+			who.strike_age = .39
+			check(is_inf(roof.incoming_melee(who)),"no second warning while evading")
+			var at: Vector3 = roof.SITE+Vector3.UP
+			var time: float = {"early":.04,"late":.16,"live":.05}.get(scenario,.15)
+			roof.age = time
+			if scenario == "departure": roof.body.position += Vector3.RIGHT*.82
+			if scenario == "distant": who.position.z += 4.
+			who.strike_age = .54-dt*who.actor.speed_scale
+			who.tip = at
+			if scenario == "bullet": roof.hurt("bullet",50,Vector3.FORWARD,at,who)
+			else: who._swing(dt,roof.body.position-who.position)
+			var perfect: bool = scenario in ["live","departure","cancel","lost"]
+			check(roof.finish.focus == (20 if perfect else 0) and who.structure == (35 if perfect else 60), "evade reward "+scenario)
+			if perfect:
+				check(not roof.perfect_evade(who,at,at,.46,true) and who.struck_player,"consume evade once")
+				check(roof.health.health == 100. and roof.cinematic.elapsed == 0.,"perfect dodge slowdown")
+			if scenario == "early": check(roof.health.health == 89.,"exposed startup")
+			if scenario == "lost": who.position.x += 5.
+			if scenario == "cancel": roof.interrupt_sequence("jump")
+			for tick in hz*2:
+				roof._physics_process(dt)
+				if who.hits: break
+			if scenario in ["live","departure"]:
+				check(who.hits == 1 and roof.victim == who and roof.move in ["Slip counter","Pivot counter"] and who.last_contact.move == roof.move,"automatic swept return "+scenario)
+			else: check(who.hits == 0,"no free return "+scenario)
+			roof.free()
 
-func _tap_parry() -> void:
-	var roof = _link_roof()
-	var who: Partner = roof.targets[0]
-	var guard = roof.guard
-	# Backpedalling can leave the last travel heading pointed away from the fight.
-	roof.body.facing = Vector3.FORWARD
-	who.strike = "Front kick"
-	who.strike_age = .39
-	who.actor.speed_scale = .88
-	check(is_equal_approx(roof.incoming_melee(who),.09/.88),"parry warning uses the kick's contact lead and playback rate")
-	who.struck_player = true
-	check(is_inf(roof.incoming_melee(who)),"consumed strike has no warning")
-	who.struck_player = false
-	roof.body.camera.rotation.y = 0.
-	check(is_inf(roof.incoming_melee(who)),"no frontal parry prompt for an attacker behind the camera aim")
-	roof.body.camera.rotation.y = PI
-	_key(roof,KEY_H,true)
-	for tick in 3: guard.step(DT)
-	_key(roof,KEY_H,false)
-	for tick in 3: guard.step(DT)
-	roof.hurt("heavy",11,Vector3.FORWARD,who.chest(),who)
-	check(roof.health.health == 100. and guard.counter_target() == who and who.state == "stun","50ms tap parries a frontal kick at 100ms")
-	check(not guard.active and not guard.held and guard.resolve("light",who,1.) == "hit","released tap covers one blow")
-	_press_r(roof,60)
-	check(roof.counter == who and roof.counter_move == "Turning palm","tap parry opens the same R counter")
-	roof.free()
-	roof = _link_roof()
-	who = roof.targets[0]
-	guard = roof.guard
-	_tap(roof,KEY_H)
-	guard.step(.10)
-	_tap(roof,KEY_H)
-	guard.step(.051)
-	check(not guard.active and guard.resolve("heavy",who,1.) == "hit","tapping again cannot restart parry or grant a block")
-	_tap(roof,KEY_H)
-	guard.step(.15)
-	check(guard.resolve("light",who,1.) == "parry","released tap includes 150ms boundary")
-	guard.reset()
-	_tap(roof,KEY_H)
-	roof.interrupt_sequence("jump")
-	check(not guard.active,"jump cancels a released tap")
-	_tap(roof,KEY_H)
-	_tap(roof,KEY_T)
-	check(not guard.active and roof.pending == KEY_T,"web cast replaces tap guard")
-	roof.free()
+func _impact_clock() -> void:
+	for hz in [60,120]:
+		var clock = preload("res://combat/impact_time.gd").new()
+		check(clock.trigger() and not clock.trigger(),"one shared slowdown")
+		var elapsed := 0.
+		for tick in hz:
+			elapsed += clock.tick(1./hz)
+			if tick+1 == hz/10: check(is_equal_approx(clock.scale,.55),"slow plateau")
+		check(absf(elapsed-.901) < .001 and clock.scale == 1. and not clock.trigger(),"real-time recovery and cooldown")
+		for tick in roundi(1.5*hz)+1: clock.tick(1./hz)
+		check(clock.trigger(),"cooldown expires")
 
 func _recovery_counter() -> void:
 	var roof = _link_roof()
@@ -284,7 +261,7 @@ func _manual_priority() -> void:
 				_press_r(roof)
 				for tick in 25:
 					roof._physics_process(DT)
-					if roof.move in ["Wire drive","Reel catch"]: break
+					if roof.move in ["Wire drive","Sling strike","Reel catch"]: break
 				if scenario == "mark": who.mark = 0.
 				if scenario == "reel_strike": check(roof.move == "Reel catch","T T R paid reel strike")
 			"jump": roof.interrupt_sequence("jump")
@@ -294,7 +271,7 @@ func _manual_priority() -> void:
 		for tick in 15: roof._physics_process(DT)
 		if scenario == "buffer": check(roof.move == "Sweep" and roof.rhythm.stamina == 100.,"longer sweep suffix wins")
 		elif scenario != "reel_strike":
-			check(who.hits == 1 and not roof.sweep_target and roof.move not in ["Sweep","Wire drive"],"no stale manual strike "+scenario)
+			check(who.hits == 1 and not roof.sweep_target and roof.move not in ["Sweep","Wire drive","Sling strike"],"no stale manual strike "+scenario)
 		roof.free()
 
 func _air_exchange() -> void:
@@ -342,7 +319,7 @@ func _crew_roles() -> void:
 	gunner.position = other.position+Vector3.RIGHT
 	gunner.velocity = Vector3.RIGHT*10.
 	check(roof.environment.pair_contact(gunner,other,5),"swept throw collision")
-	check(not roof.environment.pair_contact(gunner,other,5) and other.health == 160. and other.state == "stun", "one physical stagger")
+	check(not roof.environment.pair_contact(gunner,other,5) and other.health == 160. and other.state == "react" and other.last_contact.move == "Collision", "one physical stagger")
 	roof.free()
 
 func _edge_rescue() -> void:
@@ -361,7 +338,7 @@ func _edge_rescue() -> void:
 		who.velocity = side*4.+Vector3.DOWN*4.
 		who.dead = i == 1
 		check(roof.rescue.catch_fall(who) and not roof.rescue.catch_fall(who), "one arrest for each opponent")
-	roof._count_down(DT)
+	roof._count_down(DT,DT)
 	check(roof.targets.is_empty() and roof.beaten.is_empty() and roof.cleared > 6.9, "rematch starts immediately")
 	check(roof.rescue.entries.size() == 2,"two independent rescues")
 	for tick in 30: roof.rescue.step(.01)
@@ -387,7 +364,7 @@ func _earned_finish() -> void:
 	finish.focus = 50
 	check(finish.offer(who) == "","focus alone")
 	_tap(arena,KEY_Q)
-	check(arena.body.claims == 0,"Q alone swings")
+	check(not arena.pending and not arena.move,"Q leaves combat idle")
 	arena.free()
 	for scenario in ["normal","heavy","lost","hurt","pause","jump","expired"]:
 		var roof = _link_roof()
@@ -396,15 +373,10 @@ func _earned_finish() -> void:
 		target.disarm()
 		for i in 4: roof.finish.reward(target,false,false,true,0.,25)
 		if scenario == "normal": roof.health.grace = .25
-		check(roof.finish.candidate() == target and roof.finish.focus == 80 and roof.finish.offer(target) != "","earned prompt "+scenario)
-		_tap(roof,KEY_H)
-		_tap(roof,KEY_Q)
-		check(not roof.body.claims and not roof.finish.target,"Q after released H belongs to traversal")
-		_key(roof,KEY_H,true)
-		_key(roof,KEY_Q,true)
-		check(roof.body.claims == 1 and roof.finish.target == target,"finisher claims one Q")
-		_key(roof,KEY_Q if scenario == "heavy" else KEY_H,false)
-		_key(roof,KEY_H if scenario == "heavy" else KEY_Q,false)
+		check(roof.finish.focus == 80 and roof.finish.offer(target) != "","earned opening "+scenario)
+		roof.finish.reserve(target)
+		roof._physics_process(DT)
+		check(roof.finish.target == target and roof.place == "finish","automatic finisher "+scenario)
 		match scenario:
 			"lost": target.position += Vector3.RIGHT*4.
 			"hurt": roof.hurt("light",1,Vector3.RIGHT,target.chest(),target)
@@ -412,7 +384,7 @@ func _earned_finish() -> void:
 			"jump": roof.interrupt_sequence("jump")
 			"expired": target.broken = .001
 		var peak := 0.
-		for tick in 85:
+		for tick in 125:
 			roof._physics_process(DT)
 			peak = maxf(peak,roof.body.combat_push)
 		if scenario in ["normal","heavy"]:
@@ -421,6 +393,47 @@ func _earned_finish() -> void:
 		else:
 			check(not target.dead and roof.finish.focus == 80 and peak == 0.,"no late finish "+scenario)
 		check(roof.rhythm.ultimate == 0. and roof.body.combat_push == 0.,"Barrage independent and restored camera")
+		roof.free()
+
+func _finish_contact() -> void:
+	for scenario in ["automatic","interrupt player","interrupt target","steer","quick tap"]:
+		var roof = _link_roof()
+		var target: Partner = roof.targets[0]
+		target.disarm()
+		target.set_heavy(true)
+		target.structure = 5
+		roof.finish.focus = 50
+		_press_r(roof,60)
+		for tick in 75:
+			roof._physics_process(DT)
+			if roof.finish.pending: break
+		check(roof.finish.pending == target and not roof.finish.target,"strike reserves the broken opponent")
+		if scenario == "steer": roof.body._move_intent = Vector3.FORWARD
+		if scenario == "quick tap": _press_r(roof,60)
+		for tick in 90:
+			roof._physics_process(DT)
+			if roof.finish.first_hit: break
+		if scenario == "steer":
+			check(target.hits == 2 and not roof.finish.target and not roof.finish.pending,"moving away declines the opening")
+		else:
+			check(roof.finish.first_hit and roof.finish.focus == 50 and not target.dead,"two real hits required")
+			if scenario.begins_with("interrupt"):
+				_add_partner(roof,target.position+Vector3.RIGHT)
+				var third: Partner = roof.targets[1]
+				third.strike = "Jab"
+				if scenario == "interrupt player":
+					roof.hurt("light",8,Vector3.RIGHT,roof.body.position+Vector3.UP,third)
+					check(roof.health.last_contact.move == "Jab" and roof.health.busy(),"new hit owns the player")
+				else:
+					third.previous = target.position
+					third.position = target.position
+					roof.environment.pair_contact(third,target,123)
+					check(target.last_contact.move == "Collision","outside collision owns the victim")
+				check(not roof.finish.target and not roof.move and not roof.freeze,"no pending second hit")
+		for tick in 90: roof._physics_process(DT)
+		var completed: bool = scenario in ["automatic","quick tap"]
+		check(target.dead == completed and roof.finish.focus == (0 if completed else 50),"automatic finish confirmation "+scenario)
+		check(not roof.pending and roof.rotation_bank.turn == (1 if scenario == "steer" else 2),"one attempt per opening")
 		roof.free()
 
 func _environment_actions() -> void:
@@ -464,17 +477,16 @@ func _environment_actions() -> void:
 	who.previous = who.position
 	who.position += who.velocity*.2
 	roof.environment.step(DT)
-	check(other.state == "stun" and roof.environment.throws.is_empty(),"held line throw staggers only at contact")
+	check(other.state == "react" and other.last_contact.move == "Collision" and roof.environment.throws.is_empty(),"held line throw staggers only at contact")
 	roof.free()
 	roof = _link_roof()
 	_key(roof,KEY_H,true)
 	_tap(roof,KEY_U)
-	check(not roof.pending,"held guard excludes Barrage")
+	check(roof.pending == KEY_U,"H never prevents Barrage")
 	_key(roof,KEY_H,false)
-	_tap(roof,KEY_U)
 	roof._physics_process(DT)
 	_key(roof,KEY_H,true)
-	check(roof.move == "Barrage" and not roof.guard.active,"Barrage excludes parry")
+	check(roof.move == "Barrage","H leaves Barrage alone")
 	roof.free()
 
 func _charged_reels() -> void:
@@ -540,14 +552,17 @@ func _follow_through() -> void:
 		roof._physics_process(DT)
 		if roof.sequence.count: break
 	check(roof.sequence.count == 1,"first strike credit")
-	_key(roof,KEY_H,true)
-	roof.hurt("heavy",10,Vector3.FORWARD,who.chest(),who)
-	_key(roof,KEY_H,false)
-	_press_r(roof,60)
-	for i in 55:
+	_tap(roof,KEY_A)
+	_tap(roof,KEY_A)
+	roof._physics_process(DT)
+	roof.age = .10
+	who.strike = "Jab"
+	var hand: Vector3 = roof.body.position + Vector3.UP
+	check(roof.perfect_evade(who,hand,hand,.46,true),"perfect dodge after strike")
+	for i in 145:
 		roof._physics_process(DT)
 		if roof.sequence.automatic: break
-	check(roof.sequence.automatic,"a parry counter can earn the second clean contact")
+	check(roof.sequence.automatic,"a dodge counter can earn the second clean contact")
 	roof.free()
 	var arena = _link_roof()
 	arena.targets[0].position = arena.SITE+Vector3.BACK

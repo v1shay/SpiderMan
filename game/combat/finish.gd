@@ -1,6 +1,6 @@
 extends RefCounted
-## Only a manual strike or a defensive contact can earn a takedown. The Q
-## press reserves a target, never a hit. Both fists must land on an enforcer.
+## Only a confirmed strike can reserve the same opponent for a follow-up.
+## Both fists must land on an enforcer.
 const PRESSURE := [5,10,20,20]
 const MOVES := {
 	"Wall restraint":"Wire drive", "Air smash":"Axe kick", "Disarm":"Reel catch",
@@ -9,6 +9,8 @@ const MOVES := {
 }
 var arena
 var focus := 0
+var pending: Node
+var attempted := {}
 var target: Node
 var kind := ""
 var second: Node
@@ -19,6 +21,7 @@ var last_tier := -1
 var last_hit := -INF
 
 func cancel() -> void:
+	pending = null
 	target = null
 	second = null
 	kind = ""
@@ -29,6 +32,7 @@ func cancel() -> void:
 func clear() -> void:
 	cancel()
 	focus = 0
+	attempted.clear()
 	last_hit = -INF
 	for who in arena.targets: who.reset_structure()
 
@@ -36,7 +40,10 @@ func step(dt: float) -> void:
 	for who in arena.targets:
 		if who.broken <= 0.: continue
 		who.broken -= dt
-		if who.broken <= .000001: who.reset_structure()
+		if who.broken <= .000001:
+			attempted.erase(who)
+			if pending == who: pending = null
+			who.reset_structure()
 	emphasis = maxf(0.,emphasis-dt)
 	arena.body.combat_push = .15*smoothstep(0.,.22,emphasis)
 
@@ -47,14 +54,14 @@ func strike(who: Node, direction: int, tier: int, timed: bool, speed: float) -> 
 	last_tier = tier
 	reward(who,timed,varied,false,speed,PRESSURE[tier])
 
-func reward(who: Node, timed: bool, varied: bool, parried: bool, speed: float, pressure: int) -> void:
-	var gain := 20 if parried else 10*int(timed)+5*int(varied)+5*int(speed >= 8.)
+func reward(who: Node, timed: bool, varied: bool, evaded: bool, speed: float, pressure: int) -> void:
+	var gain := 20 if evaded else 10*int(timed)+5*int(varied)+5*int(speed >= 8.)
 	focus = mini(100,focus+gain)
 	if who.dead or who.broken > 0.: return
 	who.structure = maxi(0,who.structure-pressure)
 	if who.structure == 0:
 		who.broken = 2.5
-		if not who.downed() and who.bound <= 0.:
+		if not who.downed() and who.state != "react" and who.bound <= 0.:
 			var travel: Vector3 = who.velocity
 			who.stun(who.broken)
 			who.velocity = travel
@@ -85,13 +92,22 @@ func offer(who: Node) -> String:
 	if offset.dot(arena.body.facing) < -.1: return "Reversal"
 	return "Guard break" if who.heavy else "Takedown"
 
-func candidate() -> Node:
-	if focus < 50 or target or not arena.can_guard() or arena.guard.locked > 0.: return null
+func reserve(who: Node) -> void:
+	if not _near(who) or attempted.has(who): return
+	attempted[who] = true
+	pending = who
+
+func take() -> Node:
+	var who := pending
+	pending = null
+	if target or not _near(who) or arena.health.busy() or arena.body.combat_dodging: return null
 	if not arena.body.anchor.is_empty() or not arena._can_attack(): return null
-	if _near(arena.focus): return arena.focus
-	for who in arena.targets:
-		if _near(who): return who
-	return null
+	if arena.rhythm.charging or arena.throwables.active: return null
+	if arena.pending:
+		if arena.pending != KEY_R or arena.queued_direction or arena.queued_ms >= arena.Rhythm.MEDIUM: return null
+		if arena.queued_target and arena.queued_target != who: return null
+	if arena.body._move_intent.dot(who.global_position-arena.body.global_position) < -.1: return null
+	return who
 
 func commit(who: Node, style: String) -> bool:
 	if target or not style or offer(who) != style: return false
@@ -114,7 +130,7 @@ func contact(who: Node, part: int, at: Vector3) -> void:
 	if kind == "Collision" and (not is_instance_valid(second) or second.dead or
 			second.global_position.distance_to(who.global_position) > 2.5 or not arena.squad.sight(who.chest(),second.chest())): return
 	if who.heavy and arena.beat == 0:
-		who.hit(0,Vector3.ZERO,"light",part)
+		who.hit(0,Vector3.ZERO,"light",part,arena.move,arena.beat,arena.mirrored,at)
 		first_hit = true
 		arena._impact(who,at,.045,.65)
 		return
@@ -129,13 +145,14 @@ func contact(who: Node, part: int, at: Vector3) -> void:
 		"Collision": push = (second.global_position-who.global_position).slide(Vector3.UP).normalized()*13.
 		"Reversal": push *= 1.6
 	focus -= 50
-	who.hit(ceili(who.health),push,"down",part)
+	who.hit(ceili(who.health),push,"down",part,arena.move,arena.beat,arena.mirrored,at)
 	if kind == "Collision": arena.environment.throw_body(who,true)
 	if kind == "Wall restraint": arena.environment.pin_on_impact(who)
 	arena.connected = true
 	arena.caption = kind.to_upper()
 	arena.combo_left = 1.15
 	arena._impact(who,at,.075,1.25)
-	emphasis = .4
+	arena.cinematic.trigger()
+	emphasis = .30
 	arena.body.combat_push = .15
 	target = null

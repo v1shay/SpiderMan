@@ -40,8 +40,17 @@ func bake_take(path: String, row: Dictionary) -> Animation:
 		src = load(path)
 	else:
 		src = heroes.get_animation(row.key)
-	if not src or absf(src.length-row.duration) > .034 or row.first < 0 or row.last <= row.first or row.last > roundi(src.length*30.):
+	if not src or absf(src.length-row.duration) > .034 or row.first < 0 or row.last <= row.first:
 		return null
+	# WireAttack and WireSwing end between 30 Hz keys. Save the exact
+	# endpoint in the next slot without moving any preceding source key.
+	var end := ceili(src.length*30.-.0001)
+	if row.last > end or (row.rig == "venom_gameplay" and (row.first != 0 or row.last != end)):
+		return null
+	var previous: float = row.first
+	for beat in row.beats:
+		if beat[0] <= previous or beat[0] >= row.last: return null
+		previous = beat[0]
 	var clip := Animation.new()
 	clip.length = (row.last-row.first)/30.
 	for track in src.get_track_count():
@@ -51,13 +60,23 @@ func bake_take(path: String, row: Dictionary) -> Animation:
 		clip.track_set_path(t, src.track_get_path(track))
 		for frame in range(row.first, row.last+1):
 			var at: float = (frame-row.first)/30.
+			var from := minf(frame/30.,src.length)
 			if kind == Animation.TYPE_POSITION_3D:
-				# Runtime collision owns travel. Keep only the authored vertical offset.
-				var hip := src.position_track_interpolate(track, frame/30.)
-				if absf(hip.y) > 1.5: return null
+				# Horizontal travel belongs to collision. A swing or wall
+				# inversion also needs clearance on a flat roof. Measured
+				# lift is in rest hip heights and leaves rotations intact.
+				var hip := src.position_track_interpolate(track, from)
+				if row.has("floor_lift"):
+					var offset := frame-int(row.floor_lift.start)
+					if offset >= 0 and offset < row.floor_lift.heights.size():
+						hip.y += row.floor_lift.heights[offset]
+				# Somersault heel peaks at +1.85 before landing at frame 31.
+				var ceiling := 1.86 if row.motion_id == "N3945" else 1.5
+				if not hip.is_finite() or hip.y < -1.5 or hip.y > ceiling: return null
 				clip.position_track_insert_key(t, at, Vector3.UP*hip.y)
 			else:
-				clip.rotation_track_insert_key(t, at, src.rotation_track_interpolate(track, frame/30.))
+				clip.rotation_track_insert_key(t, at, src.rotation_track_interpolate(track, from))
+	clip.set_meta("source_seconds", src.length)
 	for key in ["source", "sha256", "motion_id", "first", "last"]:
 		clip.set_meta(key, row[key])
 	return clip

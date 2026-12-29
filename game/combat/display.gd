@@ -22,27 +22,16 @@ func _bar(at: Vector2, extent: Vector2, part: float, limit: float, color: Color)
 	if limit < 1.: draw_rect(Rect2(at+Vector2(extent.x*limit,0), Vector2(extent.x*(1.-limit),extent.y)), Color("5a1420"))
 	draw_rect(Rect2(at, Vector2(extent.x*clampf(part,0.,1.),extent.y)), color)
 
-# Put timing over the actual attacker. A windup can still miss. Only
-# guard.resolve can award the counter and trigger its expanding ring.
+# Windup is only a warning. The expanding ring confirms a swept evade.
 func _defense(p: Vector2, dummy: Node) -> bool:
-	var guard = arena.guard
-	if guard.counter_target() == dummy:
-		var progress: float = 1.-guard.counter_left/guard.COUNTER
-		if progress < .5:
-			draw_arc(p,(19.+progress*80.)*scale_ui,0.,TAU,48,Color(AQUA,1.-progress*2.),3.*scale_ui,true)
-		_label(p,"PARRY   R  Counter",AQUA,17,true)
-		_bar(p+Vector2(-42,35)*scale_ui,Vector2(84,4)*scale_ui,1.-progress,1.,AQUA)
+	if arena.dodge.attacker == dummy and arena.dodge.cue > 0.:
+		var fade: float = arena.dodge.cue/.40
+		draw_arc(p,(55.-fade*36.)*scale_ui,0.,TAU,48,Color(AQUA,fade),3.*scale_ui,true)
 		return true
 	var lead: float = arena.incoming_melee(dummy)
 	if not is_finite(lead) or lead > .45: return false
-	var ready: bool = lead <= guard.PARRY
-	var tint := AQUA if ready else GOLD
-	var cue := "H   PARRY" if ready else "WINDUP"
-	if guard.active:
-		if not guard.parried and guard.age+lead <= guard.PARRY: cue = "PARRY READY"
-		elif guard.held: cue = "GUARD"
-	_label(p,cue,tint,17,true)
-	_bar(p+Vector2(-42,35)*scale_ui,Vector2(84,4)*scale_ui,lead/.45,1.,tint)
+	var tint := AQUA if lead <= .15 else GOLD
+	draw_arc(p,24.*scale_ui,0.,TAU,36,Color(tint,1.-lead/.5),3.*scale_ui,true)
 	return true
 
 ## His own health, the bullet wound, and what to do when it goes wrong.
@@ -120,19 +109,9 @@ func _draw() -> void:
 		var color := Color("ff785e") if tier == 3 else (GOLD if tier == 2 else AQUA)
 		draw_arc(aim,15.*scale_ui,-PI*.5,TAU*minf(1.,held/float(meter.FULL))-PI*.5,48,color,3.*scale_ui,true)
 		_label(aim+Vector2.DOWN*40.*scale_ui,meter.LABEL[tier],color,13)
-	var exposed: Node = arena.finish.candidate()
-	if exposed:
-		var style: String = arena.finish.offer(exposed)
-		_label(Vector2(center.x,68*scale_ui),"H + Q     %s    %.1f"%[style.to_upper(),exposed.broken],GOLD,16,true)
-	elif arena.guard.locked > 0.:
-		_label(Vector2(center.x,68*scale_ui),"GUARD BROKEN",Color("ff8a94"),16,true)
-	elif arena.guard.counter_target():
-		_label(Vector2(center.x,68*scale_ui),"PARRY     R  Counter    %.1f"%(ceilf(arena.guard.counter_left*10.)*.1),AQUA,16,true)
-	elif arena.caption == "BLOCK":
-		_label(Vector2(center.x,68*scale_ui),"BLOCK   GUARD LOW" if arena.guard.active else "BLOCK",GOLD,16,true)
-	elif arena.guard.active:
-		var weak: bool = arena.guard.blocks > 0 or arena.guard.age > .6
-		_label(Vector2(center.x,68*scale_ui),"GUARD LOW" if weak else "GUARD",GOLD if weak else AQUA,16,true)
+	var prompt: String = arena.throwables.prompt()
+	if prompt:
+		_label(Vector2(center.x,68*scale_ui),prompt,AQUA,16,true)
 	elif arena.web == arena.Web.LINE:
 		_label(Vector2(center.x,68*scale_ui),"WEB LINE     T  "+("Zip to him" if arena.tether.heavy else "Pull him in")+"     R  Pull and strike",GOLD,16,true)
 	elif arena.can_reconnect() and (not arena.focus or arena.focus == arena.tap_target) and arena._clear_to(arena.tap_target):
@@ -151,5 +130,5 @@ func _draw() -> void:
 	var energy := "LOW STAMINA" if meter.exhaustion > 0. else "STAMINA  %d"%int(meter.stamina)
 	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"     FOCUS  %d     U  Barrage  "%arena.finish.focus+ready,GOLD if meter.exhaustion > 0. else AQUA,13)
 	var mode := "EASY" if arena.easy else "HARD"
-	_label(Vector2(center.x,size.y-68*scale_ui),"Double-tap WASD  Dodge     H  Guard · parry     R  Strike     T  Web · reel",Color.WHITE,14)
+	_label(Vector2(center.x,size.y-68*scale_ui),"Double-tap WASD  Dodge     R  Strike     T  Web · reel     Hold T  Pull object",Color.WHITE,14)
 	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes + AI      5  Crew of %d      WASD + R  Combo"%[mode,arena.crew],AQUA,13,true)

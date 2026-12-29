@@ -68,6 +68,7 @@ var _sky_phase := 0.
 var _sky_speed := 0.
 var _water: ShaderMaterial
 var _carried: MeshInstance3D
+var _web_prop: MeshInstance3D
 var _carry_start := Vector3.ZERO
 var _place_target := Vector3.INF
 var carry_phase := 0.
@@ -802,11 +803,26 @@ func animation_map() -> Interactions:
 func animation_targets(at: Vector3, radius: float, action := "", include_blocked := false) -> Array[Dictionary]:
 	return animation_map().nearby(at,radius,action,include_blocked)
 
+# The cell pin is shared with F. A temporary web borrow never reparents a
+# streamed prop or records it as permanently moved.
+func borrow_prop(mesh: MeshInstance3D) -> bool:
+	if carrying() or is_instance_valid(_web_prop): return false
+	_web_prop = mesh
+	if stream: stream.pin(mesh)
+	mesh.tree_exiting.connect(return_prop)
+	return true
+
+func return_prop() -> void:
+	if is_instance_valid(_web_prop):
+		_web_prop.tree_exiting.disconnect(return_prop)
+		if stream: stream.unpin(_web_prop)
+	_web_prop = null
+
 # Carryable props sit below a level third-person view. Query only on a slow
 # approach or F press. Reject occluded objects even when the camera sees them.
 var _reach_query := PhysicsShapeQueryParameters3D.new()
 func nearby_prop(camera: Camera3D, player_at: Vector3) -> StaticBody3D:
-	if is_instance_valid(_carried): return null
+	if is_instance_valid(_carried) or is_instance_valid(_web_prop): return null
 	var origin := player_at + Vector3.UP*1.23
 	var forward := -camera.global_basis.z.slide(Vector3.UP).normalized()
 	if not _reach_query.shape:
@@ -865,7 +881,7 @@ func interact(camera: Camera3D, player_at: Vector3) -> String:
 	var label: String = body.get_meta("semantic_kind", "")
 	if nearby:
 		_carried = body.get_parent() if body.has_meta("carry_from_parent") else body.get_meta("carry_mesh")
-		if stream:
+		if stream and not body.has_meta("arena_prop"):
 			stream.pin(_carried)
 		var bounds := _carried.global_transform * _carried.get_aabb()
 		_carry_start = bounds.get_center()
@@ -903,7 +919,8 @@ func step_carry(dt: float) -> void:
 	if placing() and carry_phase <= 0.:
 		_move_prop(_place_target)
 		_carried_body.collision_layer = _carried_layer
-		if stream: stream.remember_moved(_carried,_carried_body.get_meta("semantic_id",""))
+		if stream and not _carried_body.has_meta("arena_prop"):
+			stream.remember_moved(_carried,_carried_body.get_meta("semantic_id",""))
 		_carried = null
 		_carried_body = null
 		_place_target = Vector3.INF
@@ -911,6 +928,7 @@ func step_carry(dt: float) -> void:
 func _move_prop(target: Vector3) -> void:
 	var current := _carried.global_transform * _carried.get_aabb()
 	_carried.global_position += target - current.get_center()
+	if _carried_body.has_meta("arena_prop"): return
 	var id: String = _carried_body.get_meta("semantic_id","")
 	semantics[id].center_m = [target.x,target.y,target.z]
 	if _interactions: _interactions.relocate(id,target)

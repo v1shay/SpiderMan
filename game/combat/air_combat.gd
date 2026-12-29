@@ -44,12 +44,16 @@ var expires := -INF
 var direction := 0
 var grip: Node
 var release_at := 0.
-var hand_offset := Vector3.ZERO
+var hand_local := Vector3.ZERO
+
+func release() -> void:
+	if is_instance_valid(grip): grip.end_grip()
+	grip = null
 
 func clear() -> void:
 	launch_target = null
 	expires = -INF
-	grip = null
+	release()
 
 func redirect(heading: Vector3) -> Vector3:
 	if direction == KEY_S: return impulse("slam", heading, false)
@@ -63,40 +67,60 @@ func can_catch(who, body) -> bool:
 
 # Track the upper body as it rolls through the apex. Use the same bounded
 # elbow and wrist solver as a line grip, then let the normal sweep decide.
-func reach(arena) -> void:
+func reach(arena, dt: float) -> void:
 	var who = arena.victim
 	var body = arena.body
 	if arena.contact or not can_catch(who,body) or not body.hero.has_method("align_grip"): return
 	var hand: Vector3 = arena._joint(arena.limb)
 	var aim: Vector3 = who.chest()
+	var radius := .19
 	for part in range(1,7):
 		var ends := Hitbox.ends(who.rig,part)
 		var nearest := Geometry3D.get_closest_point_to_segment(hand,who.rig.to_global(ends[0]),who.rig.to_global(ends[1]))
-		if nearest.distance_squared_to(hand) < aim.distance_squared_to(hand): aim = nearest
+		if nearest.distance_to(hand)-Hitbox.PARTS[part][2] < aim.distance_to(hand)-radius:
+			aim = nearest
+			radius = Hitbox.PARTS[part][2]
 	var weight := smoothstep(.0,arena.impact-.035,arena.age)
 	body.hero.align_grip(arena.limb == "LeftHand",aim+body.hero.global_position-body.global_position,1.,weight,true)
+	# Use the remaining lunge budget to close a palm-width gap before
+	# contact. The hand still has to reach the moving body on this tick.
+	if weight < .99: return
+	var gap: Vector3 = aim-arena._joint(arena.limb)
+	var shortfall := gap.length()-radius-.045
+	if shortfall <= 0.: return
+	var step := gap.slide(Vector3.UP).limit_length(minf(shortfall,minf(arena.lunge_left,6.*dt)))
+	if step.dot(arena.forward) > 0.:
+		arena._carry(step)
+		arena.lunge_left -= step.length()
 
 # Start only on a swept hand contact. The follow-through carries the target
 # for a short part of the original performance, then the hand lets go.
 func catch_body(arena, who) -> void:
-	grip = who
-	hand_offset = who.global_position-arena._joint(arena.limb)
 	release_at = minf(arena.duration-.02,arena.age+.14)
+	if not who.begin_grip(arena._joint(arena.limb),arena.age,release_at): return
+	grip = who
+	hand_local = arena._joint(arena.limb)-arena.body.global_position
 	who.velocity = Vector3.ZERO
 
 func step(arena, dt: float) -> void:
 	if not grip: return
 	var who = grip
 	if who.dead or arena.body.grounded or not arena._clear_to(who):
-		grip = null
+		release()
 		return
-	var motion: Vector3 = arena._joint(arena.limb)+hand_offset-who.global_position
-	if who.move_and_collide(motion.limit_length(14.*dt)):
-		grip = null
+	# Ease the reaching hand back onto its authored path. Dropping IK
+	# in a single tick would pull the victim through most of a metre.
+	var hero = arena.body.hero
+	if hero.has_method("align_grip"):
+		var blend := smoothstep(0.,.14,release_at-arena.age)
+		hero.align_grip(arena.limb == "LeftHand",hero.global_position+hand_local,1.,blend,true)
+	var motion: Vector3 = who.grip_motion(arena._joint(arena.limb),arena.age)
+	if not who.gripping or motion.length() > 14.*dt+.09 or who.move_and_collide(motion.limit_length(14.*dt)):
+		release()
 		return
 	who.velocity = Vector3.ZERO
 	if arena.age >= release_at:
 		who.velocity = redirect(arena.forward)
 		who.ground_bounce = direction == KEY_S
 		arena.environment.throw_body(who)
-		grip = null
+		release()

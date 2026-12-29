@@ -244,8 +244,7 @@ class LinkPlayer extends CharacterBody3D:
 	var combat_pursuit: Callable
 	var combat_float := 0.
 	var combat_push := 0.
-	var claims := 0
-	func consume_finisher_q() -> void: claims += 1
+	var combat_scale := 1.
 	func combat_follow(_point: Vector3) -> bool:
 		combat_rebound(Vector3.UP*8.)
 		return true
@@ -664,12 +663,9 @@ func _grapples() -> void:
 	floor_body.free()
 
 func _links() -> void:
-	check(not Links.ready(.18,.12,.40,0,true,true,false) and Links.ready(.20,.12,.40,0,true,true,false), "light link")
-	for tier in 4:
-		var threshold: float = .12 + .28*[.25,.30,.40,.45][tier]
-		check(not Links.ready(threshold-.001,.12,.40,tier,true,true,false) and Links.ready(threshold+.001,.12,.40,tier,true,true,false), "tier %d recovery" % tier)
-	check(not Links.ready(.30,.12,.40,0,false,true,false) and not Links.ready(.30,.12,.40,0,true,false,false), "respect remaining beats and misses")
-	check(not Links.ready(.30,.12,.40,0,true,true,true), "stale hit")
+	check(not Links.ready(.39,.40,true,true,false) and Links.ready(.40,.40,true,true,false), "link waits for the authored exit")
+	check(not Links.ready(.4,.40,false,true,false) and not Links.ready(.4,.40,true,false,false), "respect remaining beats and misses")
+	check(not Links.ready(.4,.40,true,true,true), "stale hit")
 	for row in [["Cross","mid",0,"Body one-two"], ["Body one-two","close",1,"Power hook"],
 			["Straight","up",0,"Uppercut"], ["Uppercut","juggle",1,"Flip kick"],
 			["Body one-two","back",1,"Side kick"], ["Side kick","down",2,"Palm slam"],
@@ -684,10 +680,10 @@ func _link_gates() -> void:
 	var roof = _link_roof()
 	if not roof: return
 	_press_r(roof)
-	for tick in 60:
+	for tick in 120:
 		roof._physics_process(.01)
 		if roof._ready_for_next(): break
-	check(roof.move == "Body one-two" and roof._ready_for_next() and roof._can_dodge(), "dodge can interrupt a linked attack")
+	check(roof.last_strike == "Body one-two" and roof.targets[0].hits == 2 and roof._ready_for_next() and roof._can_dodge(), "dodge can interrupt a linked attack")
 	for tick in 5: roof._physics_process(.01)
 	check(roof._can_dodge(), "original dodge window")
 	roof.free()
@@ -716,14 +712,16 @@ func _link_gates() -> void:
 	_press_r(roof)
 	roof._physics_process(1./60.)
 	check(roof.move == "Split kicks" and roof.pending == KEY_R and roof.rhythm.stamina == 95., "zip arrival cannot cancel a strike before contact")
-	for tick in 45:
+	var balance: float
+	for tick in 75:
+		balance = roof.rhythm.stamina
 		roof._physics_process(1./60.)
 		if roof.move != "Split kicks": break
-	check(roof.targets[0].hits == 2 and not roof.pending and roof.rhythm.stamina == 90., "zip finishes both beats before follow-up")
+	check(roof.targets[0].hits == 2 and not roof.pending and is_equal_approx(roof.rhythm.stamina,balance-5.+25./60.) and roof.level == 0, "zip finishes both beats before follow-up")
 	roof.free()
 
 func _buffered_strikes() -> void:
-	for scenario in ["link", "cancel", "exhausted", "expired", "whiff"]:
+	for scenario in ["link", "cancel", "exhausted", "extended", "whiff"]:
 		var roof = _link_roof()
 		if not roof: return
 		for pick in 2:
@@ -740,14 +738,15 @@ func _buffered_strikes() -> void:
 		roof.rhythm.stamina = 0. if scenario == "exhausted" else 100.
 		roof.rhythm.rest = 2.
 		_press_r(roof)
-		if scenario == "expired": roof.duration += .4
+		var left: float = roof.body.hero.player.current_animation_length/roof.rate-roof.age
+		if scenario == "extended": roof.duration += .4
 		var starts := 0
 		var idle_between := false
 		var refused := false
 		var elapsed := 0.
 		for tick in 70:
 			if roof.freeze > 0. and roof.move == "Triple wheel" and partner.hits == 3:
-				# A 100 ms stop plus 240 ms of motion to the heavy link.
+				# A real 100 ms stop plus the remaining motion, including cinematic time.
 				roof.freeze = .10
 				if scenario == "cancel": roof.body.dash_started.emit()
 				else:
@@ -759,10 +758,10 @@ func _buffered_strikes() -> void:
 			if roof.rhythm.exhaustion > 0.: refused = true
 			if roof.move != "" and roof.age == 0. and not roof.sequence.automatic:
 				starts += 1
-				check(partner.hits == 3 and is_equal_approx(elapsed,.34), "Triple wheel completes before link at %.2f" % elapsed)
+				check(partner.hits == 3 and elapsed >= left+.09 and elapsed < left+.25, "Triple wheel completes before link at %.2f" % elapsed)
 				check(roof.previous_tip.is_equal_approx(roof._joint(roof.limb)), "seed new limb")
 		check(roof.rotation_bank.turn == 3+starts+int(roof.sequence.automatic), "one record per requested or earned start")
-		if scenario == "link":
+		if scenario in ["link","extended"]:
 			check(starts == 1 and roof.rhythm.stamina == 95. and not idle_between and not roof.pending, "one buffered light")
 		else:
 			check(starts == 0 and not roof.pending, "no ghost on "+scenario)
@@ -812,10 +811,10 @@ func _link_routes() -> void:
 				roof._physics_process(.01)
 				if roof.chain == 2: break
 			_press_r(roof,180)
-			for tick in 40:
+			for tick in 100:
 				roof._physics_process(.01)
 				if roof.move != "Uppercut": break
-			check(roof.chain == 2 and roof.move == "Flip kick" and roof.rhythm.stamina == 80., "real three-input route")
+			check(roof.chain == 2 and roof.move == "Flip kick" and is_equal_approx(roof.rhythm.stamina,80.), "real three-input route")
 		elif scenario == "intercepted":
 			check(roof.move == "Uppercut" and roof.victim == roof.targets[0], "route follows the body actually struck")
 		elif scenario == "direction":
@@ -909,7 +908,7 @@ func _tier_ownership() -> void:
 	var multi := 0
 	var overlap := {}
 	for move in Moves.TAKES:
-		if not Moves.TAKES[move][6] or move == "Twip" or move in ArmStrikes.PATTERNS: continue
+		if not Moves.TAKES[move][6] or move == "Twip" or move in ArmStrikes.PATTERNS or move in Moves.SPECIAL_ATTACKS: continue
 		var level := Catalog.home(move)
 		check(level in [0,1,2], move+" has a standalone home")
 		var source := Moves.source_id(move)
@@ -981,7 +980,7 @@ func _motion_cycle() -> void:
 	var obstacle := _box(arena.SITE+Vector3(0.,1.08,.86), Vector3(1.,.038,.05))
 	await physics_frame
 	var starts := []
-	for low in [false, true, false]:
+	for low in [false, true, false, false]:
 		partner.actor.stop()
 		partner.state = "lie" if low else "guard"
 		pose(partner, "Fall" if low else "Guard", 1. if low else 0.)
@@ -997,7 +996,7 @@ func _motion_cycle() -> void:
 		if low:
 			obstacle.free()
 			await physics_frame
-	check(starts == ["Cross jab", "Floor press", "Body one-two"], "physical cycle %s" % [starts])
+	check(starts == ["Cross jab", "Floor press", "Silk hook", "Body one-two"], "physical cycle %s" % [starts])
 	# Quick lead is closer, but starts on the wrong planted foot. Between
 	# compatible plants, Body one-two is a closer join than Snap kick.
 	var striker: Striker = arena.body.hero
@@ -1086,7 +1085,7 @@ func _pools() -> void:
 			playable[special] = true
 	for name in Moves.TAKES:
 		if Moves.TAKES[name][6] and name != "Twip":
-			check(playable.has(name), name+" can be selected in play")
+			check(playable.has(name) or (name in Moves.SPECIAL_ATTACKS and Moves.SPECIAL.has_animation(name)), name+" can be selected in play")
 	for name in Moves.FOLLOW_UPS:
 		var count := Moves.hit_count(name)
 		check(absf(Moves.beat_power(name, 32)*count-40.) <= count*.5, name+" shares one damage budget")

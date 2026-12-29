@@ -1,5 +1,6 @@
 extends RefCounted
 ## Combat time only. Traversal never consults this meter.
+const COMBAT_RATE := .90
 const MEDIUM := 120
 const HEAVY := 300
 const FULL := 500

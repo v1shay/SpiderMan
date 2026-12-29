@@ -216,7 +216,7 @@ var combat_dodging := false
 var combat_pursuit: Callable
 var combat_float := 0.
 var combat_push := 0.
-var _finish_q := false
+var combat_scale := 1.
 const TrainingRoof = preload("res://combat/training_roof.gd")
 var _combat_floor := -INF
 var _combat_edge := 1.
@@ -675,15 +675,10 @@ func _merge_touch(commands: Dictionary) -> void:
 	if taps & 32: commands.sling_start = true
 	if _held_touch & 32: commands.sling_hold = true
 
-func consume_finisher_q() -> void:
-	_finish_q = true
-
 func swing_cast_down() -> bool:
-	if _finish_q: return not ui_pointer and Input.is_action_just_pressed("mouse_swing")
 	return Input.is_action_just_pressed("swing")
 
 func swing_held() -> bool:
-	if _finish_q: return not ui_pointer and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	# Portrait clicks share the mouse with swing. A held keyboard swing must
 	# survive a trip to the locker, even if the pointer is still over the grid.
 	if not ui_pointer: return Input.is_action_pressed("swing")
@@ -716,14 +711,16 @@ func _physics_process(dt: float) -> void:
 		"thread_gap": Input.is_action_just_pressed("thread_gap"),
 		"corner_tether": Input.is_action_just_pressed("corner_tether"),
 	}
-	# Retain the claim through the release tick, even for a tap shorter than one tick.
-	if _finish_q and not Input.is_key_pressed(KEY_Q): _finish_q = false
 	if _held_touch or _pending_touch or not touch_axis.is_zero_approx():
 		_merge_touch(commands)
 	_resolve_target(commands,right_click or commands.get("target_tap",false),
 		Input.is_action_pressed("context_web") or (_held_touch & 4) != 0,dt)
 	# The dodge already carries the body. A held second tap must not add a run.
 	if combat_dodging: commands.move = Vector2.ZERO
+	# Aim and input sampling use wall time. Integrate only the combat body
+	# on the local impact clock and hand control straight back on departure.
+	if hero and hero.training_heading != Vector3.ZERO and not commands.get("swing",false) and not commands.get("jump",false):
+		dt *= combat_scale
 	if dazed > 0.:
 		dazed = maxf(0., dazed-dt)
 		commands = {"move": Vector2.ZERO}

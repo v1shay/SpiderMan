@@ -126,7 +126,7 @@ func choose(move: String, options: Array) -> String:
 func start(arena: Node, on_line: bool) -> void:
 	if not arena.sequence.automatic: _manual_route = false
 	if on_line or arena.manual_branch or arena.web == arena.Web.PULLING: _manual_route = true
-	if _manual_route or arena.place == "finish": return
+	if _manual_route or arena.place in ["finish","counter"]: return
 	if _slot%5 == 0: _plain = _random.randi_range(1 if _slot == 0 else 0,4)
 	if _slot%5 != _plain: _owed = mini(2,_owed+1)
 	_slot += 1
@@ -136,11 +136,13 @@ func start(arena: Node, on_line: bool) -> void:
 	var far: bool = arena.body.grounded and delta.slide(Vector3.UP).length() > (3.4 if arena.easy else 2.8)
 	var sweep: bool = arena.move in ["Sweep","Leg sweep"] and moving(who)
 	var dragging: bool = who.downed() and not who.is_on_floor() and who.global_position.y > who.home.y+.3 and arena.queued_direction == KEY_S
-	if not _owed and not far and not sweep and not dragging: return
 	if far:
 		arena.lunge_left = 0.
 		begin(ZIP,arena,who)
 		return
+	if arena.move == "Silk hook" and not _attacking(who) and begin(ZIP,arena,who): return
+	if arena.move == "Web vault" and (begin(PENDULUM,arena,who) or begin(KICK,arena,who)): return
+	if not _owed and not sweep and not dragging: return
 	var options := []
 	var other: Node
 	if _attacking(who): options.append(INTERRUPT)

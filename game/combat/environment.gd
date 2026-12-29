@@ -58,8 +58,8 @@ func pair_contact(a: Node,b: Node,action_id: int, defeated := false) -> bool:
 	if collisions.size() >= 32: collisions.erase(collisions.keys()[0])
 	collisions[action_id] = true
 	var impulse: Vector3 = a.velocity.slide(Vector3.UP).limit_length(8.)*.55
-	b.stun(.45)
-	b.velocity = impulse
+	arena.interrupt_pair(b)
+	b.hit(0,impulse,"heavy",preload("res://combat/hitbox.gd").BODY,"Collision",0,false,b.chest())
 	a.velocity *= .45
 	return true
 

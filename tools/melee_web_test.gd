@@ -10,7 +10,7 @@ func run() -> void:
 		_web_melee(false,easy)
 		_web_melee(true,easy)
 	await _approach()
-	_full_web_cycles()
+	await _full_web_cycles()
 	await _ownership()
 	await _environment_actions()
 	_rifle()
@@ -136,7 +136,7 @@ func _web_melee(mixed: bool, easy: bool) -> void:
 		var shown := false
 		var attached := false
 		var turn: int = roof.rotation_bank.turn
-		for tick in 180:
+		for tick in 270:
 			roof._physics_process(DT)
 			if shot and who.pulled: who.stun(.65)
 			if turn != roof.rotation_bank.turn:
@@ -247,10 +247,14 @@ func _full_web_cycles() -> void:
 			var starts := []
 			var attached := false
 			var before := bank.turn
-			for tick in 180:
+			roof.body.hero.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			for tick in 270:
+				# Let the launcher lift the partner into the final kick.
+				if roof.move == "Uppercut" and who.state == "fall": who.mobile = true
+				if who.mobile: await physics_frame
 				roof._physics_process(DT)
-				if not roof.move: break
-				if roof.age == 0.: starts.append(roof.move)
+				if not roof.move and roof.sequence.remaining.is_empty(): break
+				if roof.move and roof.age == 0.: starts.append(roof.move)
 				if roof.melee_web.attached and roof.melee_web.kind == (Webs.ZIP if distant else Webs.TRIP):
 					attached = true
 			var contacts := 0
@@ -383,7 +387,7 @@ func _environment_actions() -> void:
 				if kind == Webs.TWIN: check(lines == 2, "one drive from both wrists")
 			if kind == Webs.PAIR and not collided and who.position.distance_to(roof.targets[1].position) <= .63:
 				collided = true
-				check(not who.hits and not roof.targets[1].hits, "double pull itself debits neither body")
+				check(who.health == 160. and roof.targets[1].health == 160. and roof.targets[1].last_contact.move == "Collision", "double pull itself debits neither body")
 				if roof.get("environment"): check(roof.environment.collisions.size() == 1, "one swept collision event")
 			if not who.hits:
 				if who.position.z < start.z-.01: moved = true
@@ -406,7 +410,7 @@ func _environment_actions() -> void:
 			Webs.TRIP: check(starts == ["Sweep","Palm slam"], "trip follow-up %s" % [starts])
 			Webs.ORBIT: check(who.hits and roof.body.position.z > who.position.z, "strike from behind")
 			Webs.PENDULUM: check(rises and who.hits and roof.body.anchor.is_empty(), "pendulum arc and physical hit")
-			Webs.PAIR: check(collided and who.hits+roof.targets[1].hits <= Moves.hit_count(starts[0]), "bodies meet, only authored contacts damage")
+			Webs.PAIR: check(collided and who.hits+roof.targets[1].hits == 1+Moves.hit_count(starts[0]), "bodies meet, only authored contacts damage")
 			Webs.WALL: check(who.bound == 2. and who.position.z > start.z+.3, "restraint on actual wall impact")
 		if box: box.free()
 		roof.free()

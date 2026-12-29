@@ -53,3 +53,22 @@ static func progress(phase: float) -> float:
 ## The standing damage capsule can't duck or tumble with the mesh.
 static func evades(age: float) -> bool:
 	return age >= .05 and age < .32
+
+var departure := Vector3.ZERO
+var attacker: Node
+var credited := false
+var cue := 0.
+
+func begin(feet: Vector3) -> void:
+	departure = feet
+	attacker = null
+	credited = false
+	cue = 0.
+
+func perfect(age: float) -> bool:
+	return not credited and age >= .05-.000001 and age <= .15+.000001
+
+func claim(who: Node) -> void:
+	attacker = who
+	credited = true
+	cue = .40
