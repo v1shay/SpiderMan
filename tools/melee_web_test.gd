@@ -5,6 +5,7 @@ const HOLDS := [60,180,350,60,60,500,180,350,60,550]
 
 func run() -> void:
 	_r_alone()
+	_close_cast()
 	for easy in [true,false]:
 		_web_melee(false,easy)
 		_web_melee(true,easy)
@@ -48,7 +49,48 @@ func _r_alone() -> void:
 		check(who.hits == 1 and roof.rhythm.shot == 0. and not who.primed and not who.mark, "R alone connects without a T mark %d" % ms)
 		roof.cancel()
 		check(not _visible(roof), "cancel retracts both lines")
+		for patch in roof.melee_web._patches: check(not patch.visible,"cancel removes all automatic web patches")
 		roof.free()
+
+func _close_cast() -> void:
+	var roof = _link_roof()
+	var who: Partner = roof.targets[0]
+	roof.rotation_bank.random.seed = 7
+	_press_r(roof,60)
+	var shown := 0
+	var bowed := false
+	var across_hit := false
+	var contact_at := Vector3.INF
+	var web = roof.melee_web
+	var stuck := false
+	for tick in 42:
+		roof._physics_process(DT)
+		if _visible(roof):
+			shown += 1
+			if web._patches[0].is_visible_in_tree(): stuck = true
+			var curve: PackedVector3Array = roof.auto_strands[0].curve
+			if curve.size() == 25 and curve[12].distance_to(curve[0].lerp(curve[24],.5)) > .3: bowed = true
+			if who.hits:
+				if not across_hit: contact_at = who.position
+				across_hit = true
+				check(not web.attached and who.position == contact_at,"retract never pulls again")
+				check("WEB" in roof.caption,"label an actual R assist")
+	check(bowed and across_hit and shown >= 11 and stuck,"close silk arcs out, sticks through contact and releases visibly")
+	check(not _visible(roof) and not web.kind and not who.primed and who.mark == 0.,"visual release expires independently of T")
+	check(not web._patches[0].visible,"the patch vanishes when its own line expires")
+	roof.free()
+	roof = _link_roof()
+	who = roof.targets[0]
+	web = roof.melee_web
+	who.web(1,who.chest(),Vector3.BACK)
+	var manual := who.web_disc.transform
+	check(web.begin(Webs.ZIP,roof,who),"same target can be reeled with an independent T mark")
+	web.step(DT)
+	web.draw()
+	check(web.attached and web._patches[0].visible and who.primed and who.web_disc.transform == manual,"auto patch and manual T mark coexist")
+	web.clear()
+	check(not web._patches[0].visible and who.splat.visible and who.primed,"manual mark survives clearing R silk")
+	roof.free()
 
 # Count distinct starts including Full suffixes, misses and explicit T-R.
 # Stable opponents isolate the input mix from the crew's chase and mortality.

@@ -86,6 +86,7 @@ var rate := 1.
 var connected := false
 var observed: Array[Target] = []
 var caption := ""
+var web_assist := ""
 var move := ""
 var place := ""
 var rhythm := Rhythm.new()
@@ -232,7 +233,7 @@ func _auto_strand(index: int) -> WebRig3D:
 	if auto_strands.size() <= index:
 		var silk := Silk.new()
 		silk.render_thin_strand = true
-		silk.strand_scale = 1.7
+		silk.strand_scale = 1.22
 		add_child(silk)
 		silk.set_physics_process(false)
 		auto_strands.append(silk)
@@ -373,7 +374,7 @@ func warm(camera: Camera3D) -> void:
 		var skin: MeshInstance3D = sample.get_node("Turn/Skeleton3D/Body")
 		skin.material_override = Target.skin
 		skin.material_overlay = overlay
-	for piece in [[Henchman.RIFLE, Henchman.steel], [Target.patch_mesh, Target.patch], [burst_mesh, null], [Squad.rod, Squad.streak], [Squad.rod, Squad.warning]]:
+	for piece in [[Henchman.RIFLE, Henchman.steel], [Target.patch_mesh, Target.patch], [Target.cast_mesh, Target.cast_material], [burst_mesh, null], [Squad.rod, Squad.streak], [Squad.rod, Squad.warning]]:
 		var sample := MeshInstance3D.new()
 		sample.mesh = piece[0]
 		sample.material_override = piece[1]
@@ -619,6 +620,7 @@ func _finish_move() -> void:
 	body.combat_dodging = false
 	observed.clear()
 	melee_web.clear()
+	web_assist = ""
 	if move == "Barrage":
 		for silk in strands: silk.clear_visual()
 		caught.clear()
@@ -1723,7 +1725,11 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	chain += 1
 	total += damage
 	combo_left = LINK_TIME
-	caption = Rhythm.LABEL[level] + "  " + move.to_upper() + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
+	if melee_web.attached and melee_web.target == dummy:
+		web_assist = melee_web.kind.to_upper().trim_prefix("WEB ")
+	caption = Rhythm.LABEL[level] + "  " + move.to_upper()
+	if web_assist and dummy == victim: caption += "   + WEB  " + web_assist
+	if zone == Hitbox.HEAD: caption += "   HEADSHOT"
 	if scale_hit < 1.: caption += "   REPEAT %d%%" % roundi(scale_hit*100.)
 	var stop: float = take[8] + minf(.05, speed*.0015) + (.02 if zone == Hitbox.HEAD else 0.)
 	melee_web.contact(dummy)

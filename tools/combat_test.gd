@@ -310,10 +310,17 @@ func _link_roof():
 	var training := GDScript.new()
 	training.source_code = FileAccess.get_file_as_string("res://combat/training.gd").replace(
 		'const Silk = preload("res://web_rig.gd")', """class WebRig3D extends Node3D:
+	const PARTICLE_COUNT := 25
 	var render_thin_strand := false
 	var strand_scale := 1.
 	var segment := PackedVector3Array()
-	func clear_visual(): segment.clear()
+	var curve := PackedVector3Array()
+	func clear_visual():
+		segment.clear()
+		curve.clear()
+	func draw_curve(points):
+		curve = points
+		prepare_surface(points[0],points[-1])
 	func prepare_surface(start, end): segment = PackedVector3Array([start,end])
 """).replace("Silk.new()", "WebRig3D.new()")
 	# Simulated input must not cross a charge threshold while the test thread sleeps.

@@ -3,6 +3,7 @@ extends RefCounted
 ## Barrage each keep their own rig, hit state and lifetime.
 const Hitbox = preload("res://combat/hitbox.gd")
 const Moves = preload("res://combat/moves.gd")
+const Target = preload("res://combat/target.gd")
 const ZIP := "Chest zip punch"
 const KICK := "Reel kick"
 const TRIP := "Web trip"
@@ -17,6 +18,7 @@ const RANGE := 12.
 const SEPARATION := 1.25
 const ARC := 2.85
 const WRIST_HEIGHT := .32
+const RETRACT := .14
 
 var kind: String:
 	get: return _kind
@@ -35,6 +37,8 @@ var _target: Node
 var _other: Node
 var _body: CharacterBody3D
 var _lines := []
+var _patches: Array[MeshInstance3D] = []
+var _retract := 0.
 var _attached := false
 var _released := false
 var _waiting := false
@@ -162,8 +166,11 @@ func start(arena: Node, on_line: bool) -> void:
 		options.erase(option)
 
 func clear() -> void:
-	for line in _lines: line.silk.clear_visual()
+	for line in _lines:
+		line.silk.clear_visual()
+		line.patch.hide()
 	_lines.clear()
+	_retract = 0.
 	_kind = ""
 	_arena = null
 	_target = null
@@ -247,7 +254,13 @@ func begin(technique: String, arena: Node, who: Node, other: Node = null) -> boo
 		if not _sight(_wrist(hand),aim):
 			clear()
 			return false
-		_lines.append({"silk":arena._auto_strand(i),"left":hand,"who":partner,"part":part,"goal":aim,"tip":_wrist(hand),"caught":false})
+		var silk = arena._auto_strand(i)
+		if i >= _patches.size():
+			var patch := Target.new_patch(true)
+			patch.hide()
+			silk.add_child(patch)
+			_patches.append(patch)
+		_lines.append({"silk":silk,"patch":_patches[i],"left":hand,"who":partner,"part":part,"goal":aim,"tip":_wrist(hand),"caught":false})
 	return true
 
 func _wrist(left: bool) -> Vector3:
@@ -298,6 +311,7 @@ func _fly(line: Dictionary, dt: float) -> bool:
 		if kind in [TRIP,INTERRUPT] and part != line.part: return false
 		line.part = part
 		line.caught = true
+		line.pose = met.patch_pose(part,end,to-from,0.)
 	elif to == line.goal:
 		if kind != PENDULUM: return false
 		line.caught = true
@@ -305,6 +319,11 @@ func _fly(line: Dictionary, dt: float) -> bool:
 
 func step(dt: float) -> void:
 	if not kind: return
+	# On impact physics has let go. Only the short tail of silk remains.
+	if _retract > 0.:
+		_retract -= dt
+		if _retract <= 0.: clear()
+		return
 	_time += dt
 	if _time > 1.1 or not _valid(_arena,target) or not _arena._clear_to(target):
 		clear()
@@ -478,23 +497,66 @@ func _pin(dt: float) -> void:
 	clear()
 
 func contact(who: Node) -> void:
+	if _retract > 0.: return
 	if attached and target == who and not who.dead:
 		if kind == WALL or (kind == DRAG and _arena.place == "intercept"):
 			_landed = true
+			return
+		if kind == PENDULUM:
+			# Let traversal resume braking and steering as soon as the kick lands.
+			clear()
 			return
 		# A genuine bounce may already have consumed the release. Never rearm it.
 		if kind == DRAG and not target.is_on_floor():
 			var pending = target.get("ground_bounce")
 			if pending == null or pending: target.velocity.y = -10.
+		_attached = false
+		_retract = RETRACT
+		return
 	clear()
 
 func draw() -> void:
 	if not released: return
+	var unwind := 1.-_retract/RETRACT if _retract > 0. else 0.
 	for line in _lines:
+		line.patch.hide()
 		if not _available(_arena,line.left) or not _valid(_arena,line.who):
 			line.silk.clear_visual()
 			continue
 		var end: Vector3 = _point(line.who,line.part) if line.caught else line.tip
 		var wrist: Vector3 = _body.hero.wrist_position(line.left)
-		if _sight(wrist,end): line.silk.prepare_surface(wrist,end)
-		else: line.silk.clear_visual()
+		if not _sight(wrist,end):
+			line.silk.clear_visual()
+			continue
+		if line.caught and kind != PENDULUM:
+			var rig: Skeleton3D = line.who.rig
+			var joint := rig.global_transform * rig.get_bone_global_pose(Hitbox.PARTS[line.part][0])
+			var pose: Transform3D = joint * line.pose
+			var spread := .76+.18*sin(PI*minf(1.,_time/.12))
+			line.patch.global_transform = pose.scaled_local(Vector3.ONE*Target.patch_size(line.part)*spread)
+			line.patch.transparency = smoothstep(.35,1.,unwind)
+			line.patch.show()
+			end = pose.origin
+		_draw_cast(line,wrist,end,unwind)
+
+# A little slack clears the shoulder before the line pulls tight. The
+# endpoints stay on the animated wrist and the swept contact until release.
+func _draw_cast(line: Dictionary, wrist: Vector3, end: Vector3, unwind: float) -> void:
+	var tip := end.lerp(wrist,smoothstep(.25,1.,unwind))
+	var right := _direction.cross(Vector3.UP)
+	var out := (right*(-1. if line.left else 1.)+Vector3.UP*.55).normalized()
+	var slack := 1.-smoothstep(.025,.125,_time)
+	var bow := out * minf(.63,wrist.distance_to(tip)*1.15) * maxf(slack,sin(PI*unwind))
+	if bow.length_squared() < .0001:
+		line.silk.prepare_surface(wrist,tip)
+		return
+	var middle := wrist.lerp(tip,.5)+bow
+	if not _sight(wrist,middle) or not _sight(middle,tip):
+		line.silk.prepare_surface(wrist,tip)
+		return
+	var points := PackedVector3Array()
+	points.resize(line.silk.PARTICLE_COUNT)
+	for i in points.size():
+		var f := float(i)/(points.size()-1)
+		points[i] = wrist.lerp(tip,f)+bow*(4.*f*(1.-f))
+	line.silk.draw_curve(points)

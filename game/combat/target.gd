@@ -13,6 +13,8 @@ static var patch := _silk()
 static var wrap := _wrap_material()
 static var glare := _glare()
 static var patch_mesh := _patch_mesh()
+static var cast_mesh := _patch_mesh(true)
+static var cast_material := _silk(true)
 var model: Node3D
 var rig: Skeleton3D
 var actor: AnimationPlayer
@@ -57,8 +59,9 @@ static func _skin() -> StandardMaterial3D:
 	cloth.roughness = .8
 	return cloth
 
-static func _silk() -> StandardMaterial3D:
+static func _silk(feather := false) -> StandardMaterial3D:
 	var silk := StandardMaterial3D.new()
+	silk.vertex_color_use_as_albedo = feather
 	silk.albedo_texture = WEB
 	silk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# The original web is black on transparent. Light the strands while
@@ -86,21 +89,23 @@ static func _glare() -> StandardMaterial3D:
 	return white
 
 ## A web disc bent backwards at the rim, so it wraps whatever it lands on.
-static func _patch_mesh() -> ArrayMesh:
+static func _patch_mesh(feather := false) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const N := 6
-	for y in N + 1:
-		for x in N + 1:
-			var uv := Vector2(x, y) / N
+	var steps := 16 if feather else 6
+	for y in steps + 1:
+		for x in steps + 1:
+			var uv := Vector2(x, y) / steps
 			var p := uv - Vector2(.5, .5)
+			if feather:
+				tool.set_color(Color(Color.WHITE,1.-smoothstep(.32,.50,p.length())))
 			tool.set_uv(uv)
 			tool.set_normal(Vector3.BACK)
 			tool.add_vertex(Vector3(p.x*.8, -p.y*.8, .05 - p.length_squared()*.62))
-	for y in N:
-		for x in N:
-			var i := y*(N+1) + x
-			for k in [i, i+1, i+N+1, i+1, i+N+2, i+N+1]: tool.add_index(k)
+	for y in steps:
+		for x in steps:
+			var i := y*(steps+1) + x
+			for k in [i, i+1, i+steps+1, i+1, i+steps+2, i+steps+1]: tool.add_index(k)
 	return tool.commit()
 
 func setup(at: Vector3, weighty: bool) -> void:
@@ -122,10 +127,7 @@ func setup(at: Vector3, weighty: bool) -> void:
 	actor = model.get_node("Actor")
 	splat = BoneAttachment3D.new()
 	rig.add_child(splat)
-	web_disc = MeshInstance3D.new()
-	web_disc.mesh = patch_mesh
-	web_disc.material_override = patch
-	web_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	web_disc = new_patch()
 	splat.add_child(web_disc)
 	set_heavy(weighty)
 	reset()
@@ -180,29 +182,45 @@ func _dress() -> void:
 	mesh.material_overlay = wrap if bound > 0. else (glare if glow > 0. else null)
 	splat.visible = mark > 0.
 
+static func new_patch(feather := false) -> MeshInstance3D:
+	var disc := MeshInstance3D.new()
+	disc.mesh = cast_mesh if feather else patch_mesh
+	disc.material_override = cast_material if feather else patch
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return disc
+
+static func patch_size(part: int) -> float:
+	return [.62, 1., .5, .62][Hitbox.PARTS[part][3]]
+
 ## Stick a web to the part that was hit, facing back along the shot.
 func web(part: int, at: Vector3, shot: Vector3) -> void:
 	mark = WEB_TIME
 	primed = true
 	pop = 0.
+	splat.bone_idx = Hitbox.PARTS[part][0]
+	web_size = patch_size(part)
+	var pose := patch_pose(part,at,shot,randf()*TAU)
+	web_spin = pose.basis
+	web_disc.transform = pose.scaled_local(Vector3.ONE*.1)
+	_dress()
+
+# Return a bone-local surface pose. Automatic melee has its own disc and
+# can use this placement without mutating the manual T mark or bonus.
+func patch_pose(part: int, at: Vector3, shot: Vector3, spin: float) -> Transform3D:
 	var row: Array = Hitbox.PARTS[part]
-	splat.bone_idx = row[0]
-	web_size = [.62, 1., .5, .62][row[3]]
 	var joint := rig.global_transform * rig.get_bone_global_pose(row[0])
 	# Sweep returns the closest point, which can be inside the body.
 	# Put the web on the near surface of the animated capsule.
 	var back := -shot.normalized()
 	if back.is_zero_approx(): back = global_basis.z
 	var up := Vector3.UP if absf(back.y) < .98 else Vector3.RIGHT
-	var facing := Basis.looking_at(-back, up).rotated(back, randf()*TAU)
+	var facing := Basis.looking_at(-back, up).rotated(back, spin)
 	var ends := Hitbox.ends(rig, part)
 	var axis := Geometry3D.get_closest_point_to_segment(at, rig.to_global(ends[0]), rig.to_global(ends[1]))
 	var radius: float = row[2]*rig.global_basis.get_scale().x
 	var offset := (at-axis).slide(back).limit_length(radius*.85)
 	at = axis + offset + back*sqrt(maxf(0., radius*radius-offset.length_squared()))
-	web_spin = joint.basis.orthonormalized().inverse() * facing
-	web_disc.transform = Transform3D(web_spin.scaled_local(Vector3.ONE*.1), joint.affine_inverse() * (at + back*.008))
-	_dress()
+	return Transform3D(joint.basis.orthonormalized().inverse() * facing, joint.affine_inverse() * (at + back*.008))
 
 func restrain() -> void:
 	bound = 2.
