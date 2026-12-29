@@ -213,6 +213,9 @@ var _last_pivot := Vector3.ZERO
 var _has_last_pivot := false
 var _swing_consumed := false
 var combat_dodging := false
+var _combat_floor := -INF
+var _combat_edge := 1.
+var _combat_out := Vector3.ZERO
 var combat_opening := preload("res://combat/opening.gd").new()
 var dazed := 0.
 # Shot and falling. Until the player presses something, he will not grab walls or
@@ -978,6 +981,9 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 		var diagonal := lerpf(1.0, .76, -move.y)
 		intent = look.rotated(Vector3.UP, -lateral * full_deflection * diagonal)
 	_floor_distance = _measure_floor()
+	if grounded:
+		_combat_floor = global_position.y
+		combat_opening.guarding_landing = false
 	_contact_wish = wish
 	var zip_frame := web_moves.zipping()
 	if zip_frame:
@@ -1131,6 +1137,10 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 	_move_intent = wish
 
 	if nyc_active:actions.previous=position
+	if combat_opening.assisted() and (combat_opening.guarding_landing or combat_opening.line_scale() == .40):
+		_combat_steer(dt, wish)
+	else:
+		_combat_edge = 1.
 	var before_impact=velocity
 	var was_grounded := grounded
 	var vertical_before := velocity.y
@@ -1150,6 +1160,11 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 				return
 			if _surface_rebound:
 				break
+		if _combat_edge < 1.:
+			# Keep tangential speed along a supported lip. Ground control and
+			# subsequent casts release this bias immediately.
+			var outward := maxf(0.,horizontal(velocity).dot(_combat_out))
+			velocity -= _combat_out*outward*(1.-_combat_edge)*(1.-exp(-32.*slice))
 		_slide(velocity * slice, from_age if _dash_contact and _dash_clock > from_age else INF)
 		if access.active() or wall_run.active:
 			return
@@ -1557,6 +1572,36 @@ func _survey_drop_height() -> float:
 	var floor_y := maxf(hit.get("position", no_ground).y, approach.get("position", no_ground).y)
 	return maxf(0.0, global_position.y - floor_y)
 
+func combat_support(course: Vector3) -> float:
+	if not is_finite(_combat_floor): return INF
+	var start := global_position + horizontal(velocity)*.16
+	start.y = _combat_floor
+	var supported := 0.
+	for gap in [1.,2.,4.]:
+		var point: Vector3 = start + course*gap
+		var floor_hit := street.hit(point + Vector3.UP*.65,point - Vector3.UP*.85)
+		if floor_hit.is_empty() or floor_hit.normal.y < .7: return supported
+		supported = gap
+	return INF
+
+func _combat_steer(dt: float, wish: Vector3) -> void:
+	_combat_edge = 1.
+	var course := horizontal(velocity).normalized()
+	if course.is_zero_approx(): course = horizontal(_course).normalized()
+	if course.is_zero_approx(): return
+	var support := combat_support(course)
+	combat_opening.steer_exit(dt, support < 4. and wish.dot(course) > .45)
+	if support >= 4. or not combat_opening.guarding_landing: return
+	_combat_out = course
+	# Estimate the lip normal from the two diagonal probes. When both
+	# sides end together, the current heading already points straight out.
+	for sign_value in [-1.,1.]:
+		var diagonal := course.rotated(Vector3.UP,sign_value*PI*.25)
+		if combat_support(diagonal) > support:
+			_combat_out = course.rotated(Vector3.UP,-sign_value*PI*.25)
+			break
+	_combat_edge = combat_opening.edge_factor(support,true)
+
 func _swing_forces(dt: float, wish: Vector3, sprint: bool) -> void:
 	var radial := global_position + CHEST - Vector3(anchor.point)
 	var normal := radial.normalized()
@@ -1575,7 +1620,7 @@ func _swing_forces(dt: float, wish: Vector3, sprint: bool) -> void:
 		var carve := course_change * smoothstep(5.0, 24.0, tangent.length())
 		var heading := Arc.line_heading(_course, normal, tangent, carve)
 		var target := _course.lerp(heading, taut).normalized()
-		var propulsion := combat_opening.line_scale()
+		var propulsion := combat_opening.line_scale()*_combat_edge
 		if not _loop_completed:
 			var drive := target * Arc.pump(tangent.length(), normal.y, target.dot(tangent.normalized()),
 				sprint, wish.length()) * grip * dt
@@ -1990,6 +2035,9 @@ func _solve_rope(dt: float) -> void:
 			rope_length = move_toward(rope_length, maxf(3.1, clear_length), 17.0 * gain * grip * dt)
 	var n := radial / distance
 	var allowed_stretch := lerpf(.48, .018, grip)
+	if _combat_edge < 1. and n.dot(_combat_out) < 0.:
+		# Pay out the outward part of a taut line before positional correction.
+		rope_length = lerpf(rope_length,maxf(rope_length,distance-allowed_stretch),1.-_combat_edge)
 	if distance > rope_length + allowed_stretch:
 		_slide(-n * ((distance - rope_length - allowed_stretch) * grip))
 		if anchor.is_empty():
@@ -2290,7 +2338,10 @@ func catch_web(pick: Dictionary, heading_hint: Vector3 = Vector3.ZERO) -> void:
 	var running_entry := grounded and horizontal(velocity).length() > 4.6
 	combat_departed.emit("swing")
 	combat_opening.attach(anchor.type == "pole")
-	var propulsion := combat_opening.line_scale()
+	if grounded: _combat_floor = global_position.y
+	if horizontal(velocity).length() >= 12.: combat_opening.guarding_landing = false
+	_combat_edge = combat_opening.edge_factor(combat_support(_course), true) if combat_opening.guarding_landing else 1.
+	var propulsion := combat_opening.line_scale()*_combat_edge
 	if anchor.type == "pole":
 		pole_count += 1
 	if grounded:
@@ -2437,7 +2488,7 @@ func detach(jump: bool) -> void:
 	var radial := (global_position + CHEST - _last_pivot).normalized()
 	var line_height := (_last_pivot - global_position - CHEST).y
 	_low_release = (1.0 - smoothstep(9.0, 19.0, rope_length)) * (1.0 - smoothstep(2.0, 10.0, line_height))
-	var propulsion := combat_opening.line_scale()
+	var propulsion := combat_opening.release_scale()
 	_push = Vector3.ZERO
 	if jump:
 		if propulsion == 1.:
@@ -2460,6 +2511,8 @@ func detach(jump: bool) -> void:
 	if carry > 1.0 and _floor_distance > 5.0 and not _air_path_clear(velocity + _push + forward_push, .80):
 		forward_push *= .35
 	_push += forward_push
+	if combat_opening.guarding_landing:
+		_push -= _combat_out * maxf(0.,_push.dot(_combat_out)) * (1.-_combat_edge)
 	var swing_pace := velocity.slide(radial).length()
 	var exit := velocity + _push
 	var elevation := atan2(exit.y, maxf(6.0, horizontal(exit).length()))

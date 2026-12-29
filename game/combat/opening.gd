@@ -6,7 +6,8 @@ const RANGE := 15.
 # Accumulating fixed ticks can land just below a time boundary.
 const TIME_EPSILON := 1e-9
 var state := State.IDLE
-var _age := 0.
+var guarding_landing := false
+var outward_time := 0.
 var _slow_time := 0.
 var _released := 0
 var blocked: Callable
@@ -14,7 +15,8 @@ var _line_scale := 1.
 
 func reset() -> void:
 	state = State.IDLE
-	_age = 0.
+	guarding_landing = false
+	outward_time = 0.
 	_slow_time = 0.
 	_released = 0
 	_line_scale = 1.
@@ -30,8 +32,7 @@ func update(dt: float, engaged: bool, nearest: float) -> void:
 	if state == State.IDLE and engaged and nearest <= RANGE:
 		state = State.ASSISTING
 	if state == State.ASSISTING:
-		_age += dt
-		if _age >= 8. - TIME_EPSILON or nearest > 22.:
+		if nearest > 22.:
 			state = State.SPENT
 
 func assisted() -> bool:
@@ -40,7 +41,7 @@ func assisted() -> bool:
 
 func catch_scale() -> float:
 	if not assisted(): return 1.
-	return .38 if _released == 0 else .50
+	return .20 if _released == 0 else .40
 
 func release() -> void:
 	if state != State.ASSISTING: return
@@ -50,6 +51,8 @@ func release() -> void:
 ## Latch only on a successful web attachment, never on cast or alert.
 func attach(pole: bool) -> void:
 	_line_scale = 1. if pole else catch_scale()
+	guarding_landing = _line_scale == .20
+	outward_time = 0.
 
 func line_scale() -> float:
 	return _line_scale if assisted() else 1.
@@ -57,3 +60,14 @@ func line_scale() -> float:
 func detach() -> void:
 	if _line_scale < 1.: release()
 	_line_scale = 1.
+
+
+func edge_factor(supported_m: float, outward: bool) -> float:
+	if not outward or not assisted() or not guarding_landing: return 1.
+	return smoothstep(0.,4.,supported_m)
+
+func steer_exit(dt: float, outward: bool) -> void:
+	outward_time = outward_time+dt if outward and _line_scale == .40 else 0.
+
+func release_scale() -> float:
+	return 1. if outward_time >= .20-TIME_EPSILON else line_scale()

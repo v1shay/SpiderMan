@@ -28,7 +28,7 @@ func launch(charge: float, tag: String, incoming: Vector3, wish: Vector3, facing
 	age = 0.
 	var stationary := wish.length_squared() <= .02 and incoming.length_squared() < .16
 	var rise := 12. + 21. * charge
-	var lift := .7 if assisted else 1.
+	var lift := .6 if assisted else 1.
 	vertical = charge > .4 and stationary
 	if vertical:
 		# Complete the turn early enough to open into falling idle at the apex.
@@ -41,7 +41,7 @@ func launch(charge: float, tag: String, incoming: Vector3, wish: Vector3, facing
 	var stride := lerpf(5., 19., wish.length()) + running * 10.
 	var carry := Vector3.ZERO if stationary else incoming.lerp(course * maxf(stride, incoming.length()), charge)
 	if assisted and not stationary:
-		carry = incoming + .6 * (carry - incoming)
+		carry = incoming + .45 * (carry - incoming)
 	return carry + UP * ((rise + incoming.length() * .17) * lift)
 
 func camera(dt: float, held: float) -> void:
