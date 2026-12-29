@@ -4,7 +4,9 @@ const Moves = preload("res://combat/moves.gd")
 const Rotation = preload("res://combat/rotation.gd")
 const PATTERNS := ["Arm cross", "Arm smash"]
 var next_pattern := 0
-var ordinary_left := 1
+const SLOTS := [2,5,7,10,12]
+var slot := 0
+var due := false
 var tips := PackedVector3Array()
 
 # Capture the exact kit. Pending HTTP loads must never take over a live sweep.
@@ -18,15 +20,22 @@ static func eligible(group: String, level: int, gap: float, loaded: bool, ground
 	return loaded and grounded and group == "close" and level >= 2 and gap <= 1.75
 
 # Called only for accepted, equipped starts. A deferred slot stays due.
-func choose(bank: Rotation) -> String:
-	if ordinary_left:
-		ordinary_left -= 1
-		return ""
-	var move: String = PATTERNS[next_pattern]
-	if not bank.recent.is_empty() and bank.recent[-1] == Moves.source_id(move): return ""
-	bank.record_external(move)
+func reserve() -> String:
+	if not due:
+		slot = slot%12+1
+		due = slot in SLOTS
+	return PATTERNS[next_pattern] if due else ""
+
+func commit_pattern(bank: Rotation) -> void:
+	if not due: return
+	bank.record_external(PATTERNS[next_pattern])
 	next_pattern = (next_pattern+1)%PATTERNS.size()
-	ordinary_left = 2
+	due = false
+
+func choose(bank: Rotation) -> String:
+	var move := reserve()
+	if not move or (not bank.recent.is_empty() and bank.recent[-1] == Moves.source_id(move)): return ""
+	commit_pattern(bank)
 	return move
 
 func valid(body) -> bool:

@@ -16,6 +16,7 @@ func run() -> void:
 					"hurt","dash","hidden","generation","same kit","rotated","crossing","pair","jump"]:
 				await _attempt(scene, style, pattern, mode)
 			count += 1
+		_arm_routes(scene, style)
 		_phases(scene, style)
 		_loading(scene, style)
 		_priority(scene, style)
@@ -70,7 +71,7 @@ func _attempt(scene: PackedScene, style: int, pattern: String, mode: String) -> 
 		roof.cancel()
 		roof.rhythm.stamina = 100.
 	target.memory.clear()
-	_press_r(roof,500 if mode == "hard" else 395)
+	_press_r(roof,395)
 	roof._physics_process(DT)
 	check(roof.move == pattern and roof.rhythm.stamina == 82.,label+" accepted once")
 	var block: StaticBody3D
@@ -258,4 +259,24 @@ func _priority(scene: PackedScene, style: int) -> void:
 	_press_r(roof,395)
 	roof._physics_process(DT)
 	check(roof.move == "Arm cross", "grounded neutral heavy still due")
+	roof.free()
+
+func _arm_routes(scene: PackedScene, style: int) -> void:
+	var roof = _equipped(scene,style)
+	_press_r(roof,360)
+	roof._physics_process(DT)
+	roof.cancel()
+	for interrupted in [true,false]:
+		roof.targets[0].memory.clear()
+		roof.rhythm.stamina = 100.
+		_press_r(roof,500)
+		roof._physics_process(DT)
+		check(roof.move == "Cross" and roof.sequence.arm == "Arm cross","Full reserves kit for a link")
+		if interrupted:
+			roof.cancel()
+			continue
+		for tick in 80:
+			roof._physics_process(DT)
+			if roof.move == "Arm cross": break
+		check(roof.move == "Arm cross" and roof.rhythm.stamina == 82., "linked arm strike with one payment")
 	roof.free()

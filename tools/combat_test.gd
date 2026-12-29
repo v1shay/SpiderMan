@@ -350,16 +350,23 @@ func _arm_heavies() -> void:
 	var arms := ArmStrikes.new()
 	var bank := Rotation.new(7)
 	var picks := []
-	for i in range(1,12):
+	for i in range(1,13):
 		var name := arms.choose(bank)
 		if name:
 			picks.append([i,name])
 		else:
 			name = bank.pick("close", 2, Moves.pool("close", 2), [])
 		check(bank.recent[-1] == Moves.source_id(name) and bank.turn == i, "one source record")
-	check(picks == [[2,"Arm cross"],[5,"Arm smash"],[8,"Arm cross"],[11,"Arm smash"]], "arm cadence")
+	check(picks == [[2,"Arm cross"],[5,"Arm smash"],[7,"Arm cross"],[10,"Arm smash"],[12,"Arm cross"]], "arm cadence")
 	check(bank.buckets.ground2.used.size() == 7, "arm starts preserve ordinary rotation")
 	print("Equipped heavies ", picks)
+	var slots := 0
+	var steady := ArmStrikes.new()
+	var stream := Rotation.new(7)
+	for i in 120:
+		if steady.choose(stream): slots += 1
+		else: stream.record_external("Front thrust")
+	check(slots == 50, "50 arm patterns per 120 eligible starts")
 	arms = ArmStrikes.new()
 	check(not arms.choose(bank), "first heavy is ordinary")
 	bank.record_external("Swinging fist")

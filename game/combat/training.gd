@@ -974,11 +974,13 @@ func _request() -> void:
 	var preferred := []
 	if victim and victim == previous_target and not victim.dead and combo_left > 0. and _clear_to(victim):
 		preferred = Links.preferred(last_strike, group, level)
+	var reserved := ""
 	if victim and not on_line and not queued_airborne and not queued_direction:
 		var harness = body.get("harness")
 		var equipped: bool = harness != null and harness.strike_ready()
 		if ArmStrikes.eligible(group, level, delta.slide(Vector3.UP).length(), equipped, body.grounded):
-			move = arm_strikes.choose(rotation_bank)
+			if level == 3: reserved = arm_strikes.reserve()
+			else: move = arm_strikes.choose(rotation_bank)
 	sequence.random = rotation_bank.random
 	var follow := sequence.remaining.duplicate() if combat_time-sequence.last_hit <= LINK_TIME else []
 	sequence.begin(level, group, victim, combat_time)
@@ -987,7 +989,7 @@ func _request() -> void:
 	if level == 3 and victim and not move:
 		var forced := ""
 		if special or on_line: forced = Moves.pool(group, level)[0]
-		move = sequence.full(explicit if explicit else forced)
+		move = sequence.full(explicit if explicit else forced,reserved)
 		rotation_bank.record_external(move)
 	elif explicit:
 		move = explicit
@@ -1033,6 +1035,11 @@ func _continue_sequence() -> void:
 	if not next:
 		sequence.clear()
 		return
+	if next in ArmStrikes.PATTERNS:
+		var harness = body.get("harness")
+		if tether or not ArmStrikes.eligible(here,2,delta.slide(Vector3.UP).length(),harness != null and harness.strike_ready(),body.grounded):
+			next = "Power hook"
+			sequence.current = next
 	var seen := observed.duplicate()
 	_finish_move()
 	observed.assign(seen)
@@ -1043,9 +1050,10 @@ func _continue_sequence() -> void:
 	age = 0.
 	spent_hit = false
 	mirrored = false
-	level = 1
+	level = 2 if move in ArmStrikes.PATTERNS else 1
 	last_strike = move
-	rotation_bank.record_external(move)
+	if move in ArmStrikes.PATTERNS: arm_strikes.commit_pattern(rotation_bank)
+	else: rotation_bank.record_external(move)
 	queued_aim = delta.slide(Vector3.UP).normalized()
 	_play_strike(delta, true, false)
 
