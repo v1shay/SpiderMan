@@ -8,6 +8,7 @@ const Guard = preload("res://combat/guard.gd")
 const Sequence = preload("res://combat/sequence.gd")
 const Intent = preload("res://combat/intent.gd")
 const Rotation = preload("res://combat/rotation.gd")
+const Catalog = preload("res://combat/catalog.gd")
 const Moves = preload("res://combat/moves.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
 const Display = preload("res://combat/display.gd")
@@ -31,6 +32,7 @@ const RETICLE := Vector2(.5, .45)
 const BARRAGE_RADIUS := 8.
 const BARRAGE_PULSES := 6
 const LINK_TIME := 1.15
+const LUNGE_SPEED := 14.
 const WEB_SPEED := 125.
 const AIM_GRACE_MS := 150
 # A press shorter than this is one shot. Longer keeps the line.
@@ -291,7 +293,8 @@ func _warm_takes() -> void:
 	var count := 0
 	for take in Moves.TAKES:
 		if Moves.TAKES[take][6] or take in ["Yank","Stance","Barrage","Hurt 1","Hurt 2","Hurt heavy","Shot","Kip up"]:
-			Moves.prepare(body.hero, take, false)
+			if Catalog.home(take) >= 0: Catalog.profile(body.hero, take, false)
+			else: Moves.prepare(body.hero, take, false)
 			count += 1
 			if count%2 == 0: await get_tree().process_frame
 	if count%2: await get_tree().process_frame
@@ -958,6 +961,88 @@ func _track_web() -> void:
 		var ends := Hitbox.ends(cast_target.rig, cast_part)
 		cast_point = cast_target.rig.global_transform * ends[0].lerp(ends[1], .5)
 
+# Fit against the current body, not a fixed standing height. The live sweep
+# still decides whether an opponent dodges or intercepts after commitment.
+func _target_heights() -> Vector2:
+	var bounds := Vector2(INF, -INF)
+	var rig := victim.rig
+	for i in Hitbox.PARTS.size():
+		var radius: float = Hitbox.PARTS[i][2]
+		for point in Hitbox.ends(rig, i):
+			var y: float = (rig.global_transform*point).y-body.global_position.y
+			bounds.x = minf(bounds.x, y-radius)
+			bounds.y = maxf(bounds.y, y+radius)
+	return bounds
+
+func _can_reach(profile: Dictionary, offset: Vector3, heights: Vector2) -> bool:
+	var first: Dictionary = profile.contacts[0]
+	var tip: Vector3 = first.tip
+	var at: float = first.at/rate
+	var radius := _strike_radius(first.limb)
+	var side := Vector3.UP.cross(forward)
+	var vertical := 0.
+	var arc := 0.
+	if not body.grounded:
+		vertical = approach.y*at-10.4*at*at
+		arc = absf(approach.y-20.8*at)*.075
+		if vertical < 0.:
+			var feet: Vector3 = body.global_position + approach.slide(Vector3.UP)*at
+			var support := _ray(feet, feet + Vector3.UP*vertical)
+			if support: vertical = support.position.y-feet.y
+	var height := tip.y+vertical
+	if victim.downed() and not victim.is_on_floor():
+		height -= maxf(.2-offset.y, victim.velocity.y*at-11.*at*at)
+	if height < heights.x-radius-arc or height > heights.y+radius+arc: return false
+	# Match the speed cap, total step budget and lateral correction in _lunge.
+	var drift := approach.slide(Vector3.UP) * (minf(.06, at) if body.grounded else at)
+	var gap := offset-drift
+	var travel := _lunge_motion(gap, tip).limit_length(minf(LUNGE_SPEED*at, lunge_left))
+	var reach: Vector3 = travel + side*tip.x + forward*first.reach
+	var remaining := gap-reach
+	var tolerance: float = radius + Hitbox.PARTS[1][2]
+	if remaining.dot(forward) > tolerance or absf(remaining.dot(side)) > tolerance: return false
+	if not travel.is_zero_approx() and body.test_move(body.global_transform, travel): return false
+	var start: Vector3 = body.global_position + Vector3.UP
+	var finish: Vector3 = body.global_position + reach + drift + Vector3.UP*(tip.y+vertical)
+	return _ray(start, finish).is_empty()
+
+func _eligible(candidates: Array, group: String, direction: int) -> Dictionary:
+	var profiles := {}
+	var heights := _target_heights() if victim else Vector2.ZERO
+	var offset: Vector3 = victim.core()-body.global_position if victim else Vector3.ZERO
+	var occupied := ""
+	if not body.anchor.is_empty():
+		occupied = "LeftHand" if body.hero.web_left else "RightHand"
+	for candidate in candidates:
+		var flip := mirrored
+		if group == "hook":
+			flip = Moves.limb_of(candidate, false).begins_with("Left") != (direction == KEY_A)
+		var profile := Catalog.profile(body.hero, candidate, flip)
+		if profile.is_empty() or (profile.requires_floor and not body.grounded): continue
+		if occupied and profile.contacts.any(func(c): return c.limb == occupied): continue
+		if victim and not _can_reach(profile, offset, heights): continue
+		profiles[candidate] = profile
+	return profiles
+
+func _ordinary(group: String, tier: int, direction: int, preferred: Array, previous: Dictionary, turn: Basis) -> String:
+	var profiles := _eligible(Catalog.candidates(group, tier), group, direction)
+	if profiles.is_empty() and group in Moves.DIRECTIONS.values():
+		var neutral := _eligible(Catalog.options("close", tier), group, direction)
+		for option in neutral:
+			if Catalog.matches_intent(group, neutral[option]): profiles[option] = neutral[option]
+		if profiles.is_empty(): profiles = neutral
+	# A free-air release outside any compatible height can still whiff.
+	# Drop the lock and its lunge, never select an impossible targeted hit.
+	if profiles.is_empty() and victim and not body.grounded and web != Web.PULLING:
+		victim = null
+		lunge_left = 0.
+		profiles = _eligible(Catalog.candidates(group, tier), group, direction)
+	if profiles.is_empty(): return ""
+	rotation_bank.match_pose(previous, profiles, turn)
+	var chosen := rotation_bank.pick(group, tier, profiles.keys(), preferred)
+	mirrored = profiles[chosen].mirrored
+	return chosen
+
 func _request() -> void:
 	var key := pending
 	pending = 0
@@ -965,7 +1050,8 @@ func _request() -> void:
 	if counter_move and (key != KEY_R or not counter or counter.dead or not _clear_to(counter) or counter.global_position.distance_to(body.global_position) > 2.8):
 		counter = null
 		counter_move = ""
-	if key == KEY_R and not rhythm.spend(Rhythm.tier(queued_ms)):
+	if key == KEY_R and rhythm.stamina < Rhythm.COST[Rhythm.tier(queued_ms)]:
+		rhythm.spend(Rhythm.tier(queued_ms))
 		counter = null
 		counter_move = ""
 		return
@@ -975,6 +1061,8 @@ func _request() -> void:
 	manual_branch = ""
 	var previous_target := link_target
 	var linked := previous_target != null and move != ""
+	var previous := Catalog.profile(body.hero, move, mirrored) if linked and key == KEY_R else {}
+	var previous_heading := forward
 	link_target = null
 	_finish_move()
 	forward = body.facing
@@ -1019,7 +1107,8 @@ func _request() -> void:
 	if on_line and not special: manual_branch = inputs.web_branch()
 	var group := AirCombat.rising_group(delta.y) if place == "rise" else Moves.family(place, direction)
 	# A left input must never mirror a later aerial follow-up.
-	mirrored = (group in ["hook", "throw"] and direction == KEY_A) or (group == "side" and swing_side)
+	_aim_strike(delta,on_line)
+	mirrored = (group == "throw" and direction == KEY_A) or (group == "side" and swing_side)
 	var preferred := []
 	if victim and victim == previous_target and not victim.dead and combo_left > 0. and _clear_to(victim):
 		preferred = Links.preferred(last_strike, group, level)
@@ -1042,13 +1131,22 @@ func _request() -> void:
 	if explicit: inputs.clear()
 	if level == 3 and victim and not move:
 		var forced := ""
-		if special or on_line: forced = Moves.pool(group, level)[0]
+		if special or on_line: forced = Catalog.options(group,2)[0]
 		move = sequence.full(explicit if explicit else forced,reserved)
 		rotation_bank.record_external(move)
 	elif explicit:
 		move = explicit
 		rotation_bank.record_external(move)
-	if not move: move = rotation_bank.pick(group, level, Moves.pool(group, level), preferred)
+	if not move:
+		var turn := Basis(Vector3.UP, forward.signed_angle_to(previous_heading, Vector3.UP))
+		move = _ordinary(group, mini(level,2), direction, preferred, previous, turn)
+	if not move:
+		if on_line: _break_line()
+		_finish_move()
+		sequence.clear()
+		inputs.clear()
+		return
+	rhythm.spend(level)
 	last_strike = move
 	var chosen_direction := direction if special or group in ["up","back","hook"] else 0
 	intent = Rhythm.key(chosen_direction, level, on_line)
@@ -1104,7 +1202,7 @@ func _continue_sequence() -> void:
 	age = 0.
 	spent_hit = false
 	mirrored = false
-	level = 2 if move in ArmStrikes.PATTERNS else 1
+	level = 2 if move in ArmStrikes.PATTERNS else Catalog.home(move)
 	last_strike = move
 	if move in ArmStrikes.PATTERNS: arm_strikes.commit_pattern(rotation_bank)
 	else: rotation_bank.record_external(move)
@@ -1115,15 +1213,7 @@ func _play_strike(delta: Vector3, linked: bool, on_line: bool) -> void:
 	if victim and victim not in observed:
 		victim.watch(intent)
 		observed.append(victim)
-	attack_origin = body.global_position
-	approach = body.velocity
-	forward = queued_aim
-	var flat := delta.slide(Vector3.UP).normalized()
-	if victim and not flat.is_zero_approx() and (on_line or flat.dot(forward) > (.3 if easy else .6)):
-		forward = flat
-	if forward.is_zero_approx(): forward = body.facing
-	lunge_left = (2.25 if easy or on_line else 1.45) if victim else 0.
-	rate = Rhythm.PLAYBACK[level]
+	_aim_strike(delta,on_line)
 	Moves.play(body.hero, move, mirrored, forward, linked, rate)
 	var final_hit := Moves.impact_time(move, Moves.hit_count(move)-1)/rate
 	duration = maxf(body.hero.player.current_animation_length/rate, final_hit+Rhythm.RECOVERY[level])
@@ -1136,16 +1226,14 @@ func _set_beat(index: int) -> void:
 	limb = Moves.limb_of(move, mirrored, beat)
 	from_joint = limb.replace("Hand","ForeArm").replace("Foot","Leg")
 	impact = Moves.impact_time(move, beat)/rate
-	var clip: Animation = body.hero.player.get_animation(body.hero.player.current_animation)
 	if move in ArmStrikes.PATTERNS:
+		var clip: Animation = body.hero.player.get_animation(body.hero.player.current_animation)
 		arm_strikes.start(body.harness,move)
 		tip_at = Moves.tip(body.hero,clip,"Spine2",impact*rate)
 		tip_at.z += body.harness.strike_reach(move)
 		return
 	previous_tip = _joint(limb)
-	var key := "tip%d" % beat
-	if not clip.has_meta(key): clip.set_meta(key, Moves.tip(body.hero, clip, limb, impact*rate))
-	tip_at = clip.get_meta(key)
+	tip_at = Catalog.profile(body.hero, move, mirrored).contacts[beat].tip
 
 func _play_cast() -> void:
 	var hero = body.hero
@@ -1236,7 +1324,7 @@ func _melee(dt: float) -> void:
 		return
 	var tip := _joint(limb)
 	if not contact and age >= impact - .035 and age - dt <= impact + .075:
-		var size := (.13 if limb.ends_with("Foot") else .10) + (.12 if easy else .07)
+		var size := _strike_radius(limb)
 		var root := _joint(from_joint)
 		for dummy in targets:
 			if dummy.dead or (grapple and dummy != tether): continue
@@ -1254,14 +1342,18 @@ func _melee(dt: float) -> void:
 		if contact or age >= minf(impact+.075, next-.05):
 			_set_beat(beat+1)
 
+func _strike_radius(label: String) -> float:
+	return (.13 if label.ends_with("Foot") else .10) + (.12 if easy else .07)
+
 # A bounded step with room for the sideways offset of the striking limb.
-func _lunge(dt: float) -> void:
-	var to_target: Vector3 = victim.core()-body.global_position
-	if to_target.slide(Vector3.UP).normalized().dot(forward) < .72: return
+func _lunge_motion(to_target: Vector3, tip: Vector3) -> Vector3:
+	if to_target.slide(Vector3.UP).normalized().dot(forward) < .72: return Vector3.ZERO
 	var side := Vector3.UP.cross(forward)
-	var remaining := forward*maxf(0., to_target.dot(forward)-tip_at.z-.08)
-	remaining += side*clampf(to_target.dot(side)-tip_at.x, -.36, .36)
-	var step := (remaining*dt/maxf(dt, impact-age+dt)).limit_length(minf(14.*dt,lunge_left))
+	return forward*maxf(0., to_target.dot(forward)-tip.z-.08) + side*clampf(to_target.dot(side)-tip.x, -.36, .36)
+
+func _lunge(dt: float) -> void:
+	var remaining := _lunge_motion(victim.core()-body.global_position, tip_at)
+	var step := (remaining*dt/maxf(dt, impact-age+dt)).limit_length(minf(LUNGE_SPEED*dt,lunge_left))
 	lunge_left -= step.length()
 	_carry(step)
 
@@ -1673,3 +1765,14 @@ func _step_barrage() -> void:
 func _draw_barrage() -> void:
 	for i in burst_ends.size():
 		strands[i].prepare_surface(body.hero.wrist_position(i%2 == 0), burst_ends[i])
+
+func _aim_strike(delta: Vector3, on_line: bool) -> void:
+	attack_origin = body.global_position
+	approach = body.velocity
+	forward = queued_aim
+	var flat := delta.slide(Vector3.UP).normalized()
+	if victim and not flat.is_zero_approx() and (on_line or flat.dot(forward) > (.3 if easy else .6)):
+		forward = flat
+	if forward.is_zero_approx(): forward = body.facing
+	lunge_left = (2.25 if easy or on_line else 1.45) if victim else 0.
+	rate = Rhythm.PLAYBACK[level]

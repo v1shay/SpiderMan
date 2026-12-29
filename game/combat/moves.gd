@@ -131,39 +131,6 @@ const FOLLOW_UPS = {
 	"Double hook": [[19.0, "LeftHand"]],
 	"Wheel pair": [[42.0, "RightFoot"]],
 }
-# Ground attacks rotate across distance bands. Context rows with three
-# entries share their heavy animation choices with full charge.
-const GROUND = [
-	["Cross", "Lead snap", "Snap kick", "Quick lead", "Straight", "Flash punch", "Low jab", "Gut hook", "Front thrust", "Short hook", "Toe strike", "Drive", "Inside crescent", "Long cross", "Hook", "Outside crescent", "Body one-two", "Heel thrust", "High kick", "Diving fist", "High snap", "Body check", "Skimming hook", "Reel catch"],
-	["Body one-two", "Drive", "Side kick", "Double hook", "High hammer", "Kick and palm", "Gut hook", "Power hook", "Turning crescent", "Cross jab", "Roundhouse", "Front thrust", "Long cross", "High kick", "Split kicks", "Short hook", "Heel thrust", "Armada", "Inside crescent", "Cartwheel kick", "Power roundhouse", "Scissor pair", "Compass kick", "Push kick", "Rolling chop", "Turning palm"],
-	["Drive hook", "Armada", "Power hook", "Triple wheel", "Palm slam", "Turning heel", "Double hook", "Overhead heel", "Roundhouse", "High hammer", "Double spin", "Side kick", "Kick and palm", "Drop hammer", "Push kick", "Power roundhouse", "Scissor pair", "Turning crescent", "High kick", "Ground hammer", "Cartwheel kick", "Wheel pair", "Reverse compass", "Drop kick", "Split kicks", "Compass kick", "Heel thrust", "Flurry", "Inverted pair", "Wire drive"],
-	["Flurry", "Turning heel", "Wheel pair", "Palm slam", "Triple wheel", "Intercept", "Drop hammer", "Double spin", "Haymaker", "Ground hammer", "Power roundhouse", "Kick and palm", "Power hook", "Overhead heel", "Scissor pair", "Drop kick", "Push kick", "Cartwheel kick", "Double hook", "Side kick", "High hammer", "Armada", "Split kicks", "Reverse compass", "High kick", "Turning crescent", "Roundhouse", "Compass kick", "Heel thrust", "Body one-two", "Flying kick", "Cross jab", "Floor wheel", "Descending cross"],
-]
-const SETS = {
-	"close": GROUND, "mid": GROUND, "far": GROUND,
-	"behind": [["Body one-two", "Low jab", "Straight", "Turning palm", "Falling palm", "Body check"], ["Drive hook", "Body hook", "Roundhouse", "Rake and return", "Swinging fist"], ["Flurry", "Windmill", "Haymaker", "Skimming hook", "Wire drive"]],
-	"side": [["Cross jab", "Short hook", "Hook", "Rolling chop", "Body check"], ["Scissor pair", "Roundhouse", "Body hook", "Side kick", "Turning palm", "Rake and return"], ["Wheel pair", "Cartwheel kick", "Windmill", "Floor wheel", "Skimming hook"]],
-	"above": [["Axe kick", "Falling palm", "Dive and kick"], ["Swing kick", "Axe kick", "Plunge", "Double palm"], ["Axe kick", "Palm slam", "Descending cross", "Anvil", "Dive and kick"]],
-	"below": [["Rising blow", "High snap", "Vaulting fist"], ["Rising kick", "Uppercut", "Spring kick", "Somersault heel"], ["Leaping uppercut", "Rising kick", "Inverted pair", "Vaulting fist", "Somersault heel"]],
-	"swing": [["Swing kick", "Intercept", "High snap", "Falling palm", "Wire boots", "Swinging fist"], ["Flying kick", "Swing kick", "Spring kick", "Dive and kick", "Swinging fist"], ["Intercept", "Flying kick", "Descending cross", "Somersault heel", "Wire drive"]],
-	"juggle": [["Rising blow", "Flip kick", "High snap", "Vaulting fist"], ["Flip kick", "Rising kick", "Inverted pair", "Rake and return", "Spring kick"], ["Rising kick", "Flip kick", "Somersault heel", "Dive and kick"]],
-	"catch": [["Cross jab", "Straight", "Jab", "Falling palm", "Body check", "Reel catch"], ["Body one-two", "Drive", "Push kick", "Rolling chop", "Plunge"], ["Drive hook", "Haymaker", "Power hook", "Double palm", "Anvil"]],
-	"down": [["Sweep", "Double palm", "Floor press", "Wire boots"], ["Leg sweep", "Sweep", "Plunge", "Floor press", "Wire boots"], ["Palm slam", "Double palm", "Anvil", "Floor press"]],
-	"pull": [["Cross jab", "Low jab", "Turning palm", "Body check", "Reel catch"], ["Body one-two", "Drive", "Body hook", "Rolling chop", "Reel catch"], ["Flurry", "Haymaker", "Palm slam", "Floor wheel", "Skimming hook", "Wire drive"]],
-	"zip": [["Split kicks", "Intercept", "Swing kick", "Turning palm", "Wire boots", "Swinging fist"], ["Scissor pair", "Swing kick", "Flying kick", "Spring kick", "Wire drive", "Wire boots"], ["Wheel pair", "Intercept", "Flying kick", "Dive and kick", "Wire drive", "Wire boots"]],
-	# The same fitted contacts serve every charge. Timing, damage, recovery
-	# and stamina still use the actual tier, and edits share one rotation.
-	"rise": [["Spring kick", "Wire boots", "Drop kick"]],
-	"rise_low": [["Sweep", "Leg sweep", "Floor press"]],
-	"rise_high": [["Vaulting fist", "Rising blow", "Rising kick"]],
-	"dive": [["Double palm", "Plunge", "Floor press"]],
-	"throw": [["Reel catch", "Turning palm", "Skimming hook"]],
-	"slam": [["Plunge", "Double palm", "Palm slam"]],
-	"airzip": [["Wire drive", "Wire boots", "Swinging fist"]],
-	"up": [["Cross jab", "Uppercut", "Rising blow", "High snap", "Vaulting fist", "Reel catch"], ["Drive hook", "Rising kick", "Uppercut", "Rising blow", "Rake and return", "Spring kick", "Swinging fist"], ["Flurry", "Leaping uppercut", "Rising kick", "Inverted pair", "Vaulting fist", "Somersault heel"]],
-	"hook": [["Body one-two", "Hook", "Body hook", "Short hook", "Rolling chop", "Body check", "Skimming hook"], ["Double hook", "Body hook", "Short hook", "Hook", "Power hook", "Cartwheel kick", "Turning palm", "Rake and return", "Reel catch"], ["Double spin", "Cartwheel kick", "Power hook", "Haymaker", "Inverted pair", "Floor wheel", "Skimming hook", "Wire drive"]],
-	"back": [["Split kicks", "Push kick", "Sweep", "Rolling chop", "Falling palm", "Body check"], ["Kick and palm", "Sweep", "Side kick", "Leg sweep", "Push kick", "Roundhouse", "Plunge", "Wire boots"], ["Triple wheel", "Side kick", "Windmill", "Push kick", "Floor wheel", "Descending cross", "Dive and kick"]],
-}
 const DIRECTIONS = {KEY_W:"up", KEY_A:"hook", KEY_D:"hook", KEY_S:"back"}
 
 # Each original take key is a source, even for alternate edits. The Studio
@@ -196,24 +163,43 @@ static func impact_time(move: String, beat := 0) -> float:
 	var frame: float = take[4] if beat == 0 else FOLLOW_UPS[move][beat-1][0]
 	return take[3] * (frame-take[1]) / float(take[2]-take[1])
 
-## Where the fist or foot is at the impact frame, relative to the body and facing
-## +Z. Read from the clip itself, so a new take needs no hand measuring.
-static func tip(actor, clip: Animation, limb: String, at: float) -> Vector3:
+## Sample fitted tracks in actor space (+Z forward), without seeking the
+## live player. Several limbs share a spine and pelvis at a given instant.
+static func sample(actor, clip: Animation, labels: Array, at: float) -> Dictionary:
 	var rig: Skeleton3D = actor.rig
-	var turns := {}
-	var shifts := {}
-	for track in clip.get_track_count():
-		var joint := rig.find_bone(clip.track_get_path(track).get_subname(0))
-		if clip.track_get_type(track) == Animation.TYPE_ROTATION_3D: turns[joint] = clip.rotation_track_interpolate(track, at)
-		elif clip.track_get_type(track) == Animation.TYPE_POSITION_3D: shifts[joint] = clip.position_track_interpolate(track, at)
-	var joint: int = actor.bone(limb)
-	var out := Vector3.ZERO
-	while joint >= 0:
-		var rest := rig.get_bone_rest(joint)
-		var turn: Basis = Basis(turns[joint]).scaled_local(rest.basis.get_scale()) if turns.has(joint) else rest.basis
-		out = turn*out + shifts.get(joint, rest.origin)
-		joint = rig.get_bone_parent(joint)
-	return actor.global_transform.affine_inverse() * (rig.global_transform*out)
+	var tracks := {}
+	if clip.has_meta("bone_tracks"):
+		tracks = clip.get_meta("bone_tracks")
+	else:
+		for track in clip.get_track_count():
+			var joint := rig.find_bone(clip.track_get_path(track).get_subname(0))
+			if not tracks.has(joint): tracks[joint] = {}
+			tracks[joint][clip.track_get_type(track)] = track
+		clip.set_meta("bone_tracks", tracks)
+	var poses := {-1: actor.global_transform.affine_inverse() * rig.global_transform}
+	var result := {}
+	for label in labels:
+		var joint: int = actor.bone(label)
+		if joint < 0: return {}
+		var parents := []
+		while not poses.has(joint):
+			parents.push_front(joint)
+			joint = rig.get_bone_parent(joint)
+		for bone in parents:
+			var local := rig.get_bone_rest(bone)
+			var channels: Dictionary = tracks.get(bone, {})
+			if channels.has(Animation.TYPE_ROTATION_3D):
+				var turn := clip.rotation_track_interpolate(channels[Animation.TYPE_ROTATION_3D], at)
+				local.basis = Basis(turn).scaled_local(local.basis.get_scale())
+			if channels.has(Animation.TYPE_POSITION_3D):
+				local.origin = clip.position_track_interpolate(channels[Animation.TYPE_POSITION_3D], at)
+			poses[bone] = poses[joint] * local
+			joint = bone
+		result[label] = poses[joint]
+	return result
+
+static func tip(actor, clip: Animation, limb: String, at: float) -> Vector3:
+	return sample(actor, clip, [limb], at)[limb].origin
 
 static func limb_of(move: String, mirror: bool, beat := 0) -> String:
 	var limb: String = TAKES[move][5] if beat == 0 else FOLLOW_UPS[move][beat-1][1]
@@ -252,15 +238,6 @@ static func family(place: String, direction: int) -> String:
 	if direction and place in ["close","mid","far","side","behind"]:
 		return DIRECTIONS[direction]
 	return place
-
-static func pool(group: String, level: int) -> Array:
-	return SETS[group][mini(level, SETS[group].size()-1)]
-
-static func strike(group: String, level: int, count: int, last: String) -> String:
-	var options := pool(group, level)
-	var index := count % options.size()
-	if options[index] == last: index = (index+1) % options.size()
-	return options[index]
 
 static func damage(base: int, closing_speed: float, marked: bool, zone := 1.) -> int:
 	return roundi(base*zone) + roundi(base * .6 * clampf(closing_speed / 36., 0., 1.)) + (18 if marked else 0)

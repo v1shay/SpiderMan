@@ -1,6 +1,6 @@
 extends RefCounted
 ## Only a damaging final beat can shorten a strike's recovery.
-const Moves = preload("res://combat/moves.gd")
+const Catalog = preload("res://combat/catalog.gd")
 const RECOVERY_FRACTION := [.25, .30, .40, .45]
 
 static func ready(age: float, impact: float, duration: float, level: int, final_hit: bool, landed: bool, spent: bool) -> bool:
@@ -9,20 +9,20 @@ static func ready(age: float, impact: float, duration: float, level: int, final_
 # Position and input have already picked the family. Ground distance bands
 # share one route, just as they share the strike rotation.
 const ROUTES := {
-	"Cross": {"ground1": "Body one-two"},
-	"Body one-two": {"ground2": "Power hook", "back1": "Side kick"},
+	"Cross": {"ground0": "Body one-two"},
+	"Body one-two": {"ground1": "Power hook", "back1": "Side kick"},
 	"Straight": {"up0": "Uppercut"},
-	"Uppercut": {"juggle0": "Flip kick"},
+	"Uppercut": {"juggle1": "Flip kick"},
 	"Side kick": {"down2": "Palm slam"},
-	"Cross jab": {"hook1": "Double hook"},
+	"Cross jab": {"hook0": "Double hook"},
 	"Double hook": {"ground2": "Turning heel"},
 }
 
 static func preferred(previous: String, group: String, level: int) -> Array:
 	if not ROUTES.has(previous): return []
-	var family := "ground" if group in ["close", "mid", "far"] else group
+	var family := Catalog.family(group)
 	var next: String = ROUTES[previous].get(family + str(level), "")
-	return [next] if next in Moves.pool(group, level) else []
+	return [next] if next in Catalog.options(group, level) else []
 
 # Each pair stores the performance and the required target state at its start.
 # A different standing target can take the next hit, but a throw needs its grip.

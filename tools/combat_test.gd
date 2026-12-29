@@ -6,6 +6,7 @@ const AirCombat = preload("res://combat/air_combat.gd")
 const Dodge = preload("res://combat/dodge.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
 const Rotation = preload("res://combat/rotation.gd")
+const Catalog = preload("res://combat/catalog.gd")
 const Moves = preload("res://combat/moves.gd")
 const Target = preload("res://combat/target.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
@@ -25,6 +26,7 @@ class Striker extends Node3D:
 	var player := actor
 	var prepared := AnimationLibrary.new()
 	var training_heading := Vector3.ZERO
+	var web_left := false
 	var current := ""
 	var current_venom := ""
 	func _init(scene: PackedScene) -> void:
@@ -61,6 +63,8 @@ func run() -> void:
 	_arm_heavies()
 	_studio_bank()
 	await _warm_takes()
+	_tier_ownership()
+	await _motion_cycle()
 	_pools()
 	_rotation_session()
 	_studio_beats()
@@ -355,7 +359,7 @@ func _arm_heavies() -> void:
 		if name:
 			picks.append([i,name])
 		else:
-			name = bank.pick("close", 2, Moves.pool("close", 2), [])
+			name = bank.pick("close", 2, Catalog.candidates("close", 2), [])
 		check(bank.recent[-1] == Moves.source_id(name) and bank.turn == i, "one source record")
 	check(picks == [[2,"Arm cross"],[5,"Arm smash"],[7,"Arm cross"],[10,"Arm smash"],[12,"Arm cross"]], "arm cadence")
 	check(bank.buckets.ground2.used.size() == 7, "arm starts preserve ordinary rotation")
@@ -401,7 +405,7 @@ func _air_attacks() -> void:
 			# Walk all three eligible sources, including the low apex cuts.
 			var group := AirCombat.rising_group(row[4]-row[1]) if row[0] == KEY_W else "dive"
 			for previous in int(trial/2):
-				roof.rotation_bank.pick(group, 0, [Moves.pool(group, 0)[previous]], [])
+				roof.rotation_bank.pick(group, 0, [Catalog.candidates(group, 0)[previous]], [])
 			_press_r(roof, 40, row[0])
 			roof._physics_process(1./60.)
 			var label := "air %s easy %s %s" % [row, easy, roof.move]
@@ -647,10 +651,10 @@ func _links() -> void:
 		check(not Links.ready(threshold-.001,.12,.40,tier,true,true,false) and Links.ready(threshold+.001,.12,.40,tier,true,true,false), "tier %d recovery" % tier)
 	check(not Links.ready(.30,.12,.40,0,false,true,false) and not Links.ready(.30,.12,.40,0,true,false,false), "respect remaining beats and misses")
 	check(not Links.ready(.30,.12,.40,0,true,true,true), "stale hit")
-	for row in [["Cross","mid",1,"Body one-two"], ["Body one-two","close",2,"Power hook"],
-			["Straight","up",0,"Uppercut"], ["Uppercut","juggle",0,"Flip kick"],
+	for row in [["Cross","mid",0,"Body one-two"], ["Body one-two","close",1,"Power hook"],
+			["Straight","up",0,"Uppercut"], ["Uppercut","juggle",1,"Flip kick"],
 			["Body one-two","back",1,"Side kick"], ["Side kick","down",2,"Palm slam"],
-			["Cross jab","hook",1,"Double hook"], ["Double hook","far",2,"Turning heel"]]:
+			["Cross jab","hook",0,"Double hook"], ["Double hook","far",2,"Turning heel"]]:
 		check(row[3] in Links.preferred(row[0],row[1],row[2]), "route "+row[3])
 	check(Links.preferred("Cross","hook",1).is_empty() and Links.preferred("Cross","close",2).is_empty(), "respect family and charge")
 	_buffered_strikes()
@@ -661,10 +665,10 @@ func _link_gates() -> void:
 	var roof = _link_roof()
 	if not roof: return
 	_press_r(roof)
-	for tick in 40:
+	for tick in 60:
 		roof._physics_process(.01)
 		if roof._ready_for_next(): break
-	check(roof.move == "Cross" and roof._ready_for_next() and roof._can_dodge(), "dodge can interrupt a linked attack")
+	check(roof.move == "Body one-two" and roof._ready_for_next() and roof._can_dodge(), "dodge can interrupt a linked attack")
 	for tick in 5: roof._physics_process(.01)
 	check(roof._can_dodge(), "original dodge window")
 	roof.free()
@@ -703,8 +707,8 @@ func _buffered_strikes() -> void:
 	for scenario in ["link", "cancel", "exhausted", "expired", "whiff"]:
 		var roof = _link_roof()
 		if not roof: return
-		for pick in 3:
-			roof.rotation_bank.pick("close", 2, Moves.pool("close", 2), [])
+		for pick in 2:
+			roof.rotation_bank.pick("close", 2, Catalog.candidates("close", 2), [])
 		_press_r(roof, 340)
 		roof._physics_process(.01)
 		check(roof.move == "Triple wheel" and roof.rhythm.stamina == 82., "one heavy start")
@@ -738,7 +742,7 @@ func _buffered_strikes() -> void:
 				starts += 1
 				check(partner.hits == 3 and is_equal_approx(elapsed,.34), "Triple wheel completes before link at %.2f" % elapsed)
 				check(roof.previous_tip.is_equal_approx(roof._joint(roof.limb)), "seed new limb")
-		check(roof.rotation_bank.turn == 4+starts, "no rotation on rejected input")
+		check(roof.rotation_bank.turn == 3+starts, "no rotation on rejected input")
 		if scenario == "link":
 			check(starts == 1 and roof.rhythm.stamina == 95. and not idle_between and not roof.pending, "one buffered light")
 		else:
@@ -751,11 +755,15 @@ func _link_routes() -> void:
 	for scenario in ["neutral", "direction", "interrupted", "expired", "different", "intercepted"]:
 		var roof = _link_roof()
 		if not roof: return
-		# Make Drive the default medium. A confirmed link should still
-		# prefer Body one-two once it is outside the eight-source window.
-		for option in ["Body one-two", "Quick lead", "Low jab", "Straight",
-				"Toe strike", "Snap kick", "Lead snap", "Flash punch"]:
-			roof.rotation_bank.pick("close", 0, [option], [])
+		# Start on Straight. Its W link favors Uppercut over the default
+		# directional opener only for the opponent that took the hit.
+		for i in 3:
+			roof.rotation_bank.pick("close", 0, Catalog.options("close", 0), [])
+		# Bring Uppercut outside the eight-strike recency window. It is
+		# available, but newer than the unused directional alternatives.
+		for prior in ["Uppercut","Low jab","Short hook","Toe strike","Quick lead",
+				"Lead snap","Drive","Hook","Snap kick"]:
+			roof.rotation_bank.record_external(prior)
 		_press_r(roof)
 		roof._physics_process(.01)
 		if scenario == "intercepted":
@@ -764,7 +772,7 @@ func _link_routes() -> void:
 		for tick in 20:
 			roof._physics_process(.01)
 			if roof.freeze > 0.: break
-		check(roof.move == "Cross" and roof.chain == 1, "real opener contact")
+		check(roof.move == "Straight" and roof.chain == 1, "real opener contact")
 		if scenario == "intercepted":
 			check(roof.victim == roof.targets[1] and roof.targets[0].hits == 1, "second body intercepts opener")
 			roof.targets[1].position += Vector3.RIGHT*6.
@@ -774,46 +782,49 @@ func _link_routes() -> void:
 		if scenario == "different":
 			_add_partner(roof, roof.targets[0].position)
 			roof.targets[0].position += Vector3.RIGHT*6.
-		_press_r(roof, 180, KEY_A if scenario == "direction" else 0)
+		_press_r(roof, 40, KEY_A if scenario == "direction" else KEY_W)
 		roof.last_direction = KEY_S
 		for tick in 40:
 			roof._physics_process(.01)
-			if roof.move != "Cross": break
+			if roof.move != "Straight": break
 		if scenario == "neutral":
-			check(roof.move == "Body one-two" and roof.rhythm.stamina == 85., "confirmed preference before older cuts")
+			check(roof.move == "Uppercut" and roof.rhythm.stamina == 90., "confirmed preference before older cuts")
 			for tick in 50:
 				roof._physics_process(.01)
-				if roof.chain == 3: break
-			_press_r(roof,340)
+				if roof.chain == 2: break
+			_press_r(roof,180)
 			for tick in 40:
 				roof._physics_process(.01)
-				if roof.move != "Body one-two": break
-			check(roof.chain == 3 and roof.move == "Power hook" and roof.rhythm.stamina == 67., "real three-input route")
+				if roof.move != "Uppercut": break
+			check(roof.chain == 2 and roof.move == "Flip kick" and roof.rhythm.stamina == 80., "real three-input route")
 		elif scenario == "intercepted":
-			check(roof.move == "Body one-two" and roof.victim == roof.targets[0], "route follows the body actually struck")
+			check(roof.move == "Uppercut" and roof.victim == roof.targets[0], "route follows the body actually struck")
 		elif scenario == "direction":
-			check(roof.move == "Double hook" and roof.mirrored, "fresh direction snapshot beats preference")
+			check(roof.move in Catalog.options("hook",0) and roof.limb.begins_with("Left"), "fresh direction snapshot beats preference")
 		else:
-			check(roof.move == "Drive", "clear preference on "+scenario)
+			check(roof.move in Catalog.options("up",0) and roof.move != "Uppercut", "clear preference on "+scenario)
 		roof.free()
 
 # Use real input and hitstop. A second contact that passes against Guard
 # in isolation can still miss a partner bent over by the opening hit.
 func _studio_beats() -> void:
-	for row in [["Inverted pair", "close", 340, 0], ["Rolling chop", "close", 180, 0],
-			["Floor wheel", "close", 540, 0], ["Rake and return", "up", 180, KEY_W],
-			["Descending cross", "close", 540, 0], ["Dive and kick", "back", 340, KEY_S]]:
+	for row in [["Inverted pair", "close", 340, 0], ["Rolling chop", "close", 40, 0],
+			["Floor wheel", "close", 340, 0], ["Rake and return", "up", 180, KEY_W],
+			["Descending cross", "close", 340, 0], ["Dive and kick", "back", 340, KEY_S]]:
 		for easy in [true, false]:
 			var roof = _link_roof()
 			if not roof: return
 			roof.easy = easy
 			var tier := Rhythm.tier(row[2])
-			var pool := Moves.pool(row[1], tier)
-			for i in pool.find(row[0]):
-				roof.rotation_bank.pick(row[1], tier, pool, [])
+			var pool := Catalog.candidates(row[1], tier)
+			var earlier := {}
+			for i in pool.find(row[0]): earlier[Moves.source_id(pool[i])] = true
+			for i in earlier.size(): roof.rotation_bank.pick(row[1], tier, pool, [])
 			_press_r(roof, row[2], row[3])
 			roof._physics_process(1./60.)
 			check(roof.move == row[0], "selected "+row[0])
+			var final_hit: float = Moves.impact_time(roof.move, Moves.hit_count(roof.move)-1)/roof.rate
+			check(roof.duration >= final_hit+Rhythm.RECOVERY[tier] and roof.duration >= Moves.TAKES[roof.move][3]/roof.rate-.0001, "full recovery for "+roof.move)
 			for tick in 120:
 				roof._physics_process(1./60.)
 				if not roof.move: break
@@ -842,7 +853,8 @@ func _studio_bank() -> void:
 			check(is_equal_approx(at, Moves.impact_time(row.name, beat)) and Moves.limb_of(row.name, false, beat) == row.beats[beat][1], id+" beat offset")
 		for pair in row.groups:
 			var group: String = "close" if pair[0] == "ground" else pair[0]
-			check(row.name in Moves.pool(group, pair[1]), id+" registered "+group)
+			var level: int = pair[1] if group in Catalog.TECHNIQUES else Catalog.home(row.name)
+			check(row.name in Catalog.candidates(group, level), id+" registered "+group)
 	check(hashes.size() == Moves.STUDIO.get_animation_list().size(), "only approved spans")
 
 func _warm_takes() -> void:
@@ -853,10 +865,137 @@ func _warm_takes() -> void:
 	var elapsed := Engine.get_process_frames()-start
 	var prepared: AnimationLibrary = roof.body.hero.prepared
 	for move in Moves.TAKES:
-		check(prepared.has_animation("training_"+move.replace(" ", "_")), move+" prepared")
+		var key := "training_"+str(move).replace(" ", "_")
+		check(prepared.has_animation(key), move+" prepared")
+		if Catalog.home(move) < 0: continue
+		var clip := prepared.get_animation(key)
+		check(clip.has_meta("strike_profile") and not prepared.has_animation(key+"_left"), move+" fitted once, mirror on demand")
+		var fitted := Catalog.profile(roof.body.hero, move, false)
+		check(is_same(fitted, clip.get_meta("strike_profile")), move+" reuses suit metadata")
+		check(fitted.contacts.size() == Moves.hit_count(move) and is_equal_approx(fitted.recovery.x, fitted.contacts[-1].at)
+			and is_equal_approx(fitted.recovery.y, clip.length), move+" complete contact and recovery span")
+		for pair in [[fitted.entry, 0., 1./30.], [fitted.exit, clip.length, -1./30.]]:
+			var frame: Dictionary = pair[0]
+			check(frame.facing.is_finite() and is_finite(frame.angular_velocity), move+" fitted hips")
+			var at := Moves.tip(roof.body.hero, clip, "LeftFoot", pair[1])
+			var inward := Moves.tip(roof.body.hero, clip, "LeftFoot", pair[1]+pair[2])
+			check(frame.positions.LeftFoot.is_equal_approx(at) and frame.velocities.LeftFoot.is_equal_approx((inward-at)/pair[2]), move+" fitted velocity")
 	print("Warm takes ", prepared.get_animation_list().size(), " in ", elapsed, " frames")
 	check(elapsed <= ceili(Moves.TAKES.size()/2.), "batch warm takes")
 	roof.free()
+
+func _tier_ownership() -> void:
+	var names := {}
+	var sources := {}
+	var multi := 0
+	var overlap := {}
+	for move in Moves.TAKES:
+		if not Moves.TAKES[move][6] or move == "Twip" or move in ArmStrikes.PATTERNS: continue
+		var level := Catalog.home(move)
+		check(level in [0,1,2], move+" has a standalone home")
+		var source := Moves.source_id(move)
+		if sources.get(source, level) != level: overlap[source] = true
+		names[move] = level
+		sources[source] = level
+		if Moves.hit_count(move) > 1: multi += 1
+	var neutral_counts := []
+	var full_singles := Catalog.options("close", 3)
+	for level in 3:
+		var neutral := Catalog.options("close", level)
+		neutral_counts.append(neutral.size())
+		for group in ["mid", "far"]:
+			check(Catalog.options(group, level) == neutral, "one standing cycle across distance")
+		for move in neutral:
+			var source := Moves.source_id(move)
+			if sources[source] != level: overlap[source] = true
+	var home_cross_jab := Catalog.home("Cross jab")
+	var home_double_spin := Catalog.home("Double spin")
+	check(names.size() == 84 and sources.size() == 75 and multi == 17, "ordinary inventory")
+	check(overlap.is_empty(), "%d sources overlap standalone tiers" % overlap.size())
+	check(home_cross_jab == 0 and home_double_spin == 2, "Cross jab Light, Double spin Heavy")
+	check(neutral_counts == [21,17,16], "standing cycles %s" % [neutral_counts])
+	check(full_singles.is_empty(), "Full has no singles")
+	for group in Catalog.CONTEXT.keys() + Catalog.TECHNIQUES.keys():
+		check(Catalog.options(group, 3).is_empty(), "no fourth pool for "+group)
+	for level in 3:
+		check(names.values().count(level) == [31,27,26][level] and sources.values().count(level) == [27,24,24][level], "name and source allocation %d" % level)
+
+func _motion_cycle() -> void:
+	var selector := Rotation.new(7)
+	var eligible := Catalog.options("close", 0)
+	var last := ""
+	for round_index in 2:
+		var cycle := {}
+		for i in eligible.size():
+			var next := Moves.source_id(selector.pick("close", 0, eligible, []))
+			check(last != next, "no adjacent repeat across round %d" % round_index)
+			last = next
+			cycle[next] = true
+		check(cycle.size() == eligible.size(), "exhaust the standing cycle exactly once")
+	var blocked: String = eligible[0]
+	var invalid_picks := 0
+	var restored_seen := false
+	for i in eligible.size()*4:
+		var low := i%2 == 1
+		var choices := Catalog.options("down" if low else "mid", 0).duplicate()
+		if i < eligible.size(): choices.erase(blocked)
+		var picked := selector.pick("down" if low else "mid", 0, choices, [])
+		if picked not in choices: invalid_picks += 1
+		if i >= eligible.size() and picked == blocked: restored_seen = true
+	check(invalid_picks == 0 and restored_seen, "deferred strike rejoins compatible choices")
+	var limbs := []
+	for direction in [KEY_A, KEY_D]:
+		var roof = _link_roof()
+		if not roof: return
+		_press_r(roof, 40, direction)
+		roof._physics_process(1./60.)
+		limbs.append(roof.limb)
+		roof.free()
+	check(limbs == ["LeftHand", "RightHand"], "A/D use opposite contact limbs")
+	# A thin obstacle intersects the opening fist but leaves the centre
+	# sightline and Cross jab clear. The same actor then drops and stands.
+	var arena = _link_roof()
+	if not arena: return
+	arena.rotation_bank = Rotation.new(7)
+	var partner: Partner = arena.targets[0]
+	var obstacle := _box(arena.SITE+Vector3(0.,1.08,.86), Vector3(1.,.038,.05))
+	await physics_frame
+	var starts := []
+	for low in [false, true, false]:
+		partner.actor.stop()
+		partner.state = "lie" if low else "guard"
+		pose(partner, "Fall" if low else "Guard", 1. if low else 0.)
+		_press_r(arena, 40)
+		arena._physics_process(1./60.)
+		starts.append(arena.move)
+		check(arena.victim == partner, "retain lock while filtering strikes")
+		var legal: Dictionary = arena._eligible(["Body one-two", "High snap", "Floor press"], "close", 0)
+		if low: check(legal.keys() == ["Floor press"], "exclude high strikes over a prone target")
+		elif is_instance_valid(obstacle): check(not legal.has("Body one-two"), "blocked fist is deferred")
+		else: check(legal.has("Body one-two"), "unblocked fist is eligible again")
+		arena.cancel()
+		if low:
+			obstacle.free()
+			await physics_frame
+	check(starts == ["Cross jab", "Floor press", "Body one-two"], "physical cycle %s" % [starts])
+	# Quick lead is closer, but starts on the wrong planted foot. Between
+	# compatible plants, Body one-two is a closer join than Snap kick.
+	var striker: Striker = arena.body.hero
+	var previous := Catalog.profile(striker, "Straight", false)
+	var profiles := {}
+	for name in ["Quick lead", "Snap kick", "Body one-two"]:
+		profiles[name] = Catalog.profile(striker, name, false)
+	var matched := Rotation.new(7)
+	matched.match_pose(previous, profiles, Basis.IDENTITY)
+	check(matched.pick("close", 0, profiles.keys(), []) == "Body one-two", "fitted plant then limb distance")
+	arena.body.anchor = {"point": Vector3.UP*4.}
+	striker.web_left = true
+	var free: Dictionary = arena._eligible(["Falling palm","High snap"], "swing", 0)
+	check(free.keys() == ["High snap"], "a held swing wrist stays occupied")
+	var rig := striker.rig
+	rig.set_bone_name(striker.bone("LeftHand"), "Unavailable")
+	check(Catalog.profile(striker, "Straight", true).is_empty(), "missing fitted limb is ineligible")
+	arena.free()
 
 func _pools() -> void:
 	var playable := {}
@@ -870,20 +1009,22 @@ func _pools() -> void:
 	check(hashes.size() >= 23, "All 23 additional FBX takes are present")
 	var sources := {}
 	var additions := {}
-	for place in Moves.SETS:
+	for place in ["close","mid","far"] + Catalog.CONTEXT.keys() + Catalog.TECHNIQUES.keys():
 		var repeats := []
-		for level in 4:
-			var pool := Moves.pool(place, level)
+		for level in 3:
+			var pool := Catalog.candidates(place, level)
 			var unique := {}
 			for name in pool:
+				if place not in Catalog.TECHNIQUES:
+					check(Catalog.home(name) == level, name+" standalone home in "+place)
 				var id := Moves.source_id(name)
 				unique[id] = true
 				sources[id] = true
 				if Moves.STUDIO.has_animation(Moves.TAKES[name][0]):
 					additions[id] = true
-					check(Moves.impact_time(name)/Rhythm.PLAYBACK[level] < .27, "%s first contact at tier %d" % [name, level])
-			var floor_count := 6 if place in Moves.DIRECTIONS.values() else 3
-			if place in ["close","mid","far"]: floor_count = [20,24,28,32][level]
+					check(Moves.impact_time(name) > .035 and Moves.impact_time(name, Moves.hit_count(name)-1) < Moves.TAKES[name][3], name+" contacts in fitted span")
+			var floor_count := 3 if place in Moves.DIRECTIONS.values() or place in Catalog.TECHNIQUES else 1
+			if place in ["close","mid","far"]: floor_count = [21,17,16][level]
 			check(unique.size() >= floor_count, "%s level %d has %d sources" % [place,level,unique.size()])
 			var rotation := Rotation.new(7)
 			var seen := {}
@@ -925,9 +1066,9 @@ func _pools() -> void:
 		var count := Moves.hit_count(name)
 		check(absf(Moves.beat_power(name, 32)*count-40.) <= count*.5, name+" shares one damage budget")
 	for key in Moves.DIRECTIONS:
-		for level in 4:
-			var first := Rotation.new(7).pick(Moves.DIRECTIONS[key], level, Moves.pool(Moves.DIRECTIONS[key], level), [])
-			check(Moves.hit_count(first) >= 2, "Directional combo opener "+first)
+		for level in 3:
+			var first := Rotation.new(7).pick(Moves.DIRECTIONS[key], level, Catalog.candidates(Moves.DIRECTIONS[key], level), [])
+			check(Catalog.home(first) == level and first == Catalog.options(Moves.DIRECTIONS[key], level)[0], "Directional opener "+first)
 		check(Moves.family("close",key) == Moves.DIRECTIONS[key], "Direction %s" % key)
 		check(Moves.family("juggle",key) == "juggle", "Aerial context takes priority")
 	check(Moves.spot(1., 0., false, false) == "close" and Moves.spot(2., 0., false, false) == "mid" and Moves.spot(3.5, 0., false, false) == "far", "Distance bands")
@@ -938,18 +1079,19 @@ func _rotation_session() -> void:
 	var roof = _link_roof()
 	if not roof: return
 	roof.rotation_bank = Rotation.new(7)
-	var pair := ["Cross", "Drive"]
+	var pair := ["Body one-two", "Cross jab"]
 	var before: String = roof.rotation_bank.pick("close", 0, pair, [])
 	roof._clear_crew()
 	check(roof.rotation_bank.pick("mid", 0, pair, [before]) != before, "crew and range retain progress")
-	check(roof.rotation_bank.pick("down", 0, ["Drive"], []) == "Drive", "singleton fallback")
+	check(roof.rotation_bank.pick("down", 0, ["Floor press"], []) == "Floor press", "singleton fallback")
 	var selector := Rotation.new(7)
-	check(selector.pick("up", 2, pair, []) == "Cross", "authored opener")
-	selector.pick("catch", 0, ["Drive"], [])
-	check(selector.pick("up", 3, pair, []) == "Cross", "defer sole unused repeat")
-	check(selector.pick("up", 2, pair, []) == "Drive", "heavy/full keep deferred source")
+	pair = ["Rising kick", "Inverted pair"]
+	check(selector.pick("up", 2, pair, []) == "Rising kick", "authored opener")
+	selector.pick("juggle", 2, ["Inverted pair"], [])
+	check(selector.pick("up", 2, pair, []) == "Rising kick", "defer sole unused repeat")
+	check(selector.pick("up", 2, pair, []) == "Inverted pair", "keep deferred source")
 	for group in ["close","mid","far"]:
-		selector.pick(group, 1, ["Drive", "Body one-two", "Side kick"], [])
+		selector.pick(group, 1, ["Drive hook", "Armada", "Side kick"], [])
 	check(selector.buckets.ground1.used.size() == 3, "one ground bucket across range")
 	var contexts := ["close","hook","up","juggle","catch","back","down","pull","zip","swing","above","below","side","behind"]
 	roof.rotation_bank = Rotation.new(7)
@@ -966,8 +1108,8 @@ func _rotation_session() -> void:
 	for i in 1800:
 		if i and i%60 == 0: roof._clear_crew()
 		var group: String = contexts[i%contexts.size()]
-		var level := floori(float(i)/contexts.size())%4
-		var pool := Moves.pool(group, level)
+		var level := floori(float(i)/contexts.size())%3
+		var pool := Catalog.candidates(group, level)
 		for option in pool: legal_moves[option] = true
 		var move: String = roof.rotation_bank.pick(group, level, pool, Links.preferred(last, group, level))
 		var id := Moves.source_id(move)
@@ -990,8 +1132,8 @@ func _rotation_session() -> void:
 		", unique windows ", seen.size(), "/1797 = ", seen.size()/1797.)
 	check(repeats == 0 and seen.size()/1797. >= .95, "mixed session")
 	check(seen_moves.size() == legal_moves.size(), "no starved cuts")
-	for i in 64: roof.rotation_bank.pick("close", 0, Moves.pool("close", 0), [])
-	check(roof.rotation_bank.windows.size() == 1800 and roof.rotation_bank.sequences.size() <= 1800, "bounded sequence history")
+	for i in 64: roof.rotation_bank.pick("close", 0, Catalog.candidates("close", 0), [])
+	check(roof.rotation_bank.windows.size() == 1800 and roof.rotation_bank.sequences.size() <= 1800 and roof.rotation_bank.triples.size() <= 1800, "bounded sequence history")
 	roof.free()
 
 func _dodges(striker: Striker) -> void:
@@ -1047,7 +1189,7 @@ func _contacts(henry: Target) -> void:
 			var source: Animation = Moves.source(take)
 			check(source.length + .001 >= maxf(take[1], take[2])/30., move + " source length")
 			if not take[6] or move == "Twip": continue
-			check(Moves.impact_time(move) < .27, move + " starts fast enough")
+			check(Moves.impact_time(move) > .035, move+" has windup before the sweep")
 			# Actual accessory sweeps run against all six scenes in arm_strike_test.
 			if move in ArmStrikes.PATTERNS: continue
 			var bank: AnimationLibrary = striker.actor.get_animation_library("")
@@ -1064,9 +1206,11 @@ func _contacts(henry: Target) -> void:
 				striker.actor.seek(at, true)
 				striker.rig.force_update_all_bone_transforms()
 				var tip_at := Moves.tip(striker, bank.get_animation(move), limb, at)
+				var fitted: Dictionary = Catalog.profile(striker, move, mirror).contacts[beat]
+				check(fitted.limb == limb and fitted.tip.is_equal_approx(tip_at) and is_equal_approx(fitted.reach, tip_at.z), move+" projected reach")
 				check(tip_at.distance_to(striker.joint(limb)) < .01, "%s tip is measured from the clip" % move)
-				for place in Moves.SETS:
-					if not Moves.SETS[place].any(func(pool): return move in pool): continue
+				for place in ["close","mid","far"] + Catalog.CONTEXT.keys() + Catalog.TECHNIQUES.keys():
+					if not [0,1,2].any(func(level): return move in Catalog.candidates(place,level)): continue
 					var down: bool = place == "down"
 					# A dragged body is bent over, so test the pull against that pose too.
 					pose(henry, {"down":"Fall", "catch":"Fall", "juggle":"Fall", "pull":"Stagger"}.get(place, "Guard"), {"down":1., "catch":.4, "juggle":.2, "pull":.35}.get(place, 0.))

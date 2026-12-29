@@ -1,22 +1,34 @@
 extends RefCounted
 ## One instance per training session. Only call pick when a strike will start.
 const Moves = preload("res://combat/moves.gd")
+const Catalog = preload("res://combat/catalog.gd")
 const WINDOW := 1800
 var random := RandomNumberGenerator.new()
 var buckets := {}
 var last_play := {}
 var recent := PackedStringArray()
 var sequences := {}
+var triples := {}
 var windows: Array[String] = []
 var turn := 0
+var _joins := {}
 
 func _init(seed_value := -1) -> void:
 	if seed_value >= 0: random.seed = seed_value
 
+# One-shot pose costs. A suit change or a new unlinked request cannot
+# inherit measurements from an earlier join.
+func match_pose(previous: Dictionary, profiles: Dictionary, heading_change: Basis) -> void:
+	_joins = {}
+	if previous.is_empty(): return
+	for move in profiles:
+		_joins[move] = Catalog.join_cost(previous, profiles[move], heading_change)
+
 func pick(group: String, level: int, eligible: Array, preferred: Array) -> String:
+	var joins := _joins
+	_joins = {}
 	if eligible.is_empty(): return ""
-	var family := "ground" if group in ["close", "mid", "far"] else group
-	var key := family + str(mini(level, Moves.SETS[group].size()-1))
+	var key := Catalog.family(group) + str(level)
 	if not buckets.has(key):
 		buckets[key] = {"used": {}, "cuts": {}, "first": true}
 	var bucket: Dictionary = buckets[key]
@@ -28,8 +40,13 @@ func pick(group: String, level: int, eligible: Array, preferred: Array) -> Strin
 		var previous: String = choices.get(id, "")
 		var played: int = bucket.cuts.get(move, 0)
 		var other: int = bucket.cuts.get(previous, 0)
-		if not previous or played < other or (played == other and move in preferred and previous not in preferred):
+		if not previous or played < other:
 			choices[id] = move
+		elif played == other:
+			if (move in preferred) != (previous in preferred):
+				if move in preferred: choices[id] = move
+			elif not joins.is_empty() and joins[move] < joins[previous]:
+				choices[id] = move
 	var unused := choices.keys().filter(func(id): return not bucket.used.has(id))
 	if unused.is_empty():
 		bucket.used.clear()
@@ -39,26 +56,28 @@ func pick(group: String, level: int, eligible: Array, preferred: Array) -> Strin
 	# an older option for one turn without clearing the unfinished round.
 	var last := recent[-1] if recent.size() else ""
 	if choices.size() > 1: unused.erase(last)
-	var chosen := ""
 	if unused.is_empty():
-		for id in choices:
-			if id != last and (not chosen or last_play[id] < last_play[chosen]): chosen = id
-	else:
-		var best := -1
-		var ties := 0
-		for id in unused:
-			var score := 0 if id in recent else 4
-			if not sequences.has(_sequence(id)): score += 2
-			if choices[id] in preferred: score += 1
-			var when := _recency(id, bucket.first)
-			var prior := _recency(chosen, bucket.first)
-			if score > best or (score == best and when < prior):
-				chosen = id
-				best = score
-				ties = 1
-			elif score == best and when == prior and not bucket.first:
-				ties += 1
-				if random.randi_range(1, ties) == 1: chosen = id
+		unused = choices.keys()
+		unused.erase(last)
+	var chosen := ""
+	var best := -1
+	var best_join := Vector3.INF
+	var ties := 0
+	for id in unused:
+		var score := 0 if id in recent else 4
+		if not sequences.has(_sequence(id)): score += 2
+		if choices[id] in preferred: score += 1
+		var cost: Vector3 = joins.get(choices[id], Vector3.ZERO)
+		var when := _recency(id, bucket.first)
+		var prior := _recency(chosen, bucket.first)
+		if score > best or (score == best and (cost < best_join or (cost == best_join and when < prior))):
+			chosen = id
+			best = score
+			best_join = cost
+			ties = 1
+		elif score == best and cost == best_join and when == prior and (not bucket.first or not joins.is_empty()):
+			ties += 1
+			if random.randi_range(1, ties) == 1: chosen = id
 	var result: String = choices[chosen]
 	record_external(result)
 	bucket.used[chosen] = true
@@ -78,17 +97,24 @@ func record_external(move: String) -> void:
 		else:
 			var old := windows[slot]
 			if sequences[old] == turn-WINDOW: sequences.erase(old)
+			var triple := old.substr(old.find(",")+1)
+			if triples[triple] == turn-WINDOW: triples.erase(triple)
 			windows[slot] = sequence
 		sequences[sequence] = turn
+		triples[_triple(chosen)] = turn
 	recent.append(chosen)
 	if recent.size() > 8: recent.remove_at(0)
 
-# Exact ordering for the opener. On later passes treat plays from the
-# same eight-attack window as tied so a fixed input can change order.
+# Preserve authored order on the first pass. Then prefer older triples
+# before random ties, so narrow positional pools vary their lead-ins too.
 func _recency(id: String, first: bool) -> int:
+	if not first: return triples.get(_triple(id), 0)
 	if not last_play.has(id): return -turn-1
-	var elapsed: int = turn-last_play[id]
-	return -elapsed if first else -floori(elapsed/8.)
+	return last_play[id]-turn
+
+func _triple(id: String) -> String:
+	if recent.size() < 2: return ""
+	return ",".join([recent[-2], recent[-1], id])
 
 func _sequence(id: String) -> String:
 	if recent.size() < 3: return ""

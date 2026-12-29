@@ -67,7 +67,7 @@ func _attempt(scene: PackedScene, style: int, pattern: String, mode: String) -> 
 	for i in (1 if pattern == "Arm cross" else 4):
 		_press_r(roof,395)
 		roof._physics_process(DT)
-		if i == 0: check(roof.move == "Drive hook",label+" ordinary opener")
+		if i == 0: check(roof.move == "Flurry",label+" ordinary opener")
 		roof.cancel()
 		roof.rhythm.stamina = 100.
 	target.memory.clear()
@@ -194,7 +194,7 @@ func _loading(scene: PackedScene, style: int) -> void:
 	kit.request = HTTPRequest.new()
 	_press_r(roof,395)
 	roof._physics_process(DT)
-	check(roof.move in Moves.pool("close",2) and not kit.arms.visible,"loading fallback")
+	check(roof.move in Catalog.options("close",2) and not kit.arms.visible,"loading fallback")
 	kit.request.free()
 	kit.request = null
 	for tick in 60:
@@ -244,7 +244,7 @@ func _priority(scene: PackedScene, style: int) -> void:
 	roof.cancel()
 	_press_r(roof,395,KEY_A)
 	roof._physics_process(DT)
-	check(roof.move in Moves.pool("hook",2) and roof.mirrored, "directional heavy before kit")
+	check(roof.move in Catalog.options("hook",2) and roof.mirrored, "directional heavy before kit")
 	roof.cancel()
 	roof.body.grounded = false
 	_press_r(roof,395,KEY_W)
@@ -254,7 +254,7 @@ func _priority(scene: PackedScene, style: int) -> void:
 	_press_r(roof,395)
 	roof.body.grounded = true
 	roof._physics_process(DT)
-	check(roof.move in Moves.pool("close",2), "airborne release cannot deploy after landing")
+	check(roof.move in Catalog.options("close",2), "airborne release cannot deploy after landing")
 	roof.cancel()
 	_press_r(roof,395)
 	roof._physics_process(DT)

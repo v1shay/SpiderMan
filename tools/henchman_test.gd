@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --fixed-fps 60 --path game --script "$PWD/tools/henchman_test.gd"
 const Henchman = preload("res://combat/henchman.gd")
 const Squad = preload("res://combat/squad.gd")
+const Catalog = preload("res://combat/catalog.gd")
 const Moves = preload("res://combat/moves.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
 const DashContact = preload("res://combat/dash_contact.gd")
@@ -563,7 +564,8 @@ func _balance() -> void:
 			while left > 0.:
 				# Alternate a tap, a medium and a heavy body blow.
 				var ms: int = [0, 210, 300][(start+hits)%3]
-				last = Moves.strike(place, Rhythm.tier(ms), start+hits, last)
+				var row := Catalog.options(place, Rhythm.tier(ms))
+				last = row[(start+hits)%row.size()]
 				var base := Moves.beat_power(last, Rhythm.power(Moves.TAKES[last][6], ms))
 				left -= Moves.hit_count(last)*Moves.damage(base, 2., false)
 				hits += 1
