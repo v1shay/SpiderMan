@@ -6,6 +6,8 @@ func run() -> void:
 	_sequence_entry()
 	_sequence_timing()
 	_steer_and_cancel()
+	_two_taps()
+	_manual_branches()
 	print("Rooftop checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -106,4 +108,55 @@ func _steer_and_cancel() -> void:
 				_: roof.interrupt_sequence(reason)
 			for tick in 26: roof._physics_process(DT)
 			check(roof.targets[0].hits == hits and roof.rhythm.stamina >= 82. and not roof.struck and not roof.pending and roof.sequence.remaining.is_empty(),"no late hit or debit on "+reason)
+		roof.free()
+
+func _two_taps() -> void:
+	for timing in ["queued","flying","freeze","cooldown","expired","covered"]:
+		var roof = _link_roof()
+		var who: Partner = roof.targets[0]
+		who.position.z += .8
+		roof.focus = who
+		_tap(roof,KEY_T)
+		if timing == "queued": _tap(roof,KEY_T)
+		for i in 42:
+			roof._physics_process(DT)
+			if timing == "flying" and roof.web == roof.Web.FLYING:
+				_tap(roof,KEY_T)
+				break
+			if who.hits: break
+		if timing in ["freeze","cooldown","expired","covered"]:
+			if timing == "cooldown":
+				for i in 8: roof._physics_process(DT)
+			if timing == "expired":
+				for i in 102: roof._physics_process(DT)
+			if timing == "covered": who.bound = 1.
+			_tap(roof,KEY_T)
+		for tick in 12: roof._physics_process(DT)
+		var valid: bool = timing not in ["expired","covered"]
+		check((roof.web == roof.Web.PULLING) == valid, "reconnect "+timing)
+		if valid: check(who.hits == 1 and who.pulled and who.last_damage == 5, "one paid shot "+timing)
+		roof.free()
+
+func _manual_branches() -> void:
+	for row in [[0,60,"Wire drive"],[1,119,"Uppercut"],[1,120,"Swing kick"],[1,500,"Swing kick"],[2,0,"Sweep"]]:
+		var roof = _link_roof()
+		var who: Partner = roof.targets[0]
+		for r in row[0]:
+			_press_r(roof, 0 if r == 0 else 140)
+			for tick in 62:
+				roof._physics_process(DT)
+				if not roof.pending and roof.contact and roof.freeze > 0. and roof.sequence.confirmed: break
+		roof.focus = who
+		_tap(roof,KEY_T)
+		for tick in 72:
+			roof._physics_process(DT)
+			if who.mark > 0.: break
+		if row[0] != 2: _press_r(roof,row[1])
+		for tick in 56:
+			roof._physics_process(DT)
+			if roof.web == roof.Web.PULLING and who.pulled: who.stun(.65)
+			if roof.move == row[2]: break
+		check(roof.move == row[2], "manual %s got %s" % [row,roof.move])
+		if row[1] >= 500: check(not roof.sequence.remaining.is_empty(), "Full swing kick links")
+		if row[0] == 2: check(roof.rhythm.stamina >= 85., "earned sweep no debit")
 		roof.free()

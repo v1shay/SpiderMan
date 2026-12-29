@@ -97,6 +97,8 @@ func _draw() -> void:
 		_label(aim+Vector2.DOWN*40.*scale_ui,meter.LABEL[tier],color,13)
 	if arena.web == arena.Web.LINE:
 		_label(Vector2(center.x,68*scale_ui),"WEB LINE     T  "+("Zip to him" if arena.tether.heavy else "Pull him in")+"     R  Pull and strike",GOLD,16,true)
+	elif arena.can_reconnect() and (not arena.focus or arena.focus == arena.tap_target) and arena._clear_to(arena.tap_target):
+		_label(Vector2(center.x,68*scale_ui),"T  "+("Zip to him" if arena.tap_target.heavy else "Pull him in")+"     R  Web strike",GOLD,16,true)
 	elif arena.caption != "" and arena.chain == 0:
 		_label(Vector2(center.x,68*scale_ui),arena.caption,GOLD,16,true)
 	elif arena.caption != "":

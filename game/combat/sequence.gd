@@ -105,7 +105,7 @@ func confirm(who: Node, clean: bool, precise: bool, varied: bool) -> void:
 		return
 	target = who
 	last_hit = hit_at
-	if automatic or tier == 3: return
+	if automatic or tier == 3 or not remaining.is_empty(): return
 	count += 1
 	if count < (2 if precise or varied else 3): return
 	count = 0

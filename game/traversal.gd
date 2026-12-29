@@ -2430,6 +2430,7 @@ func _swing_motion() -> String:
 func detach(jump: bool) -> void:
 	if anchor.is_empty():
 		return
+	if jump: combat_departed.emit("jump")
 	_air_from_swing = true
 	_last_pivot = anchor.point
 	_has_last_pivot = true

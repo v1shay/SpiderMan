@@ -126,6 +126,11 @@ var tether: Target
 var reel_heavy := false
 var pull_wanted := false
 var line_left := 0.
+var tap_target: Target
+var tap_left := 0.
+var reel_queued := false
+var sweep_target: Target
+var manual_branch := ""
 var web_pressed_at := -1
 var web_released_at := -1
 var holding: bool:
@@ -337,12 +342,13 @@ func handle(event: InputEvent) -> void:
 				_queue(KEY_R, now)
 			host.get_viewport().set_input_as_handled()
 		return
+	if Dodge.OPTIONS.has(pending) and event.keycode in [KEY_R,KEY_T,KEY_U]: return
 	if not Dodge.OPTIONS.has(event.keycode): dodge.clear_tap()
 	match event.keycode:
 		KEY_W, KEY_A, KEY_S, KEY_D:
-			if not _can_dodge() or Dodge.OPTIONS.has(pending):
+			if Dodge.OPTIONS.has(pending) or web in [Web.FLYING,Web.LINE,Web.PULLING]:
 				dodge.clear_tap()
-			elif dodge.press(event.keycode, now):
+			elif dodge.press(event.keycode, now) and _can_dodge():
 				last_press = -1000
 				direction_target = null
 				interrupt_sequence("evade")
@@ -370,8 +376,16 @@ func handle(event: InputEvent) -> void:
 			_clear_crew()
 			enter()
 		KEY_T:
-			if web == Web.LINE: pull_wanted = true
+			if web == Web.LINE:
+				pull_wanted = true
+				inputs.push(KEY_T,0,combat_time)
+			elif pending == KEY_T or web == Web.FLYING or (move == "Twip" and not contact):
+				reel_queued = true
+			elif can_reconnect() and _clear_to(tap_target) and (not focus or focus == tap_target or rhythm.shot > 0.):
+				try_reconnect()
 			elif rhythm.shot <= 0. and web not in [Web.FLYING, Web.PULLING] and move != "Twip":
+				tap_target = null
+				reel_queued = false
 				web_pressed_at = now
 				web_released_at = -1
 				_snapshot_web()
@@ -393,7 +407,10 @@ func handle(event: InputEvent) -> void:
 
 func _queue(key: int, now: int) -> void:
 	# T can come up during hitstop, before the next unfrozen request.
-	if key == KEY_R and web == Web.LINE and holding: pull_wanted = true
+	if key == KEY_R:
+		if web == Web.LINE and holding: pull_wanted = true
+		elif can_reconnect() and web in [Web.NONE, Web.LOOSE] and inputs.suffix([KEY_T]):
+			try_reconnect(false)
 	pending = key
 	if key == KEY_R:
 		strike_left = BUFFER_MS*.001
@@ -453,7 +470,27 @@ func _finish_move() -> void:
 
 # Losing a committed line must not turn its queued R into a free swing
 # at a bystander. Ordinary follow-ups after a landed beat stay buffered.
+func can_reconnect() -> bool:
+	return tap_left > 0. and is_instance_valid(tap_target) and tap_target in targets and not tap_target.dead and tap_target.bound <= 0. and tap_target.mark > 0. and tap_target.global_position.distance_to(body.global_position) <= 36.
+
+func try_reconnect(second_t := true) -> bool:
+	if not can_reconnect() or not _clear_to(tap_target): return false
+	var who := tap_target
+	tap_target = null
+	tap_left = 0.
+	sweep_target = null
+	if second_t: inputs.push(KEY_T,0,combat_time)
+	cast_target = who
+	tether = who
+	web = Web.LINE
+	line_left = LINE_TIME
+	pull_wanted = true
+	return true
+
 func _break_line() -> void:
+	inputs.clear()
+	tap_target = null
+	reel_queued = false
 	if rhythm.charging and charging_on_line and branch_target == tether:
 		rhythm.charging = false
 		branch_target = null
@@ -493,6 +530,10 @@ func interrupt_sequence(_reason: String) -> void:
 	queued_target = null
 
 func cancel() -> void:
+	tap_target = null
+	reel_queued = false
+	sweep_target = null
+	manual_branch = ""
 	sequence.clear()
 	inputs.clear()
 	arm_strikes.clear()
@@ -517,8 +558,8 @@ func cancel() -> void:
 
 func _can_dodge() -> bool:
 	return (body.grounded and body.anchor.is_empty() and not health.busy()
-		and not body.combat_dodging and _can_attack()
-		and web not in [Web.FLYING, Web.PULLING] and move != "Barrage")
+		and not body.combat_dodging and web not in [Web.FLYING, Web.PULLING]
+		and move != "Barrage" and _can_attack())
 
 func _begin_dodge(key: int) -> void:
 	var look: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
@@ -658,6 +699,8 @@ func _physics_process(dt: float) -> void:
 		_resolve_dash_segments()
 		return
 	combat_time += dt
+	tap_left = maxf(0.,tap_left-dt)
+	if tap_left <= 0.: tap_target = null
 	squad.step(dt)
 	for dummy in targets: dummy.step(dt, body.global_position)
 	_resolve_dash_segments()
@@ -684,7 +727,9 @@ func _physics_process(dt: float) -> void:
 	# Only a released strike uses combat time. A shot or reel keeps the
 	# full buffer until the line resolves, including a provisional T hold.
 	# The tether stays visible until contact. Only Yank is still reeling.
-	if pending == KEY_R and (web in [Web.FLYING, Web.LINE] or (web == Web.PULLING and move == "Yank")):
+	if sweep_target and not pending and freeze <= 0.:
+		_start_sweep()
+	elif pending == KEY_R and (web in [Web.FLYING, Web.LINE] or (web == Web.PULLING and move == "Yank")):
 		strike_left = BUFFER_MS*.001
 		if web == Web.LINE: pull_wanted = true
 		elif web == Web.PULLING and _in_reel_reach():
@@ -694,7 +739,7 @@ func _physics_process(dt: float) -> void:
 		if strike_left < -1e-9: pending = 0
 		elif _ready_for_next(): _request()
 	elif pending and Time.get_ticks_msec() > queued_until: pending = 0
-	elif pending and (Dodge.OPTIONS.has(pending) or _ready_for_next(false)): _request()
+	elif pending and (Dodge.OPTIONS.has(pending) or _ready_for_next(false) or (pending == KEY_T and _ready_for_next())): _request()
 	elif not pending and not rhythm.charging and not sequence.remaining.is_empty() and _ready_for_next():
 		_continue_sequence()
 	_hold_stance(dt)
@@ -877,6 +922,8 @@ func _request() -> void:
 	if key == KEY_R and not rhythm.spend(Rhythm.tier(queued_ms)): return
 	if key == KEY_T and rhythm.shot > 0.: return
 	if key == KEY_U and rhythm.ultimate > 0.: return
+	if key in [KEY_R,KEY_T]: inputs.push(key,queued_ms if key == KEY_R else 0,combat_time)
+	manual_branch = ""
 	var previous_target := link_target
 	var linked := previous_target != null and move != ""
 	link_target = null
@@ -920,6 +967,7 @@ func _request() -> void:
 	var direction := queued_direction if directed else 0
 	var special := AirCombat.family(place, direction, airborne, on_line, victim != null and victim.heavy)
 	if special: place = special
+	if on_line and not special: manual_branch = inputs.web_branch()
 	var group := AirCombat.rising_group(delta.y) if place == "rise" else Moves.family(place, direction)
 	# A left input must never mirror a later aerial follow-up.
 	mirrored = (group in ["hook", "throw"] and direction == KEY_A) or (group == "side" and swing_side)
@@ -932,11 +980,17 @@ func _request() -> void:
 		if ArmStrikes.eligible(group, level, delta.slide(Vector3.UP).length(), equipped, body.grounded):
 			move = arm_strikes.choose(rotation_bank)
 	sequence.random = rotation_bank.random
+	var follow := sequence.remaining.duplicate() if combat_time-sequence.last_hit <= LINK_TIME else []
 	sequence.begin(level, group, victim, combat_time)
+	var explicit: String = {"strike":"Wire drive", "reel_strike":"Reel catch", "uppercut":"Uppercut", "swing_kick":"Swing kick"}.get(manual_branch,"")
+	if explicit: inputs.clear()
 	if level == 3 and victim and not move:
 		var forced := ""
 		if special or on_line: forced = Moves.pool(group, level)[0]
-		move = sequence.full(forced)
+		move = sequence.full(explicit if explicit else forced)
+		rotation_bank.record_external(move)
+	elif explicit:
+		move = explicit
 		rotation_bank.record_external(move)
 	if not move: move = rotation_bank.pick(group, level, Moves.pool(group, level), preferred)
 	last_strike = move
@@ -946,12 +1000,17 @@ func _request() -> void:
 	sequence.changed = sequence.last_key != "" and intent != sequence.last_key
 	sequence.last_key = intent
 	sequence.current = move
+	if level != 3 and follow.size() > 1 and move == follow[0][0] and not manual_branch:
+		sequence.remaining = follow.slice(1)
 	_play_strike(delta, linked, on_line)
 
 func _continue_sequence() -> void:
 	var who: Target = sequence.target
 	var aim: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
 	var steer: Vector3 = body._move_intent.slide(Vector3.UP)
+	if steer.length_squared() <= .02 and focus and focus != who and not focus.dead:
+		var facing: Vector3 = (focus.global_position-body.global_position).slide(Vector3.UP)
+		if facing.length() < (3.4 if easy else 2.8) and aim.dot(facing.normalized()) >= .85 and _clear_to(focus): who = focus
 	if steer.length_squared() > .02:
 		queued_target = null
 		queued_direction = 0
@@ -1090,7 +1149,9 @@ func _advance(dt: float) -> void:
 			if age >= duration:
 				# A swing that met nothing leaves him open for a moment.
 				if not connected: squad.opening = .45
-				if not sequence.confirmed or not contact: sequence.clear()
+				if not sequence.confirmed or not contact:
+					sequence.clear()
+					inputs.clear()
 				_finish_move()
 
 func _face(dummy: Target) -> void:
@@ -1171,7 +1232,10 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	var damage := roundi(Moves.damage(base, speed, dummy.primed, Hitbox.SCALE[zone])*scale_hit)
 	spent_hit = damage == 0
 	if spent_hit:
-		sequence.clear()
+		sequence.remaining.clear()
+		sequence.count = 0
+		sequence.last_hit = -INF
+		inputs.clear()
 		caption = "VARY YOUR STRIKES"
 		combo_left = .7
 		if dummy == tether:
@@ -1255,7 +1319,42 @@ func _resolve_web_tap() -> void:
 		web_delta = Vector3.ZERO
 	elif not holding:
 		tether.velocity += web_delta
+		var who := tether
 		_let_go()
+		_remember_tap(who)
+
+func _remember_tap(who: Target) -> void:
+	tap_target = who
+	tap_left = LINE_TIME
+	if reel_queued or pending == KEY_R:
+		try_reconnect(reel_queued)
+	elif inputs.web_branch() == "sweep":
+		sweep_target = who
+		inputs.clear()
+	reel_queued = false
+
+func _start_sweep() -> void:
+	var who := sweep_target
+	sweep_target = null
+	if not can_reconnect() or tap_target != who or not _clear_to(who): return
+	var delta: Vector3 = who.global_position-body.global_position
+	if delta.length() > 3.4: return
+	_finish_move()
+	tap_target = null
+	sequence.clear()
+	sequence.automatic = true
+	move = "Sweep"
+	manual_branch = "sweep"
+	victim = who
+	level = 0
+	held_ms = 0
+	intent = "sweep"
+	age = 0.
+	spent_hit = false
+	mirrored = false
+	queued_aim = delta.slide(Vector3.UP).normalized()
+	rotation_bank.record_external(move)
+	_play_strike(delta,true,false)
 
 ## The shot has arrived. Test the path it flew against every hitbox.
 func _strike_web() -> void:
@@ -1276,7 +1375,11 @@ func _strike_web() -> void:
 		part = met
 		shot_end = Hitbox.point
 	cast_target = found
-	if not found: return
+	if not found:
+		inputs.clear()
+		reel_queued = false
+		if pending == KEY_R: pending = 0
+		return
 	var zone: int = Hitbox.PARTS[part][3]
 	var damage := roundi(5.*Hitbox.SCALE[zone])
 	found.level = 0
@@ -1290,10 +1393,20 @@ func _strike_web() -> void:
 	combo_left = maxf(combo_left, LINK_TIME)
 	caption = "TWIP" + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
 	_impact(found, shot_end, .05, .15)
-	if not found.dead and found.bound <= 0. and not tap:
+	if found.dead or found.bound > 0.:
+		inputs.clear()
+		reel_queued = false
+		if pending == KEY_R: pending = 0
+	elif tap:
+		_remember_tap(found)
+	else:
 		tether = found
 		web = Web.LINE
 		line_left = LINE_TIME
+		if reel_queued:
+			pull_wanted = true
+			inputs.push(KEY_T,0,combat_time)
+			reel_queued = false
 		if short_press:
 			web_delta = (Rhythm.web_push(shot, offset, true) - impulse) * (.5 if found.heavy else 1.)
 
