@@ -14,6 +14,8 @@ enum Mind { PATROL, SHOOT, CHASE, ATTACK, SEARCH, COVER }
 const MIND_NAMES = ["PATROL", "SHOOT", "CHASE", "ATTACK", "SEARCH", "COVER"]
 # Take, contact time, striking joint, damage, reach from his middle, push.
 # Joints are indices in henry.scn. -1 is the stock of the rifle.
+const CONTACT_EARLY := .06
+const CONTACT_LATE := .12
 const STRIKES = {
 	"Rifle butt": [.62, -1, 13, 1.35, "heavy"],
 	"Front kick": [.54, 14, 11, 1.45, "heavy"],
@@ -678,7 +680,7 @@ func _swing(dt: float, to_player: Vector3) -> void:
 	if lead > 0. and gap > row[3]*.8 and squad.nav.walkable(global_position + global_basis.z*.5):
 		stride = global_basis.z*minf(1.8, (gap-row[3]*.8)/maxf(.05, lead))
 	var now := _joint(row[1])
-	if not struck_player and lead < .06 and lead > -.12 and tip.is_finite():
+	if not struck_player and lead < CONTACT_EARLY and lead > -CONTACT_LATE and tip.is_finite():
 		var feet: Vector3 = squad.arena.body.global_position
 		var pair := Geometry3D.get_closest_points_between_segments(tip, now, feet+Vector3.UP*squad.BODY_LOW, feet+Vector3.UP*squad.BODY_HIGH)
 		if pair[0].distance_to(pair[1]) < squad.BODY_RADIUS + (.22 if row[1] < 0 else .16) and squad.sight(chest(), pair[1]):

@@ -12,6 +12,7 @@ func run() -> void:
 	_charged_reels()
 	_follow_through()
 	_guard_contact()
+	_tap_parry()
 	_recovery_counter()
 	_air_exchange()
 	_crew_roles()
@@ -200,6 +201,52 @@ func _guard_contact() -> void:
 	check(not guard.active, "cannot guard during punish")
 	roof.free()
 
+func _tap_parry() -> void:
+	var roof = _link_roof()
+	var who: Partner = roof.targets[0]
+	var guard = roof.guard
+	# Backpedalling can leave the last travel heading pointed away from the fight.
+	roof.body.facing = Vector3.FORWARD
+	who.strike = "Front kick"
+	who.strike_age = .39
+	who.actor.speed_scale = .88
+	check(is_equal_approx(roof.incoming_melee(who),.09/.88),"parry warning uses the kick's contact lead and playback rate")
+	who.struck_player = true
+	check(is_inf(roof.incoming_melee(who)),"consumed strike has no warning")
+	who.struck_player = false
+	roof.body.camera.rotation.y = 0.
+	check(is_inf(roof.incoming_melee(who)),"no frontal parry prompt for an attacker behind the camera aim")
+	roof.body.camera.rotation.y = PI
+	_key(roof,KEY_H,true)
+	for tick in 3: guard.step(DT)
+	_key(roof,KEY_H,false)
+	for tick in 3: guard.step(DT)
+	roof.hurt("heavy",11,Vector3.FORWARD,who.chest(),who)
+	check(roof.health.health == 100. and guard.counter_target() == who and who.state == "stun","50ms tap parries a frontal kick at 100ms")
+	check(not guard.active and not guard.held and guard.resolve("light",who,1.) == "hit","released tap covers one blow")
+	_press_r(roof,60)
+	check(roof.counter == who and roof.counter_move == "Turning palm","tap parry opens the same R counter")
+	roof.free()
+	roof = _link_roof()
+	who = roof.targets[0]
+	guard = roof.guard
+	_tap(roof,KEY_H)
+	guard.step(.10)
+	_tap(roof,KEY_H)
+	guard.step(.051)
+	check(not guard.active and guard.resolve("heavy",who,1.) == "hit","tapping again cannot restart parry or grant a block")
+	_tap(roof,KEY_H)
+	guard.step(.15)
+	check(guard.resolve("light",who,1.) == "parry","released tap includes 150ms boundary")
+	guard.reset()
+	_tap(roof,KEY_H)
+	roof.interrupt_sequence("jump")
+	check(not guard.active,"jump cancels a released tap")
+	_tap(roof,KEY_H)
+	_tap(roof,KEY_T)
+	check(not guard.active and roof.pending == KEY_T,"web cast replaces tap guard")
+	roof.free()
+
 func _recovery_counter() -> void:
 	var roof = _link_roof()
 	var who: Partner = roof.targets[0]
@@ -350,6 +397,9 @@ func _earned_finish() -> void:
 		for i in 4: roof.finish.reward(target,false,false,true,0.,25)
 		if scenario == "normal": roof.health.grace = .25
 		check(roof.finish.candidate() == target and roof.finish.focus == 80 and roof.finish.offer(target) != "","earned prompt "+scenario)
+		_tap(roof,KEY_H)
+		_tap(roof,KEY_Q)
+		check(not roof.body.claims and not roof.finish.target,"Q after released H belongs to traversal")
 		_key(roof,KEY_H,true)
 		_key(roof,KEY_Q,true)
 		check(roof.body.claims == 1 and roof.finish.target == target,"finisher claims one Q")

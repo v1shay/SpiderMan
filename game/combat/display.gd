@@ -22,6 +22,29 @@ func _bar(at: Vector2, extent: Vector2, part: float, limit: float, color: Color)
 	if limit < 1.: draw_rect(Rect2(at+Vector2(extent.x*limit,0), Vector2(extent.x*(1.-limit),extent.y)), Color("5a1420"))
 	draw_rect(Rect2(at, Vector2(extent.x*clampf(part,0.,1.),extent.y)), color)
 
+# Put timing over the actual attacker. A windup can still miss. Only
+# guard.resolve can award the counter and trigger its expanding ring.
+func _defense(p: Vector2, dummy: Node) -> bool:
+	var guard = arena.guard
+	if guard.counter_target() == dummy:
+		var progress: float = 1.-guard.counter_left/guard.COUNTER
+		if progress < .5:
+			draw_arc(p,(19.+progress*80.)*scale_ui,0.,TAU,48,Color(AQUA,1.-progress*2.),3.*scale_ui,true)
+		_label(p,"PARRY   R  Counter",AQUA,17,true)
+		_bar(p+Vector2(-42,35)*scale_ui,Vector2(84,4)*scale_ui,1.-progress,1.,AQUA)
+		return true
+	var lead: float = arena.incoming_melee(dummy)
+	if not is_finite(lead) or lead > .45: return false
+	var ready: bool = lead <= guard.PARRY
+	var tint := AQUA if ready else GOLD
+	var cue := "H   PARRY" if ready else "WINDUP"
+	if guard.active:
+		if not guard.parried and guard.age+lead <= guard.PARRY: cue = "PARRY READY"
+		elif guard.held: cue = "GUARD"
+	_label(p,cue,tint,17,true)
+	_bar(p+Vector2(-42,35)*scale_ui,Vector2(84,4)*scale_ui,lead/.45,1.,tint)
+	return true
+
 ## His own health, the bullet wound, and what to do when it goes wrong.
 func _draw_health(center: Vector2) -> void:
 	var life = arena.health
@@ -78,7 +101,7 @@ func _draw() -> void:
 		elif dummy.mark > 0.:
 			title += "   WEBBED %.1f"%dummy.mark
 			tint = GOLD if dummy.primed else AQUA
-		_label(p,title,tint,13,true)
+		if not _defense(p,dummy): _label(p,title,tint,13,true)
 		_bar(p+Vector2(-42,18)*scale_ui, Vector2(84,5)*scale_ui, dummy.health/dummy.HEALTH, 1., Color("ff6a4d"))
 		var full := 90. if dummy.heavy else 60.
 		_bar(p+Vector2(-42,26)*scale_ui,Vector2(84,3)*scale_ui,dummy.structure/full,1.,GOLD)
@@ -104,7 +127,9 @@ func _draw() -> void:
 	elif arena.guard.locked > 0.:
 		_label(Vector2(center.x,68*scale_ui),"GUARD BROKEN",Color("ff8a94"),16,true)
 	elif arena.guard.counter_target():
-		_label(Vector2(center.x,68*scale_ui),"PARRY     R  Counter",AQUA,16,true)
+		_label(Vector2(center.x,68*scale_ui),"PARRY     R  Counter    %.1f"%(ceilf(arena.guard.counter_left*10.)*.1),AQUA,16,true)
+	elif arena.caption == "BLOCK":
+		_label(Vector2(center.x,68*scale_ui),"BLOCK   GUARD LOW" if arena.guard.active else "BLOCK",GOLD,16,true)
 	elif arena.guard.active:
 		var weak: bool = arena.guard.blocks > 0 or arena.guard.age > .6
 		_label(Vector2(center.x,68*scale_ui),"GUARD LOW" if weak else "GUARD",GOLD if weak else AQUA,16,true)

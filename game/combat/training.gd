@@ -252,12 +252,12 @@ func hurt(kind: String, amount: int, way: Vector3, at: Vector3, source: Target =
 	if body.combat_dodging and Dodge.evades(age): return
 	if source and health.open() and guard.active:
 		var toward: Vector3 = (source.global_position-body.global_position).slide(Vector3.UP).normalized()
-		var result := guard.resolve(kind,source,body.facing.dot(toward))
+		var result := guard.resolve(kind,source,forward.dot(toward))
 		if result == "parry":
-			source.stun(.60)
+			source.stun(Guard.COUNTER)
 			finish.reward(source,false,false,true,0.,25)
-			caption = "PARRY   R  Counter"
-			combo_left = .6
+			caption = ""
+			combo_left = Guard.COUNTER
 			_opening_hit(source)
 			return
 		if result == "block":
@@ -408,7 +408,7 @@ func handle(event: InputEvent) -> void:
 	var now := Time.get_ticks_msec()
 	if not event.pressed:
 		dodge.release(event.keycode)
-		if event.keycode == KEY_H: guard.release()
+		if event.keycode == KEY_H: guard.key_up()
 		if event.keycode == KEY_T: _release_web(now)
 		if event.keycode == KEY_R and rhythm.charging:
 			rhythm.charging = false
@@ -466,6 +466,7 @@ func handle(event: InputEvent) -> void:
 			elif can_reconnect() and _clear_to(tap_target) and (not focus or focus == tap_target or rhythm.shot > 0.):
 				try_reconnect()
 			elif rhythm.shot <= 0. and web not in [Web.FLYING, Web.PULLING] and move != "Twip":
+				guard.release()
 				tap_target = null
 				reel_queued = false
 				web_pressed_at = now
@@ -479,14 +480,16 @@ func handle(event: InputEvent) -> void:
 					guard.credit_at = sequence.last_hit if sequence.count else -INF
 					interrupt_sequence("guard")
 					stance = false
-					forward = body.facing
+					forward = _guard_heading()
 					if move == "Yank" or move == "Twip": _finish_move()
 					_drop_web()
 		KEY_Q:
-			if not guard.active or not _start_finish(): return
+			if not guard.held or not guard.active or not _start_finish(): return
 			body.consume_finisher_q()
 		KEY_U:
-			if rhythm.ultimate <= 0. and not rhythm.charging and not guard.active: _queue(KEY_U, now)
+			if rhythm.ultimate <= 0. and not rhythm.charging and not (guard.active and guard.held):
+				guard.release()
+				_queue(KEY_U, now)
 		KEY_R:
 			if move == "Barrage" or rhythm.charging or guard.locked > 0.: return
 			if health.busy():
@@ -513,6 +516,25 @@ func handle(event: InputEvent) -> void:
 
 func can_guard() -> bool:
 	return not health.busy() and not body.combat_dodging and move != "Barrage" and pending != KEY_U
+
+# Guard faces the player's aim on press, even if the last step was backwards.
+# Keep it fixed until release so an attacker can still flank a held guard.
+func _guard_heading() -> Vector3:
+	var view: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP)
+	return view.normalized() if view.length_squared() > .01 else body.facing
+
+func incoming_melee(who: Henchman) -> float:
+	if not who.strike or who.struck_player or who.dead or who.actor.speed_scale <= 0.: return INF
+	if not health.open() or not can_guard() or guard.locked > 0. or not _can_attack(): return INF
+	var row: Array = who.STRIKES[who.strike]
+	var lead: float = row[0]-who.strike_age
+	if lead <= -Henchman.CONTACT_LATE: return INF
+	var delta: Vector3 = who.global_position-body.global_position
+	var flat := delta.slide(Vector3.UP)
+	var heading := forward if guard.active else _guard_heading()
+	if absf(delta.y) > 1. or flat.length() > row[3]+.85 or heading.dot(flat.normalized()) < Guard.FRONT: return INF
+	if not _clear_to(who): return INF
+	return maxf(0.,(lead-Henchman.CONTACT_EARLY)/who.actor.speed_scale)
 
 func _start_finish() -> bool:
 	var who := finish.candidate()
@@ -881,7 +903,7 @@ func _physics_process(dt: float) -> void:
 		return
 	finish.step(dt)
 	guard.step(dt)
-	if guard.held and not Input.is_key_pressed(KEY_H): guard.release()
+	if guard.held and not Input.is_key_pressed(KEY_H): guard.key_up()
 	combat_time += dt
 	tap_left = maxf(0.,tap_left-dt)
 	if tap_left <= 0.: tap_target = null
@@ -977,7 +999,6 @@ func _hold_stance(dt: float) -> void:
 	var want: bool = (guard.active or (combo_left > 0. and body.grounded and body._move_intent.length_squared() < .02
 		and body.velocity.slide(Vector3.UP).length() < 1.))
 	if want and not stance:
-		if guard.active: forward = body.facing
 		Moves.play(body.hero, "Stance", false, forward)
 	elif stance and not want:
 		body.hero.training_heading = Vector3.ZERO
