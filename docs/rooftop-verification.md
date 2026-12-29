@@ -4,6 +4,14 @@ Tested December 28, 2026 on `feature/rooftop-combat-redesign`, gameplay commit `
 
 **Automatic webs appeared on 327 of 439 melee starts (74.5%).** Each route cleared the requested 60% independently. The first assisted swing landed on the roof in all 48 trials. The second deliberate outward swing left the platform at both physics rates. The deck vent produced no launch, lift or boost cue.
 
+## Quick taps and visibility
+
+The December 28 follow-up at `19ee210` includes the parry fix at `4313ab5`. All six suites, the four movement and combat routes below, the edge and aerial replays and the packed finisher checks passed again. The rebuilt desktop pack has 23,969,266 bytes and SHA-256 `e6636ad16e9186a621fd3d2525b2c3a206ce2222061f823d14b7efe6fa85048f`.
+
+- **H tap.** Start 1.32 m from an opponent on the deck. During Front kick, tap H for 50 ms as the attack passes 390 ms of clip time. At 60 Hz on Easy, contact followed the press by six ticks. Before the fix the kick took 11 HP. After the fix the player kept 100 HP, earned 20 Focus and stunned the attacker. Tapping R landed Turning palm for 15 damage. At both 60 and 120 Hz on Easy and Hard the quick tap parried. An earlier press at 140 ms of clip time blocked when held and took damage when released after 50 ms.
+- **R alone.** The rendered close Cross jab with a chest zip showed a strand for 16 ticks at 60 Hz, up from five. The wrist arc and attached patch remained visible at impact. A separate check staged six 60 ms R taps apiece at gaps of 1.32, 2.4 and 5 m against an active opponent. At each physics rate 15 of 18 starts drew webs. Geometry was present for 15–28 ticks at 60 Hz and 32–57 ticks at 120 Hz on those casts. The four longer routes below retained their original totals.
+- **Scope.** These follow-up checks used native Godot with the exported desktop pack, city collision, animated rigs and combat HUD. Rendered samples use a plain test floor for visibility. The browser startup measurements at the end of this report belong to the earlier build. Browser combat feel remains unmeasured.
+
 ## Web use against a moving crew
 
 The native Godot 4.7 replay loaded the exported desktop pack, 49 cells of city collision, actual navigation, the equipped Gunmetal kit and three active opponents. It used seed 13007 and 60 physics ticks per second. The player started each independent request facing an opponent on supported ground. Opponents pursued, attacked and reacted throughout. Only the setup between requests repositioned the player. Crews were replaced after losses, with motion history retained.
@@ -45,6 +53,16 @@ A native window with the production camera, rigs and collision used a plain test
 - **Arms and grapples.** Six kits × two patterns produced 18,924 physics samples with maximum tip error 0. Arm opportunities fell on slots 2, 5, 7, 10 and 12. At 3 m, T–T followed by R held for 180 or 500 ms retained the moving target and landed Reel catch for both weights at both tick rates, eight of eight. A close T tap moved a light opponent 1.001 m and a heavy 0.276 m over 250 ms in the henchman fixture.
 - **Air and ring-outs.** Space followed a launch at 350 ms. With no Space press the player stayed down. The forward redirect connected at both rates. Left and right throws and one 4 m/s floor bounce passed at 120 Hz. The edge replay covered two sides, live and lethal hits, simultaneous falls and a busy player. Both falling enemies were arrested on frame 28 at 60 Hz and frame 56 at 120 Hz. The five-second hang, reset, departure, death and seven-second rematch released the expected actors and lines.
 - **Defense and finishes.** The [rooftop suite](../tools/rooftop_test.gd) checks guard, parry, recovery, steering, interrupted attacks and manual branches. Four packed finisher cases started with earned state seeded at 80 Focus, with armed and unarmed opponents of both weights. Each spent 50 on confirmation, required one or two hits, restored the camera and triggered no swing. Q alone and left mouse still started swings. The packed check covered takedown, disarm and guard break.
+
+## Mechanical arm reference review
+
+In [Kabiidev’s Sketchfab viewer](https://sketchfab.com/3d-models/iron-spider-avengers-infinity-war-99e52e57a8dc4feda750af87b87d2955), the `hero_spiderman01_S05` takes show three distinct uses of the four arms. These are visual observations. The installed kit tracks are unchanged.
+
+| Viewer take | Observed movement | How it compares with the installed kit |
+|---|---|---|
+| `atk-01` | The arms trail the torso turn at different heights. | The current kit moves the chains on shared key times. Staggering their recovery would let the torso lead the turn. |
+| `skill02-03` | The tips cross in front, open wide and fold into a crouch. | Arm cross opens before it converges. Its recovery could reopen wider after contact. |
+| `skill01-02` | The tips spread low to brace the landing. | Arm smash drives down from overhead. A landing brace would need a separate recovery pose and no additional hit. |
 
 ## Reproduction and limits
 

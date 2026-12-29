@@ -11,7 +11,7 @@ This guide covers the playable hero and Henry squad on `feature/rooftop-combat-r
 | Input | Action |
 |---|---|
 | Hold Q or left mouse, then release | Swing and let go. Only a prompted H + Q claims keyboard Q. |
-| Hold H | Frontal guard. Time the initial press for a parry and press R to counter. |
+| Tap or hold H | Tap on the aqua H PARRY cue and tap R to counter. Hold to guard. |
 | H then Q | Attempt a contextual finish when prompted. |
 | Space | Jump, or follow a launch within 550 ms. Press again in free flight for Arm Dash when ready. |
 | R down, then release | Choose power by elapsed time. Includes kicks, automatic wrist webs and linked Full attacks. Watch the label and charge ring under the reticle. |
@@ -76,6 +76,8 @@ Close (through 1.75 m), mid (through 2.7 m) and far share standing rotation. Gro
 ### Automatic melee webs
 
 A free wrist can cast on the first R at any tier. [MeleeWeb](game/combat/melee_web.gd) schedules four opportunities in each five R-led starts and carries missed opportunities forward. Eligibility depends on the situation. It owns up to two strands, never a T mark, manual cooldown or swing anchor. Flight checks intervening bodies, live limbs and cover. An attachment can fail after release. A clear punch or kick can still land.
+
+Automatic casts bow away from the shoulder where there is space. A short-lived patch follows the actual joint hit. On a confirmed assist the caption adds **+ WEB** and the technique name. Ordinary lines stay visible through hitstop and retract for up to 140 ms of combat time without exerting any more force. Canceling the move clears both the line and its patch. A manual T mark has its own lifetime.
 
 - **Chest zip punch and reel kick.** A short pull closes the gap. An aimed grounded zip can reach 12 m. The player moves by collision sweeps up to 27 m/s toward 1.25 m separation. The opener waits for arrival. Hard has a narrower forward lane. T keeps the precise reticle selection.
 - **Web trip and wrist interrupt.** A sweep can snag a moving foot. Catch an attacking wrist during windup to interrupt it. A disarmed opponent loses the rifle, lock and stock attack and can still chase.
@@ -152,7 +154,7 @@ On impact T deals 5 base damage scaled by zone, interrupts the opponent and leav
 
 ## Dodging and Web Barrage
 
-H parries a frontal melee hit within 150 ms. The counter targets that attacker for 600 ms. Holding H allows at most two blocks or 900 ms, then a 450 ms lockout. Release to rearm. Bullets and flank hits bypass guard. A surviving get-up allows a recovery sweep with R in its final 200 ms against a visible approaching attacker. Dodge into a wall to rebound toward an exposed opponent within 6 m.
+Gold WINDUP changes to aqua H PARRY as a nearby frontal blow approaches its contact window. A strike may still miss. H sets guard toward the camera aim at press time. A quick tap retains the first 150 ms to parry one blow. A repeat press during that window keeps the original deadline. The R counter targets the parried attacker for 600 ms. A released H cannot claim Q. Holding H allows at most two blocks or 900 ms, then a 450 ms lockout. Release to rearm. Bullets and flank hits bypass guard. A surviving get-up allows a recovery sweep with R in its final 200 ms against a visible approaching attacker. Dodge into a wall to rebound toward an exposed opponent within 6 m.
 
 **Focus and finishers.** A parry earns 20 Focus. A precise link earns 10, a changed direction or tier after a clean hit earns 5, and a clean approach at 8 m/s earns 5. Focus caps at 100. Only the manual action earns credit. Structure starts at 60 or 90 for a heavy. Light, Medium, Heavy and Full reduce it by 5, 10, 20 and 20. A parry removes 25. Broken structure lasts 2.5 seconds.
 

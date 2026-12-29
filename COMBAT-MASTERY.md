@@ -4,11 +4,11 @@ Open the [fall route](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall), pres
 
 ## Try one exchange
 
-1. Aim at a standing opponent and **tap R**. Punches, kicks, acrobatics and automatic wrist webs share R. Watch for a tug before the first impact. You can start this way without first marking anyone.
+1. Aim at a standing opponent and **tap R**. Punches, kicks, acrobatics and automatic wrist webs share R. Watch for silk to arc out from a wrist and stick to the opponent. An assisted hit names the technique after **+ WEB**. No T press is required. Some attacks are plain strikes.
 2. Release another R around the last impact. Change direction or charge to keep the opponent guessing. Two clean, varied or well-timed strikes can start a sequence. Three ordinary clean strikes can do it too.
 3. Hold R through **Full**, then release. Steer toward another opponent between hits. A jump, a swing, a grounded evade or guard can cut the combination short. Incoming hits can interrupt you.
 4. Try **W then R** until a launch connects. You stay on the ground. Tap **Space** within 550 ms to follow. In the air try W then R to climb or S then R to dive. Against a descending light enemy, use R to catch, A/D then R to redirect or S then R to drive them down.
-5. When a frontal attack is about to land, press **H**, then **R** to counter. Watch the gold structure bar and your Focus. When the finisher prompt appears, hold **H** and press **Q**.
+5. Face the attacker. When gold **WINDUP** changes to aqua **H PARRY**, tap **H**. Tap **R** before the **PARRY R Counter** bar runs out. Watch the gold structure bar and your Focus. When the finisher prompt appears, hold **H** and press **Q**.
 
 ## Charge and movement
 
@@ -43,7 +43,7 @@ Keep the target in sight. Geometry can cut a web, and a missed shot cannot reel.
 
 ## Defense and crew
 
-- **H** parries one frontal melee blow in the first 150 ms. Press R within 600 ms for a counter. Holding H guards up to two blocks or 900 ms, then leaves a 450 ms opening. Release before guarding again. Bullets and flank attacks bypass guard.
+- **H** guards in the direction the camera faces when you press it. A quick tap can parry one frontal melee blow for 150 ms, even if you release H sooner. Tap R within 600 ms to counter. Holding H guards up to two blocks or 900 ms, then leaves a 450 ms opening. Release before guarding again. Bullets and flank attacks bypass guard.
 - **Double-tap WASD** within 250 ms to dodge in that direction. The evade window runs from 50 to 320 ms. Dodge into a wall with a clear opponent nearby to rebound. During a surviving get-up, R in the final 200 ms can sweep an approaching attacker.
 - **H + Q** needs 50 Focus, broken enemy structure and a clear target within 2.5 m. The opportunity lasts up to 2.5 seconds. A heavy needs both hits. Missing or getting interrupted before the takedown keeps your Focus.
 - **U** remains Web Barrage with a 30-second cooldown. F and E retain their city actions.
