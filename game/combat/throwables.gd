@@ -39,6 +39,7 @@ var provisional: bool:
 var phase := Phase.IDLE
 var _item: Item
 var _hover: Item
+var markers := PackedVector3Array()
 var _glow: MeshInstance3D
 var _started := 0
 var _age := 0.
@@ -165,6 +166,7 @@ func _clear_pose() -> void:
 		arena.object_pose("clear")
 
 func cancel() -> void:
+	markers.clear()
 	_hover = null
 	_glow.hide()
 	if phase == Phase.IDLE: return
@@ -468,8 +470,19 @@ func step(dt: float) -> void:
 		if not is_instance_valid(entry.mesh) or not is_instance_valid(entry.body) or (is_instance_valid(entry.gunner) and entry.gunner.armed):
 			if _item == entry: cancel()
 			_remove(entry)
+	markers.clear()
 	if phase == Phase.IDLE:
 		_hover = _pick()
+		if not _hover and _ready():
+			# Only mark reachable loose items with a clear camera view.
+			var eye: Vector3 = arena.body.camera.global_position
+			for entry in loose:
+				var at := entry.center()
+				if not entry.body.collision_layer or arena.body.camera.is_position_behind(at): continue
+				if at.distance_squared_to(arena.body.global_position) > REACH*REACH: continue
+				var hit := _ray_end(eye,at-eye,1.)
+				if not hit or hit.collider == entry.body:
+					markers.append(at + Vector3.UP*(entry.size().y*.5+.16))
 		return
 	if phase == Phase.FOLLOW:
 		_age += dt
@@ -514,6 +527,6 @@ func draw() -> void:
 
 func prompt() -> String:
 	if phase in [Phase.CAST,Phase.REEL,Phase.HOLD,Phase.WINDUP]:
-		return "Release T to throw" if not _aim.is_finite() else ""
+		return "Aim, then release T to throw" if not _aim.is_finite() else ""
 	if _hover: return "Hold T to pull "+_hover.kind.to_lower()
 	return ""

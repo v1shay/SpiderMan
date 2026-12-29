@@ -102,7 +102,7 @@ func _attempt(scene: PackedScene, style: int, pattern: String, mode: String) -> 
 	var peak := 0.
 	var crossed := false
 	var descent := 0.
-	for tick in 65:
+	for tick in 100:
 		if mode == "crossing" and target.position.x < roof.SITE.x and roof.age+DT >= roof.impact:
 			# Both endpoints miss. Only a sweep in the moving target frame hits.
 			target.previous = target.position

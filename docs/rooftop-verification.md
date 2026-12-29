@@ -1,6 +1,25 @@
 # Rooftop combat verification
 
+## Wider web aim and easier aerial follow-ups
+
+Tested December 28, 2026 on `feature/rooftop-combat-redesign`. The [quick guide](../COMBAT-MASTERY.md) covers the inputs. All ten combat suites passed at fixed 60 and 120 fps. Both boot packs, 297 region indexes and 88,513 map files passed validation. The desktop pack was 24,782,674 bytes with SHA-256 `30eccdc73bf6e265779df57be47e28a5c8cc3eced42ac1bcb16508bad8a2abc0`.
+
+- **Manual T aim** gained 35% tolerance. At 20 m, both difficulties accepted an offset of 1.33 times the old tolerance and rejected 1.37 times, standing still and moving at 24 m/s. A shot landed at 45.9 m and a second tap reeled the same opponent. Cover blocked acquisition and 46.1 m was outside range.
+- **Air combos** landed 2, 4, 4 and 2 airborne hits in four W + R, Space and repeated R cases at each physics rate. The last case used a heavy opponent. All four directional catch tests released their grips and cleared the throw. S produced one floor bounce.
+- **Dodge counters and finishes** triggered at both physics rates. Both lateral dodges countered, including a case with R buffered. Two sequences of alternating Light and Medium strikes per rate earned a finisher starting at zero Focus.
+- **Pacing and cues** were checked with rendered rigs on a plain floor. Both lateral counters dealt 22 damage, left the player at 100 HP and slowed combat to 32% speed. The effect lasts 620 ms including the ramps. The base combat rate is 0.78× before tier adjustments. The HUD showed the perfect dodge and T markers over loose props.
+- **Automatic R webs** appeared on 622 of 847 melee starts (73.4%). All eight runs cleared 60%. This counts visible automatic casts, including misses. Manual T shots are excluded.
+
+| Physics Hz | R only, Easy | R only, Hard | Mixed, Easy | Mixed, Hard |
+|---:|---:|---:|---:|---:|
+| 60 | 80 / 105 | 76 / 102 | 80 / 108 | 75 / 106 |
+| 120 | 83 / 108 | 78 / 102 | 77 / 110 | 73 / 106 |
+
+The combat runs used native Godot with the exported desktop pack and city collision. A full browser fight and sustained browser frame pacing remain unverified.
+
 ## Automatic counters and earned finishes
+
+This section records the earlier build before the aim, pacing and launch changes above.
 
 Tested December 28, 2026 on `feature/rooftop-combat-redesign`. Use the [quick guide](../COMBAT-MASTERY.md) for current inputs. Both web boot packs, 297 region indexes and 88,513 map files passed validation. The desktop pack was 24,777,266 bytes, up 808,000 bytes from the previous build. Its SHA-256 was `8f0531ea79f3993dff2c121c273fb4e1ccb962368824a9ab184b7e13159a6449`.
 

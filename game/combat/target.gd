@@ -47,6 +47,7 @@ var dead := false
 var ground_bounce := false
 var last_contact := {}
 var performance := AnimationLibrary.new()
+var air_hold := 0.
 var fall_length := 1.
 var stun_lead := 0.
 var gripping := false
@@ -161,6 +162,7 @@ func _enter(next: String, clip: String, time := INF, blend := .04) -> void:
 	if next == "fall": fall_length = clock
 
 func reset() -> void:
+	air_hold = 0.
 	last_contact = {}
 	ground_bounce = false
 	global_position = home
@@ -274,6 +276,7 @@ func release_pull() -> void:
 func hit(amount: int, impulse: Vector3, reaction: String, zone := Hitbox.BODY,
 		move := "", beat := 0, mirrored := false, at := Vector3.INF) -> void:
 	gripping = false
+	air_hold = 0.
 	stun_lead = 0.
 	last_damage = amount
 	last_zone = zone
@@ -503,7 +506,10 @@ func step(dt: float, player_pos: Vector3) -> void:
 		if not _striding():
 			velocity.x = move_toward(velocity.x, 0., drag * dt)
 			velocity.z = move_toward(velocity.z, 0., drag * dt)
-		velocity.y -= 22. * dt
+		if grounded and velocity.y <= 0.: air_hold = 0.
+		var eased := minf(air_hold,dt)
+		air_hold -= eased
+		velocity.y -= 22.*(dt-.55*eased)
 	var descending := velocity.y < 0.
 	# move_and_slide integrates using the engine tick. Convert local velocity
 	# for that call only, retaining collision response in arena units.

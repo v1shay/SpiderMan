@@ -652,7 +652,7 @@ func _grapples() -> void:
 					var sign_x := 1. if row[0] == KEY_A else -1.
 					check(target.velocity.x*sign_x > 6. and target.velocity.y > 0., "throw direction")
 					var at := target.position
-					for tick in 20:
+					for tick in 42:
 						await physics_frame
 						roof._physics_process(1./60.)
 					check((target.position.x-at.x)*sign_x > .9, "physical lateral travel")
@@ -713,11 +713,11 @@ func _link_gates() -> void:
 	roof._physics_process(1./60.)
 	check(roof.move == "Split kicks" and roof.pending == KEY_R and roof.rhythm.stamina == 95., "zip arrival cannot cancel a strike before contact")
 	var balance: float
-	for tick in 75:
+	for tick in 105:
 		balance = roof.rhythm.stamina
 		roof._physics_process(1./60.)
 		if roof.move != "Split kicks": break
-	check(roof.targets[0].hits == 2 and not roof.pending and is_equal_approx(roof.rhythm.stamina,balance-5.+25./60.) and roof.level == 0, "zip finishes both beats before follow-up")
+	check(roof.targets[0].hits == 2 and not roof.pending and is_equal_approx(roof.rhythm.stamina,minf(100.,balance+25./60.)-5.) and roof.level == 0, "zip finishes both beats before follow-up")
 	roof.free()
 
 func _buffered_strikes() -> void:
@@ -744,7 +744,7 @@ func _buffered_strikes() -> void:
 		var idle_between := false
 		var refused := false
 		var elapsed := 0.
-		for tick in 70:
+		for tick in 115:
 			if roof.freeze > 0. and roof.move == "Triple wheel" and partner.hits == 3:
 				# A real 100 ms stop plus the remaining motion, including cinematic time.
 				roof.freeze = .10
@@ -758,7 +758,7 @@ func _buffered_strikes() -> void:
 			if roof.rhythm.exhaustion > 0.: refused = true
 			if roof.move != "" and roof.age == 0. and not roof.sequence.automatic:
 				starts += 1
-				check(partner.hits == 3 and elapsed >= left+.09 and elapsed < left+.25, "Triple wheel completes before link at %.2f" % elapsed)
+				check(partner.hits == 3 and elapsed >= left+.09 and elapsed < left+.46, "Triple wheel completes before link at %.2f" % elapsed)
 				check(roof.previous_tip.is_equal_approx(roof._joint(roof.limb)), "seed new limb")
 		check(roof.rotation_bank.turn == 3+starts+int(roof.sequence.automatic), "one record per requested or earned start")
 		if scenario in ["link","extended"]:
@@ -811,10 +811,12 @@ func _link_routes() -> void:
 				roof._physics_process(.01)
 				if roof.chain == 2: break
 			_press_r(roof,180)
-			for tick in 100:
+			var before: float
+			for tick in 135:
+				before = roof.rhythm.stamina
 				roof._physics_process(.01)
 				if roof.move != "Uppercut": break
-			check(roof.chain == 2 and roof.move == "Flip kick" and is_equal_approx(roof.rhythm.stamina,80.), "real three-input route")
+			check(roof.chain == 2 and roof.move == "Flip kick" and is_equal_approx(roof.rhythm.stamina,before+.25-10.), "real three-input route")
 		elif scenario == "intercepted":
 			check(roof.move == "Uppercut" and roof.victim == roof.targets[0], "route follows the body actually struck")
 		elif scenario == "direction":
@@ -827,7 +829,7 @@ func _link_routes() -> void:
 # in isolation can still miss a partner bent over by the opening hit.
 func _studio_beats() -> void:
 	for row in [["Inverted pair", "close", 340, 0], ["Rolling chop", "close", 40, 0],
-			["Floor wheel", "close", 340, 0], ["Rake and return", "up", 180, KEY_W],
+			["Floor wheel", "close", 340, 0], ["Rake and return", "hook", 180, KEY_A],
 			["Descending cross", "close", 340, 0], ["Dive and kick", "back", 340, KEY_S]]:
 		for easy in [true, false]:
 			var roof = _link_roof()

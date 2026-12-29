@@ -1,7 +1,7 @@
 extends RefCounted
 ## Only a confirmed strike can reserve the same opponent for a follow-up.
 ## Both fists must land on an enforcer.
-const PRESSURE := [5,10,20,20]
+const PRESSURE := [12,18,28,28]
 const MOVES := {
 	"Wall restraint":"Wire drive", "Air smash":"Axe kick", "Disarm":"Reel catch",
 	"Collision":"Swing kick", "Reversal":"Turning palm", "Guard break":"Body one-two",
@@ -55,7 +55,7 @@ func strike(who: Node, direction: int, tier: int, timed: bool, speed: float) -> 
 	reward(who,timed,varied,false,speed,PRESSURE[tier])
 
 func reward(who: Node, timed: bool, varied: bool, evaded: bool, speed: float, pressure: int) -> void:
-	var gain := 20 if evaded else 10*int(timed)+5*int(varied)+5*int(speed >= 8.)
+	var gain := 20 if evaded else 15*int(timed)+20*int(varied)+5*int(speed >= 8.)
 	focus = mini(100,focus+gain)
 	if who.dead or who.broken > 0.: return
 	who.structure = maxi(0,who.structure-pressure)
@@ -94,7 +94,6 @@ func offer(who: Node) -> String:
 
 func reserve(who: Node) -> void:
 	if not _near(who) or attempted.has(who): return
-	attempted[who] = true
 	pending = who
 
 func take() -> Node:
@@ -102,11 +101,12 @@ func take() -> Node:
 	pending = null
 	if target or not _near(who) or arena.health.busy() or arena.body.combat_dodging: return null
 	if not arena.body.anchor.is_empty() or not arena._can_attack(): return null
-	if arena.rhythm.charging or arena.throwables.active: return null
+	if arena.throwables.active: return null
 	if arena.pending:
-		if arena.pending != KEY_R or arena.queued_direction or arena.queued_ms >= arena.Rhythm.MEDIUM: return null
+		if arena.pending != KEY_R: return null
 		if arena.queued_target and arena.queued_target != who: return null
 	if arena.body._move_intent.dot(who.global_position-arena.body.global_position) < -.1: return null
+	attempted[who] = true
 	return who
 
 func commit(who: Node, style: String) -> bool:

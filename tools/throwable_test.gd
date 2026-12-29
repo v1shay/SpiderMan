@@ -209,11 +209,11 @@ func _throws() -> void:
 	items.handle_release()
 	var aim := items._aim
 	_aim(roof.SITE+Vector3.LEFT*5.)
-	_step(.27)
+	_step(Objects.CATCH-.18)
 	check(items.phase == Objects.Phase.REEL and items._aim == aim,"early release waits for catch and locks 3D aim")
 	_step(.06)
 	check(items.phase == Objects.Phase.WINDUP,"frame 12 catch starts requested throw")
-	_step(.23)
+	_step(Objects.RELEASE-.065)
 	check(items.phase == Objects.Phase.WINDUP,"no release before throw frame 8")
 	_step(.06)
 	check(items.phase == Objects.Phase.FLIGHT and roof.line.is_empty(),"frame 8 releases projectile")
@@ -223,7 +223,7 @@ func _throws() -> void:
 	check(roof.hits.size() == 1 and roof.hits[0][0] == target and not items.active,"turned shot hits once")
 	var second := items.loose[1]
 	_hold(second.center())
-	_step(.5)
+	_step(Objects.CATCH+.06)
 	check(items.phase == Objects.Phase.HOLD,"hold after catch")
 	_aim(target.chest())
 	items.handle_release()
@@ -412,7 +412,7 @@ func _training() -> void:
 				for i in roundi(.7/dt):
 					training._physics_process(dt)
 					objects.draw()
-				check(objects.phase == Objects.Phase.HOLD and training.object_action == "Object hold" and is_equal_approx(hero.player.speed_scale,.9),"live wrist reaches authored hold")
+				check(objects.phase == Objects.Phase.HOLD and training.object_action == "Object hold" and is_equal_approx(hero.player.speed_scale,Objects.RATE),"live wrist reaches authored hold")
 				_point(camera,who.chest())
 				_t(training,false)
 				for i in roundi(1.2/dt):

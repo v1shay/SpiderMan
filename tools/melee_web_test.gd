@@ -4,6 +4,7 @@ const Webs = preload("res://combat/melee_web.gd")
 const HOLDS := [60,180,350,60,60,500,180,350,60,550]
 
 func run() -> void:
+	await _manual_aim()
 	_r_alone()
 	_close_cast()
 	for easy in [true,false]:
@@ -159,6 +160,46 @@ func _web_melee(mixed: bool, easy: bool) -> void:
 	check(starts == 100 and visible >= 60 and caught >= 60 and not mark_grants, "real automatic attempts per route")
 	check(not mixed or manual >= 8, "mixed sample includes T-directed strikes")
 	roof.free()
+
+func _manual_aim() -> void:
+	for easy in [true,false]:
+		var roof = _link_roof()
+		roof.easy = easy
+		var who: Partner = roof.targets[0]
+		var camera: Camera3D = roof.body.camera
+		camera.rotation.x = -atan(.1*tan(deg_to_rad(camera.fov)*.5))
+		for speed in [0.,24.]:
+			roof.body.velocity = Vector3.RIGHT*speed
+			var old: float = .48 + 20.*(.062 if easy else .025) + speed/24.*2.6*(1. if easy else .65)
+			for scale in [1.33,1.37]:
+				roof.focus = null
+				who.position = roof.SITE+Vector3(old*scale,0.,20.)
+				roof._select_target()
+				check((roof.focus == who) == (scale < 1.35),"35 percent assist at speed "+str(speed))
+		roof.body.velocity = Vector3.ZERO
+		who.position = roof.SITE+Vector3.BACK*46.1
+		roof._select_target()
+		check(not roof.focus,"target beyond T range")
+		who.position.z -= .2
+		var wall := _box(roof.SITE+Vector3(0.,1.,20.),Vector3(5.,4.,.4))
+		await physics_frame
+		roof._select_target()
+		check(not roof.focus,"long T cannot aim through a wall")
+		wall.free()
+		await physics_frame
+		roof._select_target()
+		check(roof.focus == who,"acquire long T")
+		_tap(roof,KEY_T)
+		for tick in 80:
+			roof._physics_process(DT)
+			if who.mark: break
+		check(who.mark > 0. and who.hits == 1 and roof.can_reconnect(),"long T lands and reconnects")
+		_tap(roof,KEY_T)
+		for tick in 10:
+			roof._physics_process(DT)
+			if roof.web == roof.Web.PULLING: break
+		check(roof.tether == who and roof.web == roof.Web.PULLING,"long T-T retains the actual target")
+		roof.free()
 
 func _approach() -> void:
 	var lane = _link_roof()

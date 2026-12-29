@@ -39,7 +39,13 @@ func run() -> void:
 	_check_report()
 	_check_outgoing(man)
 	_check_incoming()
+	var floor_body := _slab(Vector3.DOWN*.5,Vector3(8.,1.,8.))
+	await physics_frame
 	_check_states(man)
+	floor_body.free()
+	# Clear the contact from the standing fixture before measuring flight.
+	man.reset()
+	man.step(1./60.,Vector3.ZERO)
 	await _check_pacing(man)
 	var deck := _slab(Vector3.DOWN*3.5,Vector3(12,1,12))
 	var roof = _link_roof()
@@ -133,8 +139,8 @@ func _check_outgoing(man: Henchman) -> void:
 				check(clip and take and clip.get_track_count() == 18,move+" tracks")
 				for i in 6: man.step(1./60.,Vector3.ZERO)
 				var sample := man.actor.current_animation_position
-				check(is_equal_approx(sample,(prior if beat else 0.)+.09),move+" single rate")
-				check(clip.rotation_track_interpolate(10,sample).angle_to(take.rotation_track_interpolate(10,.09)) < .01,move+" sampled head")
+				check(is_equal_approx(sample,(prior if beat else 0.)+.1*Reactions.RATE),move+" single rate")
+				check(clip.rotation_track_interpolate(10,sample).angle_to(take.rotation_track_interpolate(10,.1*Reactions.RATE)) < .01,move+" sampled head")
 				check(man.rig.get_bone_pose_rotation(11).angle_to(clip.rotation_track_interpolate(10,sample)) < .01,move+" live pose")
 				accepted += 1
 			check(not Reactions.mapped(move,Reactions.OUTGOING[move].size()),move+" reject invalid beat")
@@ -153,7 +159,7 @@ func _check_incoming() -> void:
 			check(key and health.last_contact.response == key and health.last_contact.point == at and cancelled == count+1,move+" fitted receipt")
 			check(is_zero_approx(body.hero.player.current_animation_position), move+" synchronized onset")
 			for i in 6: health.step(1./60.)
-			check(is_equal_approx(body.hero.player.current_animation_position,.09),move+" scaled once")
+			check(is_equal_approx(body.hero.player.current_animation_position,.1*Reactions.RATE),move+" scaled once")
 			var head := body.hero.rig.get_bone_pose_rotation(body.hero.bone("Head"))
 			if not terminal:
 				for other in poses: check(head.angle_to(poses[other]) > .002,move+" distinct from "+other)
@@ -166,9 +172,9 @@ func _check_incoming() -> void:
 	health.reset()
 	health.hurt("bullet",12,Vector3.RIGHT)
 	check(health.wounds == 1 and health.state == "down","shot")
-	for i in 75: health.step(1./60.)
+	for i in 90: health.step(1./60.)
 	check(health.state == "up","kip up")
-	for i in 130: health.step(1./60.)
+	for i in 155: health.step(1./60.)
 	check(health.open() and health.hurt("bullet",12,Vector3.RIGHT) and health.state == "dead","second shot")
 	health.reset()
 
@@ -196,7 +202,7 @@ func _check_states(man: Henchman) -> void:
 	man.hit(1,Vector3.ZERO,"light",Hitbox.BODY,"Cross jab")
 	check(prior != man.last_contact.instance and is_zero_approx(man.actor.current_animation_position),"new attack restarts only on new opener")
 	man.broken = 2.
-	for i in 35: man.step(1./60.,Vector3.ZERO)
+	for i in 45: man.step(1./60.,Vector3.ZERO)
 	check(man.state == "stun" and man.actor.assigned_animation == "Stun","break outlasts response")
 	man.reset()
 	man.hit(2,Vector3.ZERO,"light",Hitbox.LEG,"unknown")
@@ -300,7 +306,7 @@ func _check_pacing(man: Henchman) -> void:
 	for hz in [60,120]:
 		Engine.physics_ticks_per_second = hz
 		await physics_frame
-		for scale_time in [1.,.55]:
+		for scale_time in [1.,.32]:
 			man.reset()
 			man.hit(5,Vector3.RIGHT*4.,"light",Hitbox.BODY,"Jab")
 			var dt: float = scale_time/hz
@@ -312,6 +318,6 @@ func _check_pacing(man: Henchman) -> void:
 				distance += speed*dt
 				man.step(dt,Vector3.ZERO)
 			check(absf(man.position.x-distance) < .001,"cinematic displacement at %d Hz" % hz)
-			check(absf(man.actor.current_animation_position-.09*scale_time) < .0001,"cinematic pose at %d Hz" % hz)
+			check(absf(man.actor.current_animation_position-.1*Reactions.RATE*scale_time) < .0001,"cinematic pose at %d Hz" % hz)
 	Engine.physics_ticks_per_second = initial
 	await physics_frame

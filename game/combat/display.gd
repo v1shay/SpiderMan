@@ -30,7 +30,7 @@ func _defense(p: Vector2, dummy: Node) -> bool:
 		return true
 	var lead: float = arena.incoming_melee(dummy)
 	if not is_finite(lead) or lead > .45: return false
-	var tint := AQUA if lead <= .15 else GOLD
+	var tint := AQUA if lead <= .26 else GOLD
 	draw_arc(p,24.*scale_ui,0.,TAU,36,Color(tint,1.-lead/.5),3.*scale_ui,true)
 	return true
 
@@ -79,7 +79,7 @@ func _draw() -> void:
 	elif not arena.active: return
 	for dummy in arena.targets:
 		var top: Vector3 = dummy.global_position + Vector3.UP*2.14
-		if camera.is_position_behind(top) or camera.global_position.distance_to(top)>32.: continue
+		if camera.is_position_behind(top) or arena.body.global_position.distance_to(dummy.global_position)>arena.WEB_RANGE: continue
 		var p := camera.unproject_position(top)*ratio
 		var title: String = "HEAVY" if dummy.heavy else "LIGHT"
 		if arena.outlines: title = dummy.MIND_NAMES[dummy.mind] + "   " + dummy.thought
@@ -99,6 +99,10 @@ func _draw() -> void:
 	if arena.health.state == "dead": return
 	var aim: Vector2 = size*arena.RETICLE
 	var meter = arena.rhythm
+	for marker in arena.throwables.markers:
+		var pin: Vector2 = camera.unproject_position(marker)*ratio
+		if pin.distance_to(aim) > 28.*scale_ui:
+			_label(pin,"T",AQUA,13)
 	draw_circle(aim,4.*scale_ui,INK)
 	draw_circle(aim,2.5*scale_ui,AQUA if arena.focus else Color.WHITE)
 	if meter.shot > 0.:
@@ -110,6 +114,16 @@ func _draw() -> void:
 		draw_arc(aim,15.*scale_ui,-PI*.5,TAU*minf(1.,held/float(meter.FULL))-PI*.5,48,color,3.*scale_ui,true)
 		_label(aim+Vector2.DOWN*40.*scale_ui,meter.LABEL[tier],color,13)
 	var prompt: String = arena.throwables.prompt()
+	if arena.place == "finish":
+		prompt = "FINISHER    " + arena.finish.kind.to_upper()
+	elif arena.place == "counter":
+		prompt = "DODGE COUNTER    " + arena.move.to_upper()
+	elif arena.dodge.cue > 0.:
+		prompt = "PERFECT DODGE"
+	elif not prompt and is_instance_valid(arena.air.launch_target) and not arena.air.launch_target.dead and arena.body.grounded and arena.combat_time <= arena.air.expires:
+		prompt = "SPACE    Follow launch"
+	elif not prompt and arena.air.chasing(arena.air.partner,arena.body):
+		prompt = "R    Air combo      S + R    Slam"
 	if prompt:
 		_label(Vector2(center.x,68*scale_ui),prompt,AQUA,16,true)
 	elif arena.web == arena.Web.LINE:
@@ -128,7 +142,7 @@ func _draw() -> void:
 	draw_rect(Rect2(start,fill), GOLD if meter.stamina < meter.COST[2] else AQUA)
 	var ready := "READY" if meter.ultimate <= 0. else "%.1fs"%meter.ultimate
 	var energy := "LOW STAMINA" if meter.exhaustion > 0. else "STAMINA  %d"%int(meter.stamina)
-	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"     FOCUS  %d     U  Barrage  "%arena.finish.focus+ready,GOLD if meter.exhaustion > 0. else AQUA,13)
+	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"     FOCUS  %d%s     U  Barrage  "%[arena.finish.focus,"  READY" if arena.finish.focus >= 50 else " / 50"]+ready,GOLD if meter.exhaustion > 0. else AQUA,13)
 	var mode := "EASY" if arena.easy else "HARD"
 	_label(Vector2(center.x,size.y-68*scale_ui),"Double-tap WASD  Dodge     R  Strike     T  Web · reel     Hold T  Pull object",Color.WHITE,14)
-	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes + AI      5  Crew of %d      WASD + R  Combo"%[mode,arena.crew],AQUA,13,true)
+	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes + AI      5  Crew of %d      W + R  Launch"%[mode,arena.crew],AQUA,13,true)

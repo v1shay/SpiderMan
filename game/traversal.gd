@@ -719,7 +719,7 @@ func _physics_process(dt: float) -> void:
 	if combat_dodging: commands.move = Vector2.ZERO
 	# Aim and input sampling use wall time. Integrate only the combat body
 	# on the local impact clock and hand control straight back on departure.
-	if hero and hero.training_heading != Vector3.ZERO and not commands.get("swing",false) and not commands.get("jump",false):
+	if hero and (hero.training_heading != Vector3.ZERO or combat_float > 0.) and not commands.get("swing",false) and not commands.get("jump",false):
 		dt *= combat_scale
 	if dazed > 0.:
 		dazed = maxf(0., dazed-dt)

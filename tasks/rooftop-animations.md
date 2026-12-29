@@ -6,7 +6,7 @@ For new selections, start in [SMV2 Motion Studio](https://smv2-motion-studio.v1s
 
 Double-tap the same key within 250 ms. Each direction alternates between its two rows, starting with the first. All eight played in the earlier branch’s Chrome rooftop test. Travel is the intended distance on clear ground, before any movement from the first tap.
 
-| Keys | Move | Row | Source file | Frames at 30 Hz | Duration before 0.90× | Travel |
+| Keys | Move | Row | Source file | Frames at 30 Hz | Duration before 0.78× | Travel |
 |---|---|---:|---|---:|---:|---:|
 | W W | Dive roll | 6087 | `Mixamo/FBX/action_adventure_pack/falling_to_roll_bc002eda.fbx` | 1–44 | 0.61 s | 3.2 m |
 | W W | Twist flip | 6312 | `Mixamo/FBX/individual_clips/front_twist_flip_191f8a08.fbx` | 10–60 | 0.73 s | 3.6 m |
@@ -119,17 +119,17 @@ The headless fixture steps the actual rooftop controller at 60 and 120 physics t
 
 | Route | 60 Hz | 120 Hz |
 |---|---|---|
-| Body one-two alone | Ends at 650 ms | Ends at 633 ms |
-| Buffered R on first contact | Straight starts at 650 ms | Straight starts at 633 ms |
-| Full, seed 6 | Cross → Body one-two → Power hook. Four contacts, ends at 1.633 s | Same sequence and contacts, ends at 1.592 s |
-| Light-line throw | Reel catch releases on contact at 150 ms, ends at 1.033 s | Releases at 133 ms, ends at 1.008 s |
-| Dash after beat one | Interrupts at 119 ms of the clip | Interrupts at 110 ms of the clip |
+| Body one-two alone | Ends at 733 ms | Ends at 717 ms |
+| Buffered R on first contact | Silk hook starts at 733 ms | Silk hook starts at 717 ms |
+| Full, seed 6 | Cross → Body one-two → Power hook. Four contacts, ends at 2.150 s | Same sequence and contacts, ends at 2.117 s |
+| Light-line throw | Reel catch releases on contact at 167 ms, ends at 1.483 s | Releases at 150 ms, ends at 1.467 s |
+| Dash after beat one | Interrupts at 118 ms of the clip | Interrupts at 118 ms of the clip |
 
 At the original pace, a buffered or automatic Body one-two left at 358 ms of its 540 ms clip at both frequencies. It now reaches 540 ms in all three uninterrupted cases. Heavy and Full kit strikes keep their own authoring spans. The fitted arm timing and accessory sweep suite covered all six styles. The older Flash punch source puts one foot joint about 11 cm below the test floor in its crouch. Correcting the source height requires a change to the older strikes bank. A stationary fixture cannot establish moving-opponent eligibility, per-suit floor clearance or browser presentation timing.
 
 ### Equipped arm patterns
 
-Each pattern has an independent body span inside a longer saved take. Four deployed tips share one contact, with no hand or foot fallback. The fitted track peaks halfway through its normalized phase. [Arm strikes](../game/combat/arm_strikes.gd) maps that peak to the body's impact time, then folds through recovery. The table gives unscaled clip time. Heavy plays at 0.90× and Full opens at 0.855×. An equipped follow-up uses Heavy speed. Slots 2, 5, 7, 10 and 12 of each eligible cycle alternate the two patterns. A broken route can leave its pattern due.
+Each pattern has an independent body span inside a longer saved take. Four deployed tips share one contact, with no hand or foot fallback. The fitted track peaks halfway through its normalized phase. [Arm strikes](../game/combat/arm_strikes.gd) maps that peak to the body's impact time, then folds through recovery. The table gives unscaled clip time. Heavy plays at 0.78× and Full opens at 0.741×. An equipped follow-up uses Heavy speed. Slots 2, 5, 7, 10 and 12 of each eligible cycle alternate the two patterns. A broken route can leave its pattern due.
 
 | Attack | Body take | Original frames | Playback | Impact frame and time | Weight | Base push and finish |
 |---|---|---:|---:|---|---:|---|

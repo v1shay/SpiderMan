@@ -1,7 +1,7 @@
 extends RefCounted
 ## One envelope for the arena. Sample real time even during local hitstop.
 const COOLDOWN := 2.5
-const END := .30
+const END := .62
 var elapsed := COOLDOWN
 var scale := 1.
 
@@ -19,5 +19,5 @@ func tick(dt: float) -> float:
 	if elapsed >= END:
 		scale = 1.
 		return dt
-	scale = 1. - .45*(smoothstep(0.,.05,elapsed)-smoothstep(.19,END,elapsed))
+	scale = 1. - .68*(smoothstep(0.,.06,elapsed)-smoothstep(.44,END,elapsed))
 	return dt*scale

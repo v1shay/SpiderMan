@@ -66,7 +66,7 @@ func begin(feet: Vector3) -> void:
 	cue = 0.
 
 func perfect(age: float) -> bool:
-	return not credited and age >= .05-.000001 and age <= .15+.000001
+	return not credited and age >= .05-.000001 and age <= .26+.000001
 
 func claim(who: Node) -> void:
 	attacker = who

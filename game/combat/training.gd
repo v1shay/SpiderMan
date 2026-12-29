@@ -35,7 +35,10 @@ const BARRAGE_PULSES := 6
 const LINK_TIME := 1.15
 const LUNGE_SPEED := 14.
 const WEB_SPEED := 125.
-const AIM_GRACE_MS := 150
+const AIM_GRACE_MS := 200
+const WEB_RANGE := 46.
+const LINE_RANGE := WEB_RANGE + 2.
+const WEB_ASSIST := 1.35
 # A press shorter than this is one shot. Longer keeps the line.
 const HOLD_MS := 220
 # How long a released line waits for the second press.
@@ -266,7 +269,7 @@ func perfect_evade(who: Henchman, start: Vector3, end: Vector3, radius: float, l
 	# Plant close enough for the return blow on a lateral slip. A backward
 	# evade still takes the player out of reach when it opens a big gap.
 	if absf(dodge.travel.normalized().dot(delta.normalized())) < .65:
-		dodge.travel = dodge.travel.limit_length(1.65)
+		dodge.travel = dodge.travel.limit_length(1.25)
 	finish.reward(who,false,false,true,0.,25)
 	cinematic.trigger()
 	_opening_hit(who)
@@ -506,6 +509,9 @@ func handle(event: InputEvent) -> void:
 			rhythm.charging = true
 			rhythm.pressed_at = now
 			branch = last_direction if now - last_press <= FRESH_MS else 0
+			if not branch and body.grounded and Input.is_key_pressed(KEY_W):
+				branch = KEY_W
+				direction_target = null
 			# A held web identifies its own target beyond melee range.
 			branch_target = direction_target if branch and direction_target else _front_target()
 			charging_on_line = tether != null or pending == KEY_T or web == Web.FLYING or (move == "Twip" and not contact)
@@ -630,7 +636,7 @@ func _finish_move() -> void:
 # Losing a committed line must not turn its queued R into a free swing
 # at a bystander. Ordinary follow-ups after a landed beat stay buffered.
 func can_reconnect() -> bool:
-	return tap_left > 0. and is_instance_valid(tap_target) and tap_target in targets and not tap_target.dead and tap_target.bound <= 0. and tap_target.mark > 0. and tap_target.global_position.distance_to(body.global_position) <= 36.
+	return tap_left > 0. and is_instance_valid(tap_target) and tap_target in targets and not tap_target.dead and tap_target.bound <= 0. and tap_target.mark > 0. and tap_target.global_position.distance_to(body.global_position) <= LINE_RANGE
 
 func try_reconnect(second_t := true) -> bool:
 	if not can_reconnect() or not _clear_to(tap_target): return false
@@ -686,8 +692,10 @@ func try_follow_launch() -> bool:
 	if not is_instance_valid(who) or who.dead or who not in targets or not who.downed() or not _clear_to(who): return false
 	var gap: float = who.global_position.distance_to(body.global_position)
 	if gap > 4. or (who.velocity.y <= 0. and gap > 2.5): return false
+	if who.is_on_floor() and who.velocity.y <= 0.: return false
 	if not body.combat_follow(who.global_position): return false
 	interrupt_sequence("pursuit")
+	air.pursue(who,body)
 	return true
 
 func interrupt_sequence(_reason: String) -> void:
@@ -813,7 +821,7 @@ func _step_dodge(dt: float) -> void:
 		return
 	# Exit the travel only when a fitted counter can take over.
 	var exit_at: float = Moves.COUNTER_EXIT[move]/Rhythm.COMBAT_RATE
-	if dodge.attacker and age >= exit_at and age-dt < exit_at and not pending and not rhythm.charging:
+	if dodge.attacker and age >= exit_at and age-dt < exit_at and pending in [0,KEY_R]:
 		if _dodge_counter(): return
 	var step := Dodge.progress(age/duration) - Dodge.progress((age-dt)/duration)
 	if step > 0.:
@@ -943,6 +951,9 @@ func _physics_process(dt: float) -> void:
 			struck = null
 		_resolve_dash_segments()
 		return
+	if (not is_instance_valid(air.partner) or body.grounded or not body.anchor.is_empty()
+			or air.partner.dead or (air.partner.is_on_floor() and air.partner.velocity.y <= 0.)):
+		air.partner = null
 	finish.step(dt)
 	combat_time += dt
 	tap_left = maxf(0.,tap_left-dt)
@@ -1061,15 +1072,17 @@ func _select_target() -> void:
 	var eye := camera.project_ray_origin(pixel)
 	var view := camera.project_ray_normal(pixel)
 	var previous := focus
+	if not is_instance_valid(previous) or previous.dead or previous not in targets: previous = null
 	var speed := clampf(body.velocity.length()/24., 0., 1.)
 	focus = null
 	var best := INF
 	for dummy in targets:
+		if dummy.dead: continue
 		var center := dummy.global_position + Vector3.UP
 		var delta: Vector3 = center - (body.global_position + Vector3.UP)
 		var dist := delta.length()
 		var along := (center-eye).dot(view)
-		if along < .1 or dist > 34.: continue
+		if along < .1 or dist > WEB_RANGE: continue
 		var offset := eye + view * along - center
 		var error := Vector2(Vector2(offset.x,offset.z).length(),maxf(0.,absf(offset.y)-.76)).length()
 		var tolerance := .48 + along * (.062 if easy else .025)
@@ -1078,7 +1091,7 @@ func _select_target() -> void:
 		if dist < 3. and delta.normalized().dot(view) > .65: tolerance = maxf(tolerance, 1.35 if easy else .95)
 		var direct := Hitbox.sweep(dummy.rig, eye, eye + view*(along+1.5), .05) >= 0
 		if direct: error = 0.
-		if error > tolerance: continue
+		if error > tolerance*WEB_ASSIST: continue
 		var score := dist*.035 + (-3. if direct else error - (.22 if dummy == previous else 0.))
 		if score >= best or not _ray(body.global_position + Vector3.UP * 1.2, center).is_empty(): continue
 		focus = dummy
@@ -1090,7 +1103,7 @@ func _select_target() -> void:
 		aim_until = now + AIM_GRACE_MS if speed > .45 else 0
 	elif previous and now < aim_until:
 		var delta: Vector3 = previous.global_position - body.global_position
-		if delta.length() <= 34. and (previous.chest()-eye).dot(view) > 0. and _clear_to(previous):
+		if delta.length() <= WEB_RANGE and (previous.chest()-eye).dot(view) > 0. and _clear_to(previous):
 			focus = previous
 
 # At punching range the over-the-shoulder reticle can sit beside the target.
@@ -1165,7 +1178,7 @@ func _snapshot_web() -> void:
 	var pixel := camera.get_viewport().get_visible_rect().size * RETICLE
 	var eye := camera.project_ray_origin(pixel)
 	var view := camera.project_ray_normal(pixel)
-	queued_ray = eye + view*34.
+	queued_ray = eye + view*WEB_RANGE
 	queued_web = focus
 	queued_part = -1
 	if focus:
@@ -1202,7 +1215,8 @@ func _can_reach(profile: Dictionary, offset: Vector3, heights: Vector2) -> bool:
 	var vertical := 0.
 	var arc := 0.
 	if not body.grounded:
-		vertical = approach.y*at-10.4*at*at
+		var eased := minf(at,body.combat_float)
+		vertical = approach.y*at-10.4*(at*at-.55*eased*(2.*at-eased))
 		arc = absf(approach.y-20.8*at)*.075
 		if vertical < 0.:
 			var feet: Vector3 = body.global_position + approach.slide(Vector3.UP)*at
@@ -1210,7 +1224,8 @@ func _can_reach(profile: Dictionary, offset: Vector3, heights: Vector2) -> bool:
 			if support: vertical = support.position.y-feet.y
 	var height := tip.y+vertical
 	if victim.downed() and not victim.is_on_floor():
-		height -= maxf(.2-offset.y, victim.velocity.y*at-11.*at*at)
+		var floating := minf(at,victim.air_hold)
+		height -= maxf(.2-offset.y, victim.velocity.y*at-11.*(at*at-.55*floating*(2.*at-floating)))
 	if height < heights.x-radius-arc or height > heights.y+radius+arc: return false
 	# Match the speed cap, total step budget and lateral correction in _lunge.
 	var drift := approach.slide(Vector3.UP) * (minf(.06, at) if body.grounded else at)
@@ -1245,6 +1260,11 @@ func _eligible(candidates: Array, group: String, direction: int) -> Dictionary:
 
 func _ordinary(group: String, tier: int, direction: int, preferred: Array, previous: Dictionary, turn: Basis) -> String:
 	var candidates := Catalog.candidates(group,tier)
+	if not direction and tier == 0 and air.chasing(victim,body):
+		candidates = ["Jab","Straight","High snap","Cross","Uppercut","Body one-two","Vaulting fist"]
+	if group == "up" and victim:
+		# A directed ground strike requests a launcher, including from a held W.
+		candidates = candidates.filter(func(name): return Moves.TAKES[name][10] == "launch")
 	if victim and not direction and MeleeWeb._available(self,true):
 		if tier == 0 and Catalog.family(group) == "ground" and not victim.downed():
 			candidates = candidates + ["Silk hook"]
@@ -1258,6 +1278,8 @@ func _ordinary(group: String, tier: int, direction: int, preferred: Array, previ
 		candidates = candidates + [sweep]
 		if preferred.is_empty(): preferred = [sweep]
 	var profiles := _eligible(candidates, group, direction)
+	if profiles.is_empty() and group == "up" and victim:
+		profiles = _eligible(["Uppercut","Rising blow","Rising kick","Leaping uppercut"],group,direction)
 	if profiles.is_empty() and group in Moves.DIRECTIONS.values():
 		var neutral := _eligible(Catalog.options("close", tier), group, direction)
 		for option in neutral:
@@ -1374,10 +1396,14 @@ func _request() -> void:
 	level = Rhythm.tier(held_ms)
 	var on_line := web == Web.PULLING
 	victim = tether if on_line else (counter if counter else _melee_target())
+	if (not on_line and not counter and not queued_direction and air.chasing(air.partner,body)
+			and (not queued_target or queued_target == air.partner) and _clear_to(air.partner)):
+		victim = air.partner
 	var distant := not victim and not on_line
 	if distant:
 		victim = MeleeWeb.distant(self)
 		distant = victim != null
+	if victim != previous_target: previous = {}
 	var delta: Vector3 = victim.global_position - body.global_position if victim else body.facing
 	place = _place(delta)
 	# A free-air attack can whiff without a lock. A zip can reach the
@@ -1389,6 +1415,8 @@ func _request() -> void:
 	if special: place = special
 	if on_line and not special: manual_branch = inputs.web_branch()
 	var group := AirCombat.rising_group(delta.y) if place == "rise" else Moves.family(place, direction)
+	if direction == KEY_W and body.grounded and victim and not victim.downed() and not on_line and not distant and level < 3:
+		group = "up"
 	# A left input must never mirror a later aerial follow-up.
 	_aim_strike(delta,on_line)
 	mirrored = (group == "throw" and direction == KEY_A) or (group == "side" and swing_side)
@@ -1409,7 +1437,9 @@ func _request() -> void:
 	var web_variant := manual_branch == "strike" and level < 3 and not mirrored and cast_left
 	if web_variant:
 		explicit = rotation_bank.pick("web strike",level,["Wire drive","Sling strike"],["Sling strike"])
-	if level < 3 and not on_line and direction != KEY_W and air.can_catch(victim,body) and victim.has_grip_space():
+	var follow_tap := not direction and held_ms < Rhythm.MEDIUM and air.chasing(victim,body)
+	if (level < 3 and not on_line and direction != KEY_W and not follow_tap
+			and air.can_catch(victim,body) and victim.has_grip_space()):
 		place = "intercept"
 		air.direction = queued_direction
 		explicit = "Reel catch"
@@ -1627,7 +1657,7 @@ func _advance(dt: float) -> void:
 				rhythm.shot = Rhythm.SHOT_WAIT
 				web = Web.FLYING
 				web_age = 0.
-				web_flight = clampf(launch_point.distance_to(cast_point)/WEB_SPEED, .03, .35)
+				web_flight = clampf(launch_point.distance_to(cast_point)/WEB_SPEED, .03, LINE_RANGE/WEB_SPEED)
 			if tether: _face(tether)
 			# Keep the arm out along the line while T is held.
 			if age >= duration + .06 and (web in [Web.NONE, Web.LOOSE] or (web == Web.LINE and not holding)): _finish_move()
@@ -1767,14 +1797,21 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	elif place in ["rise", "dive", "throw", "slam"]:
 		push = AirCombat.impulse(place, forward, mirrored)
 		reaction = "launch" if push.y > 0. else "down"
+	if finisher and reaction == "launch" and strike_direction == KEY_W and body.grounded and not sequence.automatic:
+		push = forward*1.4 + Vector3.UP*(17. if dummy.heavy else 10.5)
 	if finisher and place in ["dive","slam"] and scale_hit >= .8 and not dummy.is_on_floor():
 		dummy.ground_bounce = true
+	var juggling := (level == 0 and not strike_direction and place != "intercept" and not dummy.dead
+		and dummy.bound <= 0. and air.chasing(dummy,body))
+	if juggling:
+		push = forward*.6 + Vector3.UP*3.
+		reaction = "launch"
 	dummy.hit(damage, push*scale_hit, reaction, zone, move, beat, mirrored, at)
 	if not body.grounded and body.has_method("combat_air_hit"): body.combat_air_hit()
 	if finisher and scale_hit >= .8 and not dummy.dead and dummy.bound <= 0.:
 		if reaction == "launch" and body.grounded and dummy.velocity.y > 0.:
 			air.launch_target = dummy
-			air.expires = combat_time+.55
+			air.expires = combat_time+.72
 		elif place == "intercept": air.catch_body(self,dummy)
 		if place == "throw": environment.throw_body(dummy)
 	if finisher:
@@ -1782,7 +1819,10 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 			finish.strike(dummy,strike_direction,level,precise_link,closing)
 		if scale_hit >= .8 and not air.grip:
 			finish.reserve(dummy)
-			if level >= 2 and (reaction in ["launch","down"] or dummy.broken > 0.): cinematic.trigger()
+			if finish.pending == dummy and reaction != "launch" and place not in ["throw","slam","dive"]:
+				# Keep the broken opponent within reach through the recovery.
+				dummy.velocity = dummy.velocity.limit_length(1.5)
+			if not finish.pending and (level >= 2 or reaction == "launch" or dummy.broken > 0.): cinematic.trigger()
 		sequence.hit_at = combat_time
 		sequence.confirm(dummy, scale_hit >= .8, sequence.timed, sequence.changed)
 	if dummy == tether: _let_go()
@@ -1801,6 +1841,8 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	# A single lift permits a follow-up without discarding horizontal travel.
 	if finisher and scale_hit >= .8 and dummy.bound <= 0. and place in ["rise", "dive", "airzip"]:
 		body.combat_rebound(AirCombat.rebound(place, body.velocity, forward))
+	elif juggling and scale_hit >= .8 and not dummy.dead:
+		air.lift(dummy,body)
 	elif place == "juggle" and scale_hit >= .8:
 		body.velocity.y = maxf(body.velocity.y, 3.4)
 
@@ -2008,7 +2050,7 @@ func _valid_tether() -> bool:
 		if web != Web.PULLING or tether != victim or tether.heavy != (place == "airzip"): return false
 		# On arrival Target.step replaces the pull with a short stun.
 		if not tether.heavy and not tether.pulled and tether.state != "stun": return false
-	return tether.global_position.distance_to(body.global_position) <= 36. and _clear_to(tether)
+	return tether.global_position.distance_to(body.global_position) <= LINE_RANGE and _clear_to(tether)
 
 func _reel_strike_due() -> bool:
 	return pending == KEY_R or (rhythm.charging and charging_on_line and branch_target == tether)

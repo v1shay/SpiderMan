@@ -176,7 +176,7 @@ func _manual_branches() -> void:
 func _perfect_dodge() -> void:
 	for hz in [60,120]:
 		var dt: float = 1./hz
-		for scenario in ["live","departure","early","late","distant","cancel","bullet","lost"]:
+		for scenario in ["live","departure","buffered","early","late","distant","cancel","bullet","lost"]:
 			var roof = _link_roof()
 			var who: Partner = roof.targets[0]
 			who.squad = roof.squad
@@ -188,15 +188,19 @@ func _perfect_dodge() -> void:
 			who.strike_age = .39
 			check(is_inf(roof.incoming_melee(who)),"no second warning while evading")
 			var at: Vector3 = roof.SITE+Vector3.UP
-			var time: float = {"early":.04,"late":.16,"live":.05}.get(scenario,.15)
+			var time: float = {"early":.04,"late":.261,"live":.05}.get(scenario,.15)
 			roof.age = time
+			if scenario == "buffered":
+				time = .26
+				roof.age = time
+				_press_r(roof,50)
 			if scenario == "departure": roof.body.position += Vector3.RIGHT*.82
 			if scenario == "distant": who.position.z += 4.
 			who.strike_age = .54-dt*who.actor.speed_scale
 			who.tip = at
 			if scenario == "bullet": roof.hurt("bullet",50,Vector3.FORWARD,at,who)
 			else: who._swing(dt,roof.body.position-who.position)
-			var perfect: bool = scenario in ["live","departure","cancel","lost"]
+			var perfect: bool = scenario in ["live","departure","buffered","cancel","lost"]
 			check(roof.finish.focus == (20 if perfect else 0) and who.structure == (35 if perfect else 60), "evade reward "+scenario)
 			if perfect:
 				check(not roof.perfect_evade(who,at,at,.46,true) and who.struck_player,"consume evade once")
@@ -207,7 +211,7 @@ func _perfect_dodge() -> void:
 			for tick in hz*2:
 				roof._physics_process(dt)
 				if who.hits: break
-			if scenario in ["live","departure"]:
+			if scenario in ["live","departure","buffered"]:
 				check(who.hits == 1 and roof.victim == who and roof.move in ["Slip counter","Pivot counter"] and who.last_contact.move == roof.move,"automatic swept return "+scenario)
 			else: check(who.hits == 0,"no free return "+scenario)
 			roof.free()
@@ -219,8 +223,8 @@ func _impact_clock() -> void:
 		var elapsed := 0.
 		for tick in hz:
 			elapsed += clock.tick(1./hz)
-			if tick+1 == hz/10: check(is_equal_approx(clock.scale,.55),"slow plateau")
-		check(absf(elapsed-.901) < .001 and clock.scale == 1. and not clock.trigger(),"real-time recovery and cooldown")
+			if tick+1 == hz/10: check(is_equal_approx(clock.scale,.32),"slow plateau")
+		check(absf(elapsed-.66) < .001 and clock.scale == 1. and not clock.trigger(),"real-time recovery and cooldown")
 		for tick in roundi(1.5*hz)+1: clock.tick(1./hz)
 		check(clock.trigger(),"cooldown expires")
 
@@ -277,13 +281,13 @@ func _manual_priority() -> void:
 func _air_exchange() -> void:
 	var roof = _link_roof()
 	var who: Partner = roof.targets[0]
-	roof.rotation_bank.pick("up",0,["Cross jab"],[])
+	check(not roof.rotation_bank.buckets.has("up0"), "first W strike needs no previous draws")
 	_press_r(roof,60,KEY_W)
 	for tick in 60:
 		roof._physics_process(DT)
 		if who.hits: break
 	check(who.velocity.y > 0. and roof.body.grounded, "uppercut launches opponent alone")
-	roof.combat_time += .551
+	roof.combat_time += .721
 	check(not roof.try_follow_launch(),"pursuit expired")
 	roof.combat_time -= .001
 	check(roof.try_follow_launch() and not roof.body.grounded and roof.body.velocity.y > 0.,"voluntary pursuit inclusive")
@@ -360,7 +364,7 @@ func _earned_finish() -> void:
 	check(finish.offer(who) == "" and who.broken > 0.,"break alone")
 	finish.step(2.5)
 	finish.reward(who,true,true,false,8.,5)
-	check(finish.focus == 20 and who.structure == 55,"break restores and each earning channel counts")
+	check(finish.focus == 40 and who.structure == 55,"break restores and each earning channel counts")
 	finish.focus = 50
 	check(finish.offer(who) == "","focus alone")
 	_tap(arena,KEY_Q)
@@ -396,6 +400,25 @@ func _earned_finish() -> void:
 		roof.free()
 
 func _finish_contact() -> void:
+	# No preloaded resources. Alternating quick and medium strikes should
+	# earn the break before an ordinary opponent runs out of health.
+	var fight = _link_roof()
+	var enemy: Partner = fight.targets[0]
+	enemy.disarm()
+	var reached := false
+	for ms in [60,180,60,180]:
+		var turn: int = fight.rotation_bank.turn
+		_press_r(fight,ms)
+		for tick in 150:
+			fight._physics_process(DT)
+			if fight.place == "finish": reached = true
+			if reached or (fight.rotation_bank.turn > turn and fight.contact and fight.beat+1 == Moves.hit_count(fight.move)): break
+	for tick in 180:
+		fight._physics_process(DT)
+		if fight.place == "finish": reached = true
+		if enemy.dead: break
+	check(reached and enemy.dead and fight.finish.focus < 50,"varied R earns and confirms an automatic finish from zero")
+	fight.free()
 	for scenario in ["automatic","interrupt player","interrupt target","steer","quick tap"]:
 		var roof = _link_roof()
 		var target: Partner = roof.targets[0]

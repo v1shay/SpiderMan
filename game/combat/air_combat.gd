@@ -39,6 +39,7 @@ static func rebound(place: String, velocity: Vector3, forward: Vector3) -> Vecto
 			velocity.y = maxf(velocity.y, 4.5)
 	return velocity
 
+var partner: Node
 var launch_target: Node
 var expires := -INF
 var direction := 0
@@ -50,7 +51,28 @@ func release() -> void:
 	if is_instance_valid(grip): grip.end_grip()
 	grip = null
 
+func pursue(who: Node, body: Node) -> void:
+	partner = who
+	# Keep the target up for the approach. The player still has to hit it.
+	who.velocity.y = clampf(who.velocity.y, 2.8, 4.)
+	who.air_hold = .78
+	body.combat_float = .78
+	var height: float = who.global_position.y - body.global_position.y
+	body.velocity.y = clampf(who.velocity.y + (height-.45)*2., 3., body.velocity.y)
+
+func chasing(who: Node, body: Node) -> bool:
+	return (is_instance_valid(who) and who == partner and not who.dead and who.downed()
+		and not body.grounded and body.anchor.is_empty() and not who.is_on_floor()
+		and who.global_position.distance_squared_to(body.global_position) <= 16.)
+
+func lift(who: Node, body: Node) -> void:
+	who.air_hold = .68
+	who.velocity.y = 3.3
+	body.combat_float = .68
+	body.velocity.y = clampf(3.3 + (who.global_position.y-body.global_position.y-.45)*2., 1.5, 4.5)
+
 func clear() -> void:
+	partner = null
 	launch_target = null
 	expires = -INF
 	release()

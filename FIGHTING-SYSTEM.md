@@ -13,9 +13,9 @@ This guide covers the playable hero and Henry squad on `feature/rooftop-combat-r
 | Hold Q or left mouse, then release | Swing and let go. |
 | Perfect directional dodge | Automatically counter the same attacker if still in reach. |
 | Strike a nearby opponent with broken structure and 50 Focus | Automatically attempt a contextual finisher. |
-| Space | Jump, or follow a launch within 550 ms. Press again in free flight for Arm Dash when ready. |
+| Space | Jump, or follow a launch within 720 ms. Press again in free flight for Arm Dash when ready. |
 | R down, then release | Choose power by elapsed time. Includes kicks, automatic wrist webs and linked Full attacks. Watch the label and charge ring under the reticle. |
-| W, A, D or S then R | Press the direction within 250 ms before R while facing an opponent. The direction is remembered through the charge. In the air W and S select rise and dive. On a light line A/D throw and S slams. |
+| W, A, D or S then R | Hold W or press a direction within 250 ms before R while facing an opponent. The direction is remembered through the charge. In the air W and S select rise and dive. On a light line A/D throw and S slams. |
 | W W, A A, S S or D D | Press, release and press the same direction again within 250 ms to dodge. |
 | Tap T | Fire from the extended wrist. Tap again to grapple. Gold WEBBED means one bonus remains. Aqua means it was spent. |
 | Hold T over a highlighted object or rifle | Pull after 220 ms. Release toward your current aim. |
@@ -46,10 +46,10 @@ A fresh body hit deals **42** damage with 12 m/s horizontal push and 3 m/s lift 
 
 | Release after | Tier | Stamina | Base damage | Speed | Min. recovery | Neutral ground sources |
 |---|---|---:|---|---|---|---:|
-| 0–119 ms | Light | 5 | 9–12 | 1.017× | 180 ms | 21 |
-| 120–299 ms | Medium | 10 | 17–24 | 0.945× | 240 ms | 17 |
-| 300–499 ms | Heavy | 18 | 32–49 | 0.90× | 320 ms | 16 |
-| 500 ms and up | Full | 18 | 125% of opener base across the route | 0.855× opener | 380 ms | Linked |
+| 0–119 ms | Light | 5 | 9–12 | 0.8814× | 180 ms | 21 |
+| 120–299 ms | Medium | 10 | 17–24 | 0.819× | 240 ms | 17 |
+| 300–499 ms | Heavy | 18 | 32–49 | 0.78× | 320 ms | 16 |
+| 500 ms and up | Full | 18 | 125% of opener base across the route | 0.741× opener | 380 ms | Linked |
 
 Power rises within medium and heavy, and stops increasing at 500 ms. Each move has a weight from 12 to 32. That weight sets its position within the tier's damage range. The stamina meter holds 100, starts refilling after 550 ms and recovers 25 per second. A miss still costs stamina. Insufficient stamina flashes LOW STAMINA. Web shots, dodges, traversal and Barrage use no melee stamina.
 
@@ -72,7 +72,7 @@ The ordinary pool contains **84 named moves from 75 body motions**. Seventeen mo
 
 Each suit caches contact limbs, reach, timing, start and end poses, limb speeds, planted feet, displacement and hip rotation from the existing fitted clips. The first contact must fit the situation. Floor requirements, an occupied swing hand, projected height, approach, lunge clearance and sight can remove a candidate. Among unused compatible sources, linked attacks favor the requested branch, then match the planted foot, direction of travel and limb positions. Recent history breaks ties. It can rotate through alternate cuts. Every actual hit still requires a live sweep.
 
-Close (through 1.75 m), mid (through 2.7 m) and far share standing rotation. Ground W favors rising attacks, A/D pick sides and S favors displacement. The controller predicts whether a falling opponent will still be high, catchable or down. When a requested direction has no legal move, it can use another suitable strike in the same tier.
+Close (through 1.75 m), mid (through 2.7 m) and far share standing rotation. Ground W requests a fitted launcher below Full, A/D pick sides and S favors displacement. The controller predicts whether a falling opponent will still be high, catchable or down. When a requested direction has no legal move, it can use another suitable strike in the same tier.
 
 ### Automatic melee webs
 
@@ -90,7 +90,7 @@ Three original attacks supplement the ordinary rotation. **Silk hook** uses the 
 
 ### Aerial and line attacks
 
-A grounded launch leaves the hero on the deck. Within 550 ms press Space to follow a visible opponent in reach if the capsule has clearance. Space in free flight still uses Arm Dash. A damaging aerial beat reduces gravity to 45% for 180 ms. Another beat refreshes that window. On descent R can catch a light opponent by hand. A/D redirect, S drives down and neutral throws forward. A real floor hit can produce one 4 m/s bounce. A physical throw into another opponent staggers them once without extra remote damage.
+At close range, hold W and tap R to launch a standing opponent. The hero stays on the deck. Within 720 ms press Space to follow a visible opponent in reach if the capsule has clearance. Space in free flight still uses Arm Dash. A Space follow-up softens gravity for both fighters for 780 ms. Neutral R taps keep the same opponent in reach and refresh the lift for 680 ms on a clean hit. Ordinary airborne hits ease player gravity for 180 ms. On descent, hold R for Medium to catch a light enemy by hand. A tap also catches outside the Space follow-up. A/D redirect, S drives down and neutral throws forward. A real floor hit can produce one 4 m/s bounce. A physical throw into another opponent staggers them once without extra remote damage.
 
 | Situation | Input | Fresh contact on a light opponent |
 |---|---|---|
@@ -141,17 +141,17 @@ The [move table](game/combat/moves.gd) stores first contacts in `TAKES` and addi
 
 ## T while moving
 
-Aim at a highlighted rock, crate, loose prop or weapon within 12 m. Hold T for 220 ms to commit a wrist to the pull. Aim at the weapon itself to disarm a rifleman. Release to lock the throw direction, even during the pull. The gather takes about 444 ms. The object leaves the wrist 296 ms into the throw, followed by about 370 ms of follow-through. A blocked or missed throw cannot deal remote damage. F retains ordinary carry control.
+A small aqua T marks nearby loose objects. Aim at a highlighted rock, crate, loose prop or weapon within 12 m. Hold T for 220 ms to commit a wrist to the pull. Aim at the weapon itself to disarm a rifleman. Release to lock the throw direction, even during the pull. The gather takes about 513 ms. The object leaves the wrist 342 ms into the throw, followed by about 427 ms of follow-through. A blocked or missed throw cannot deal remote damage. F retains ordinary carry control.
 
-The dot sits at 50% across and 45% down the screen. The selected name and dot turn aqua. Direct aim wins, with a little preference for keeping the previous target on near ties. Moving fast widens the acceptable miss distance up to a speed of 24 m/s. Hard has a narrower assist. Above 10.8 m/s a 150 ms grace period keeps a recently highlighted, visible target selectable during a fast pass. A fresh selection takes priority. Targets must be visible and within 34 m.
+The dot sits at 50% across and 45% down the screen. The selected name and dot turn aqua. Direct aim wins, with a little preference for keeping the previous target on near ties. Moving fast widens the acceptable miss distance up to a speed of 24 m/s. Both difficulty levels allow 35% more reticle error than the prior build. Hard retains a narrower assist. Above 10.8 m/s a 200 ms grace period keeps a recently highlighted, visible target selectable during a fast pass. A fresh selection takes priority. Targets must be visible and within 46 m.
 
-Press T while the target is highlighted. The shot remembers that opponent and the body part under the dot, falling back to the chest when assist selected the target. During windup and flight it follows that part. A tap leaves the wrist at its actual launch position, so moving the camera or hero afterward does not drag the shot into another lane. A closer body can intercept it and geometry can stop it. An unaimed miss follows the original camera ray. Flight uses 125 m/s, clamped to 30–350 ms, with 650 ms between releases.
+Press T while the target is highlighted. The shot remembers that opponent and the body part under the dot, falling back to the chest when assist selected the target. During windup and flight it follows that part. A tap leaves the wrist at its actual launch position, so moving the camera or hero afterward does not drag the shot into another lane. A closer body can intercept it and geometry can stop it. An unaimed miss follows the original camera ray. Flight uses 125 m/s, clamped to 30–384 ms, with 650 ms between releases.
 
 On impact T deals 5 base damage scaled by zone, interrupts the opponent and leaves a five-second mark on the near surface of the struck bone capsule. The web expands and settles with that part. The first damaging R contact or Arm Dash spends its +18 bonus. The mark can remain visible after the bonus is spent.
 
 - Tap for less than 220 ms within 3 m for a 6 m/s flat push away from your position at wrist release. Distance is measured in 3D to the actual opponent at impact. A longer hold or a more distant shot pushes at 5 m/s along the horizontal shot direction. Heavies take half and restrained opponents stay put.
 - If the shot lands before key-up, the game can adjust the push on release, including during hitstop. This adds no second hit or mark. Committing to the reel takes priority.
-- A second T in flight queues one reel. A tapped shot leaves a 1.6-second chance to reconnect to the actual marked target, including during shot cooldown. A held shot keeps **WEB LINE**. The 1.6-second timer starts once the shot has attached and you have released T. Cover, a break beyond 36 m, expiry, a dodge or interruption can cut it.
+- A second T in flight queues one reel. A tapped shot leaves a 1.6-second chance to reconnect to the actual marked target, including during shot cooldown. A held shot keeps **WEB LINE**. The 1.6-second timer starts once the shot has attached and you have released T. Cover, a break beyond 48 m, expiry, a dodge or interruption can cut it.
 - T again pulls a light enemy toward you at up to 26 m/s. A heavy pulls you toward him at up to 27 m/s. A plain reel stuns on arrival. R on a line waits for striking distance, then uses the [selected follow-up](#aerial-and-line-attacks).
 - Ground shots use Twip. Falling shots reflect it. Rising casts use `venom_zip_cast_quick` from the prepared WireAttack motion. High targets use `zip_cast_over`. Those special casts release at 84% of their clip and use the farther-reaching wrist. Yank draws the arm back.
 
@@ -159,13 +159,13 @@ On impact T deals 5 base damage scaled by zone, interrupts the opponent and leav
 
 ## Dodging and Web Barrage
 
-Watch the fading cue at the attacker. A melee sweep through your current or departure position at 50–150 ms into a dodge earns one perfect evade. At the planted exit, Slip counter or Pivot counter follows automatically if the same attacker is still reachable. Cover, a lost target or a new command can prevent the counter. Bullets grant no counter. During a surviving get-up, R in the final 200 ms can sweep an approaching opponent. Dodge into a wall to rebound toward an exposed opponent within 6 m.
+Watch the fading cue at the attacker. A melee sweep through your current or departure position at 50–260 ms into a dodge earns one perfect evade. At the planted exit, Slip counter or Pivot counter follows automatically if the same attacker is still reachable. A queued R lets the counter land first. Cover or a lost target can prevent it. Bullets grant no counter. During a surviving get-up, R in the final 200 ms can sweep an approaching opponent. Dodge into a wall to rebound toward an exposed opponent within 6 m.
 
-**Focus and finishers.** A perfect dodge earns 20 Focus. A precise link earns 10, a changed direction or tier after a clean hit earns 5, and a clean approach at 8 m/s earns 5. Focus caps at 100. Only the manual action earns credit. Structure starts at 60 or 90 for a heavy. Light, Medium, Heavy and Full reduce it by 5, 10, 20 and 20. A perfect dodge removes 25. Broken structure lasts 2.5 seconds.
+**Focus and finishers.** A perfect dodge earns 20 Focus. A precise link earns 15, a changed direction or tier after a clean hit earns 20, and a clean approach at 8 m/s earns 5. Focus caps at 100. Only the manual action earns credit. Structure starts at 60 or 90 for a heavy. Light, Medium, Heavy and Full reduce it by 12, 18, 28 and 28. A perfect dodge removes 25. Broken structure lasts 2.5 seconds.
 
-A confirmed final strike can automatically reserve its victim once per structure break. The victim must remain visible and within 2.5 m, and you need 50 Focus. A deliberate change of target, movement away or a new charge can cancel the attempt. Context favors wall restraint, air smash, disarm, collision, reversal, guard break or takedown. Heavy opponents need two contacts. Only the last confirmed hit spends Focus. Q and left mouse always retain swing control.
+A confirmed final strike can automatically reserve its victim once per structure break. The victim must remain visible and within 2.5 m, and you need 50 Focus. Changing targets, steering away or using another action can cancel the attempt. An R charge against the same opponent yields to the finisher. Context favors wall restraint, air smash, disarm, collision, reversal, guard break or takedown. Heavy opponents need two contacts. Only the last confirmed hit spends Focus. Q and left mouse always retain swing control.
 
-**Cinematic timing.** Combat plays at 90% of the previous rate. Perfect dodges, qualifying Heavy or Full impacts, hard object hits and confirmed finishes share a 2.5-second cooldown. Combat eases to 55% speed over 50 ms, holds for 140 ms and returns over 110 ms. Finishers add a 0.15 m camera push. City simulation and key thresholds keep their usual clocks.
+**Cinematic timing.** Combat uses a 0.78× base rate before tier adjustments. Perfect dodges, clean Heavy or Full impacts, launches, structure breaks, hard object hits and confirmed finishes share a 2.5-second cooldown. Combat eases to 32% speed over 60 ms, holds for 380 ms and returns over 180 ms. Finishers add a 0.15 m camera push. City simulation and key thresholds keep their usual clocks.
 
 **Reactions.** The [reaction map](game/combat/reactions.gd) selects fitted responses by the actual attack, beat and recipient in both directions. A third fighter can break a paired action by hitting either participant. The new injury then takes priority. The [source audit](tools/combat/reaction_pairs.json) distinguishes these local responses from unverified Studio candidates.
 
@@ -173,7 +173,7 @@ A single direction still moves. A second press on the ground starts a camera-rel
 
 Paths below start in the [CDN release](https://github.com/v1shay/spiderCDN/releases/tag/animations-v2) under `Animations/`. Row numbers match its `Catalog.csv`. Low spin and Side spring play reflected.
 
-| Keys | Move | Row | Source file | Frames at 30 Hz | Duration before 0.90× | Travel |
+| Keys | Move | Row | Source file | Frames at 30 Hz | Duration before 0.78× | Travel |
 |---|---|---:|---|---:|---:|---:|
 | W W | Dive roll | 6087 | `Mixamo/FBX/action_adventure_pack/falling_to_roll_bc002eda.fbx` | 1–44 | 0.61 s | 3.2 m |
 | W W | Twist flip | 6312 | `Mixamo/FBX/individual_clips/front_twist_flip_191f8a08.fbx` | 10–60 | 0.73 s | 3.6 m |
@@ -184,7 +184,7 @@ Paths below start in the [CDN release](https://github.com/v1shay/spiderCDN/relea
 | D D | Side spring | 6186 | `Mixamo/FBX/capoeira_pack/macaco_side_1f323ae3.fbx` | 32–83 | 0.67 s | 3.0 m |
 | D D | Duck under | 6176 | `Mixamo/FBX/capoeira_pack/esquiva_4_dae385ae.fbx` | 17–62 | 0.54 s | 2.5 m |
 
-U plays **Barrage** for about 1.94 seconds and starts a 30-second cooldown. Six pulses begin at about 178 ms, 278 ms apart. Each hits every exposed enemy within 8 m for 8 damage, up to 48 per enemy. Eight visible strands fan out from the wrists. A surviving enemy hit during the spin must still be visible and in range at the end to be wrapped for two seconds. Wrapped targets take damage without being pushed. Web Barrage is the only playable ultimate.
+U plays **Barrage** for about 2.24 seconds and starts a 30-second cooldown. Six pulses begin at about 205 ms, 321 ms apart. Each hits every exposed enemy within 8 m for 8 damage, up to 48 per enemy. Eight visible strands fan out from the wrists. A surviving enemy hit during the spin must still be visible and in range at the end to be wrapped for two seconds. Wrapped targets take damage without being pushed. Web Barrage is the only playable ultimate.
 
 ## Hero animation list
 
@@ -285,7 +285,7 @@ The default crew has two enemies. At three, a brawler and a heavy enforcer start
 
 **Rifle.** The raise lasts about 500 ms. Aim tracks predicted movement for at least 950 ms on Easy or 550 ms on Hard. The red beam then locks for 420 or 300 ms respectively. Change course after lock or time a dodge. Spider-Sense tracks rifle danger. Bullets travel at 90 m/s for up to 700 ms, testing city cover and the moving player capsule. Four rounds lead to a 2.9 s reload. A bullet costs 50 health.
 
-**Melee.** At 1.05 m or closer Henry picks Elbow, Headbutt, Gut hook or Haymaker. Through 1.60 m he picks Haymaker, Gut hook, Jab or Rifle butt. Through 2.15 m he picks Front kick or Rifle butt. He avoids immediate repeats. He stops turning for the final 42% of windup, then sweeps the named joint or rifle stock from 60 ms before to 120 ms after the contact time. A strike can land once. Hard uses 90% playback speed and 250–700 ms cooldowns. Easy uses 79.2% speed and 600–1,200 ms cooldowns. A successful jab shortens the next wait to 50 ms.
+**Melee.** At 1.05 m or closer Henry picks Elbow, Headbutt, Gut hook or Haymaker. Through 1.60 m he picks Haymaker, Gut hook, Jab or Rifle butt. Through 2.15 m he picks Front kick or Rifle butt. He avoids immediate repeats. He stops turning for the final 42% of windup, then sweeps the named joint or rifle stock from 60 ms before to 120 ms after the contact time. A strike can land once. Hard uses 78% playback speed and 250–700 ms cooldowns. Easy uses 68.64% speed and 600–1,200 ms cooldowns. A successful jab shortens the next wait to 50 ms.
 
 **Hero survival.** You start with 100 health and recover 12 per second after five quiet seconds. A first bullet caps recovery at 50 until the crew is cleared. A second bullet ends the run. Light and heavy flinches interrupt the current action. A gunshot knocks you down, then Kip up restores control on the ground. In the air you can recover and catch yourself with a swing or another traversal action. A post-shot landing after a drop exceeding 10 m is fatal if you have not caught yourself. The HUD warns you after you fall below the roof. Post-reaction protection lasts 250 ms after flinch, 800 ms after an airborne recovery or 1.1 s after getting up. Death restarts the fight after 2.6 s.
 
