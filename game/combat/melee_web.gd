@@ -51,6 +51,7 @@ var _angle := 0.
 var _side := 1.
 var _windup := ""
 var _landed := false
+var _paired := false
 var _slot := 0
 var _plain := 0
 var _owed := 0
@@ -172,6 +173,7 @@ func clear() -> void:
 	_attached = false
 	_released = false
 	_landed = false
+	_paired = false
 	_time = 0.
 	_distance = 0.
 	_angle = 0.
@@ -407,6 +409,7 @@ func _reel(dt: float) -> void:
 	_distance += travel
 
 func _pair(dt: float) -> void:
+	if _paired: return
 	var gap: Vector3 = (_other.global_position-target.global_position).slide(Vector3.UP)
 	if not _arena.squad.sight(target.chest(),_other.chest()):
 		clear()
@@ -422,7 +425,9 @@ func _pair(dt: float) -> void:
 	var environment = _arena.get("environment")
 	if environment and environment.has_method("pair_contact"):
 		environment.pair_contact(target,_other,_action)
-	clear()
+	# Keep both wrist strands until the impact or miss window. The bodies
+	# have already met and must never be pulled a second time.
+	_paired = true
 
 func _orbit(dt: float) -> void:
 	if not _waiting: return

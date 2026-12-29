@@ -9,6 +9,8 @@ func run() -> void:
 	_two_taps()
 	_manual_branches()
 	_manual_priority()
+	_charged_reels()
+	_follow_through()
 	_guard_contact()
 	_recovery_counter()
 	_air_exchange()
@@ -346,7 +348,8 @@ func _earned_finish() -> void:
 		if scenario == "heavy": target.set_heavy(true)
 		target.disarm()
 		for i in 4: roof.finish.reward(target,false,false,true,0.,25)
-		check(roof.finish.focus == 80 and roof.finish.offer(target) != "","earned prompt "+scenario)
+		if scenario == "normal": roof.health.grace = .25
+		check(roof.finish.candidate() == target and roof.finish.focus == 80 and roof.finish.offer(target) != "","earned prompt "+scenario)
 		_key(roof,KEY_H,true)
 		_key(roof,KEY_Q,true)
 		check(roof.body.claims == 1 and roof.finish.target == target,"finisher claims one Q")
@@ -423,3 +426,92 @@ func _environment_actions() -> void:
 	_key(roof,KEY_H,true)
 	check(roof.move == "Barrage" and not roof.guard.active,"Barrage excludes parry")
 	roof.free()
+
+func _charged_reels() -> void:
+	for heavy in [false,true]:
+		for ms in [180,500]:
+			var roof = _link_roof()
+			var who: Partner = roof.targets[0]
+			who.set_heavy(heavy)
+			roof.focus = who
+			_tap(roof,KEY_T)
+			_tap(roof,KEY_T)
+			for tick in 40:
+				roof._physics_process(DT)
+				if roof.move == "Yank": break
+			_key(roof,KEY_R,true)
+			if not heavy: who.stun(.9)
+			for tick in ceili(ms*.06): roof._step_web(DT)
+			check(roof.tether == who and roof.web == roof.Web.PULLING,"reel holds through charge %d"%ms)
+			roof.rhythm.pressed_at -= ms
+			_key(roof,KEY_R,false)
+			for tick in 10:
+				roof._physics_process(DT)
+				if roof.victim: break
+			check(roof.victim == who and roof.move == "Reel catch" and roof.manual_branch == "reel_strike","T T held R retains the target")
+			roof.free()
+	for fail in ["miss","bound"]:
+		var roof = _link_roof()
+		var who: Partner = roof.targets[0]
+		roof.focus = who
+		_tap(roof,KEY_T)
+		for tick in 40:
+			roof._physics_process(DT)
+			if roof.web == roof.Web.FLYING: break
+		_key(roof,KEY_R,true)
+		if fail == "miss":
+			who.position += Vector3.RIGHT*3.
+			roof.cast_point = roof.launch_point+Vector3.UP*3.
+		else: who.bound = 1.
+		roof._strike_web()
+		if fail == "miss": check(not who.hits,"the wrist ray actually missed")
+		_key(roof,KEY_R,false)
+		check(not roof.pending and not roof.rhythm.charging and roof.rhythm.stamina == 100., "failed cast discards held R "+fail)
+		roof.free()
+	var arena = _link_roof()
+	arena.inputs.push(KEY_R,0,0.)
+	arena.inputs.push(KEY_R,0,0.)
+	arena.focus = arena.targets[0]
+	_tap(arena,KEY_T)
+	for tick in 30:
+		arena._physics_process(DT)
+		if arena.sweep_target: break
+	check(arena.sweep_target != null,"earned sweep pending during freeze")
+	_press_r(arena,180)
+	for tick in 14: arena._physics_process(DT)
+	check(arena.move != "Sweep" and not arena.sweep_target and arena.rhythm.stamina == 90., "a fresh R overrides an unstarted sweep")
+	arena.free()
+
+func _follow_through() -> void:
+	var roof = _link_roof()
+	var who: Partner = roof.targets[0]
+	_press_r(roof,60)
+	for i in 55:
+		roof._physics_process(DT)
+		if roof.sequence.count: break
+	check(roof.sequence.count == 1,"first strike credit")
+	_key(roof,KEY_H,true)
+	roof.hurt("heavy",10,Vector3.FORWARD,who.chest(),who)
+	_key(roof,KEY_H,false)
+	_press_r(roof,60)
+	for i in 55:
+		roof._physics_process(DT)
+		if roof.sequence.automatic: break
+	check(roof.sequence.automatic,"a parry counter can earn the second clean contact")
+	roof.free()
+	var arena = _link_roof()
+	arena.targets[0].position = arena.SITE+Vector3.BACK
+	arena.focus = arena.targets[0]
+	_add_partner(arena,arena.SITE+Vector3.RIGHT*2.5)
+	arena.body._move_intent = Vector3.RIGHT
+	check(arena._link_opponent(arena.targets[0]) == arena.targets[1],"steering outranks a nearer reticle target")
+	arena.free()
+	var seq = preload("res://combat/sequence.gd").new()
+	var target := Partner.new()
+	target.state = "fall"
+	seq.begin(2,"close",target,0.)
+	seq.current = "Palm slam"
+	seq.count = 1
+	seq.confirm(target,true,true,true)
+	check(seq.next_step("down",target) == "Floor press","low extension fits a clean knockdown")
+	target.free()

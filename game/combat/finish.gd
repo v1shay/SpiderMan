@@ -86,8 +86,8 @@ func offer(who: Node) -> String:
 	return "Guard break" if who.heavy else "Takedown"
 
 func candidate() -> Node:
-	if focus < 50 or target or arena.health.busy() or arena.guard.locked > 0.: return null
-	if arena.move == "Barrage" or arena.body.combat_dodging or not arena.body.anchor.is_empty() or not arena._can_attack(): return null
+	if focus < 50 or target or not arena.can_guard() or arena.guard.locked > 0.: return null
+	if not arena.body.anchor.is_empty() or not arena._can_attack(): return null
 	if _near(arena.focus): return arena.focus
 	for who in arena.targets:
 		if _near(who): return who

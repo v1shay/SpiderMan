@@ -119,8 +119,14 @@ func confirm(who: Node, clean: bool, precise: bool, varied: bool) -> void:
 
 func next_step(place: String, who: Node) -> String:
 	if not confirmed or remaining.is_empty() or not who or who.dead: return ""
-	var requirement: String = remaining[0][1]
 	var low: bool = who.downed()
+	# An earned extension can adapt to a knockdown before spending its
+	# first beat. A committed Full must retain its authored requirements.
+	if not budget and low and remaining[0][1] == "stand":
+		var family := "juggle" if place in ["juggle","catch"] else "down"
+		remaining = _pick(Links.routes(family,""))
+		if remaining[0][0] == current: remaining.pop_front()
+	var requirement: String = remaining[0][1]
 	if (requirement == "stand" and low) or (requirement == "down" and not low) or (
 			requirement == "air" and (not low or place not in ["juggle","catch","below","swing"])):
 		return ""

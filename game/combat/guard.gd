@@ -7,6 +7,7 @@ var age := 0.
 var blocks := 0
 var locked := 0.
 var counter_left := 0.
+var credit_at := -INF
 var attacker: Node
 var parried := false
 
@@ -52,6 +53,7 @@ func counter_target() -> Node:
 
 func reset() -> void:
 	release()
+	credit_at = -INF
 	attacker = null
 	counter_left = 0.
 	locked = 0.

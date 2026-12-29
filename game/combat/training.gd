@@ -473,9 +473,10 @@ func handle(event: InputEvent) -> void:
 				_snapshot_web()
 				_queue(KEY_T, now)
 		KEY_H:
-			if not guard.held and health.open() and not body.combat_dodging and move != "Barrage" and pending != KEY_U:
+			if not guard.held and can_guard():
 				guard.press()
 				if guard.active:
+					guard.credit_at = sequence.last_hit if sequence.count else -INF
 					interrupt_sequence("guard")
 					stance = false
 					forward = body.facing
@@ -498,16 +499,20 @@ func handle(event: InputEvent) -> void:
 				counter_move = "Turning palm"
 				guard.attacker = null
 			guard.release()
+			sweep_target = null
 			rhythm.charging = true
 			rhythm.pressed_at = now
 			branch = last_direction if now - last_press <= FRESH_MS else 0
 			# A held web identifies its own target beyond melee range.
 			branch_target = direction_target if branch and direction_target else _front_target()
-			charging_on_line = tether != null
+			charging_on_line = tether != null or pending == KEY_T or web == Web.FLYING or (move == "Twip" and not contact)
 			if tether: branch_target = tether
 			last_press = -1000
 		_: return
 	host.get_viewport().set_input_as_handled()
+
+func can_guard() -> bool:
+	return not health.busy() and not body.combat_dodging and move != "Barrage" and pending != KEY_U
 
 func _start_finish() -> bool:
 	var who := finish.candidate()
@@ -630,7 +635,7 @@ func _break_line() -> void:
 	inputs.clear()
 	tap_target = null
 	reel_queued = false
-	if rhythm.charging and charging_on_line and branch_target == tether:
+	if rhythm.charging and charging_on_line:
 		rhythm.charging = false
 		branch_target = null
 	if pending == KEY_R and (web == Web.LINE or move == "Yank" or _committed_line()): pending = 0
@@ -1307,6 +1312,9 @@ func _request() -> void:
 		air.direction = queued_direction
 		explicit = "Reel catch"
 	var countered := counter_move != ""
+	if counter_move == "Turning palm" and combat_time-guard.credit_at <= LINK_TIME and level < 3:
+		sequence.count = 1
+		guard.credit_at = -INF
 	if countered:
 		explicit = counter_move
 		counter_move = ""
@@ -1349,20 +1357,33 @@ func _request() -> void:
 		sequence.remaining = follow.slice(1)
 	_play_strike(delta, linked, on_line)
 
-func _continue_sequence() -> void:
-	var who: Target = sequence.target
-	var aim: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
+func _link_opponent(current: Target) -> Target:
+	var reach := 3.4 if easy else 2.8
 	var steer: Vector3 = body._move_intent.slide(Vector3.UP)
-	if steer.length_squared() <= .02 and focus and focus != who and not focus.dead:
-		var facing: Vector3 = (focus.global_position-body.global_position).slide(Vector3.UP)
-		if facing.length() < (3.4 if easy else 2.8) and aim.dot(facing.normalized()) >= .85 and _clear_to(focus): who = focus
 	if steer.length_squared() > .02:
-		queued_target = null
-		queued_direction = 0
-		queued_aim = aim
-		var other := _melee_target()
-		if other and steer.normalized().dot((other.global_position-body.global_position).normalized()) > .55:
-			who = other
+		var best := INF
+		var chosen: Target
+		for other in targets:
+			if other.dead: continue
+			var delta: Vector3 = other.global_position-body.global_position
+			var flat := delta.slide(Vector3.UP)
+			var alignment := steer.normalized().dot(flat.normalized())
+			if alignment < .55 or flat.length() > reach or absf(delta.y) > 2.6: continue
+			var score := flat.length()-alignment*2.
+			if score < best and _clear_to(other):
+				best = score
+				chosen = other
+		if chosen: return chosen
+	if focus and focus != current and not focus.dead:
+		var delta: Vector3 = focus.global_position-body.global_position
+		var flat := delta.slide(Vector3.UP)
+		var aim: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
+		if flat.length() <= reach and absf(delta.y) <= 2.6 and aim.dot(flat.normalized()) >= .85 and _clear_to(focus):
+			return focus
+	return current
+
+func _continue_sequence() -> void:
+	var who := _link_opponent(sequence.target)
 	if not is_instance_valid(who) or who.dead or who not in targets or not _clear_to(who):
 		sequence.clear()
 		return
@@ -1756,6 +1777,15 @@ func _start_sweep() -> void:
 	rotation_bank.record_external(move)
 	_play_strike(delta,true,false)
 
+func _failed_shot() -> void:
+	inputs.clear()
+	reel_queued = false
+	strike_after_cast = false
+	if pending == KEY_R: pending = 0
+	if rhythm.charging and charging_on_line:
+		rhythm.charging = false
+		branch_target = null
+
 ## The shot has arrived. Test the path it flew against every hitbox.
 func _strike_web() -> void:
 	var from := launch_point
@@ -1775,10 +1805,9 @@ func _strike_web() -> void:
 		part = met
 		shot_end = Hitbox.point
 	cast_target = found
+	if rhythm.charging and charging_on_line: branch_target = found
 	if not found:
-		inputs.clear()
-		reel_queued = false
-		if pending == KEY_R: pending = 0
+		_failed_shot()
 		return
 	var zone: int = Hitbox.PARTS[part][3]
 	var damage := roundi(5.*Hitbox.SCALE[zone])
@@ -1794,9 +1823,7 @@ func _strike_web() -> void:
 	caption = "TWIP" + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
 	_impact(found, shot_end, .05, .15)
 	if found.dead or found.bound > 0.:
-		inputs.clear()
-		reel_queued = false
-		if pending == KEY_R: pending = 0
+		_failed_shot()
 	elif tap:
 		_remember_tap(found)
 	else:
@@ -1839,6 +1866,9 @@ func _valid_tether() -> bool:
 		if not tether.heavy and not tether.pulled and tether.state != "stun": return false
 	return tether.global_position.distance_to(body.global_position) <= 36. and _clear_to(tether)
 
+func _reel_strike_due() -> bool:
+	return pending == KEY_R or (rhythm.charging and charging_on_line and branch_target == tether)
+
 func _step_web(dt: float) -> void:
 	if web == Web.NONE: return
 	web_age += dt
@@ -1865,7 +1895,7 @@ func _step_web(dt: float) -> void:
 				# A close pull can arrive stunned before the queued R is read.
 				if move == "Yank" and (tether.state != "stun" or not _in_reel_reach()):
 					_break_line()
-				elif move != "Yank" or pending != KEY_R:
+				elif move != "Yank" or not _reel_strike_due():
 					_let_go()
 		Web.LOOSE:
 			if web_age > .14: _drop_web()
@@ -1878,7 +1908,9 @@ func _reel_self(dt: float) -> void:
 	var delta: Vector3 = tether.global_position - body.global_position
 	var gap := delta.length() - 1.25
 	if gap < .1:
-		if pending == KEY_R: return
+		if _reel_strike_due():
+			body.velocity = Vector3.ZERO
+			return
 		tether.stun(.7)
 		body.velocity = Vector3.ZERO
 		_let_go()
