@@ -6,6 +6,7 @@ const RANGE := 15.
 # Accumulating fixed ticks can land just below a time boundary.
 const TIME_EPSILON := 1e-9
 var state := State.IDLE
+var incoming := Vector3.ZERO
 var guarding_landing := false
 var outward_time := 0.
 var _slow_time := 0.
@@ -14,6 +15,7 @@ var blocked: Callable
 var _line_scale := 1.
 
 func reset() -> void:
+	incoming = Vector3.ZERO
 	state = State.IDLE
 	guarding_landing = false
 	outward_time = 0.
@@ -49,7 +51,8 @@ func release() -> void:
 	if _released == 2: state = State.SPENT
 
 ## Latch only on a successful web attachment, never on cast or alert.
-func attach(pole: bool) -> void:
+func attach(pole: bool, approach := Vector3.ZERO) -> void:
+	incoming = approach
 	_line_scale = 1. if pole else catch_scale()
 	guarding_landing = _line_scale == .20
 	outward_time = 0.
@@ -71,3 +74,7 @@ func steer_exit(dt: float, outward: bool) -> void:
 
 func release_scale() -> float:
 	return 1. if outward_time >= .20-TIME_EPSILON else line_scale()
+
+func attack_velocity(current: Vector3) -> Vector3:
+	if guarding_landing and assisted() and incoming.length_squared() > current.length_squared(): return incoming
+	return current

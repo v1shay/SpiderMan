@@ -1803,7 +1803,7 @@ func _draw_barrage() -> void:
 
 func _aim_strike(delta: Vector3, on_line: bool) -> void:
 	attack_origin = body.global_position
-	approach = body.velocity
+	approach = body.combat_opening.attack_velocity(body.velocity)
 	forward = queued_aim
 	var flat := delta.slide(Vector3.UP).normalized()
 	if victim and not flat.is_zero_approx() and (on_line or flat.dot(forward) > (.3 if easy else .6)):

@@ -213,6 +213,7 @@ var _last_pivot := Vector3.ZERO
 var _has_last_pivot := false
 var _swing_consumed := false
 var combat_dodging := false
+const TrainingRoof = preload("res://combat/training_roof.gd")
 var _combat_floor := -INF
 var _combat_edge := 1.
 var _combat_out := Vector3.ZERO
@@ -1137,6 +1138,8 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 	_move_intent = wish
 
 	if nyc_active:actions.previous=position
+	if dash_age < .96 or flow.wings.active or web_moves.zipping() or web_moves.pulling() or dazed > 0.:
+		combat_opening.guarding_landing = false
 	if combat_opening.assisted() and (combat_opening.guarding_landing or combat_opening.line_scale() == .40):
 		_combat_steer(dt, wish)
 	else:
@@ -1152,6 +1155,7 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 			and anchor.is_empty() and _air_flip_time <= 0. and not grounded and not web_moves.zipping())
 		dash_tick = Vector2(_dash_clock, _dash_clock+dt)
 	for i in 2:
+		if i and flow.draft_time > 0. and TrainingRoof.over_deck(global_position): flow.clear_draft()
 		var from_age := _dash_clock
 		_integrate(slice, wish, sprint)
 		if not grounded and _loop_axis.is_zero_approx():
@@ -1174,6 +1178,7 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 			_solve_rope(slice)
 			if access.active() or wall_run.active:
 				return
+	if flow.draft_time > 0. and TrainingRoof.over_deck(global_position): flow.clear_draft()
 	if not anchor.is_empty():
 		if _loop_axis.is_zero_approx() and _aim_turn_time > 0.0:
 			_arc_heading = Arc.steer(_arc_heading, _course, Vector3.UP, dt * 3.8)
@@ -1574,7 +1579,8 @@ func _survey_drop_height() -> float:
 
 func combat_support(course: Vector3) -> float:
 	if not is_finite(_combat_floor): return INF
-	var start := global_position + horizontal(velocity)*.16
+	var landing := Arc.time_to_ground(maxf(0.,global_position.y-_combat_floor),velocity.y)
+	var start := global_position + horizontal(velocity)*clampf(landing,.10,.32)
 	start.y = _combat_floor
 	var supported := 0.
 	for gap in [1.,2.,4.]:
@@ -1590,7 +1596,9 @@ func _combat_steer(dt: float, wish: Vector3) -> void:
 	if course.is_zero_approx(): course = horizontal(_course).normalized()
 	if course.is_zero_approx(): return
 	var support := combat_support(course)
-	combat_opening.steer_exit(dt, support < 4. and wish.dot(course) > .45)
+	var projected := global_position + wish*4.
+	var beyond := not TrainingRoof.over_deck(Vector3(projected.x,_combat_floor,projected.z))
+	combat_opening.steer_exit(dt, support < 4. and beyond and wish.dot(course) > .45)
 	if support >= 4. or not combat_opening.guarding_landing: return
 	_combat_out = course
 	# Estimate the lip normal from the two diagonal probes. When both
@@ -2035,7 +2043,7 @@ func _solve_rope(dt: float) -> void:
 			rope_length = move_toward(rope_length, maxf(3.1, clear_length), 17.0 * gain * grip * dt)
 	var n := radial / distance
 	var allowed_stretch := lerpf(.48, .018, grip)
-	if _combat_edge < 1. and n.dot(_combat_out) < 0.:
+	if _combat_edge < 1. and n.dot(_combat_out) < 0. and velocity.y >= 0.:
 		# Pay out the outward part of a taut line before positional correction.
 		rope_length = lerpf(rope_length,maxf(rope_length,distance-allowed_stretch),1.-_combat_edge)
 	if distance > rope_length + allowed_stretch:
@@ -2337,7 +2345,7 @@ func catch_web(pick: Dictionary, heading_hint: Vector3 = Vector3.ZERO) -> void:
 	var ground_entry := grounded
 	var running_entry := grounded and horizontal(velocity).length() > 4.6
 	combat_departed.emit("swing")
-	combat_opening.attach(anchor.type == "pole")
+	combat_opening.attach(anchor.type == "pole",velocity)
 	if grounded: _combat_floor = global_position.y
 	if horizontal(velocity).length() >= 12.: combat_opening.guarding_landing = false
 	_combat_edge = combat_opening.edge_factor(combat_support(_course), true) if combat_opening.guarding_landing else 1.
