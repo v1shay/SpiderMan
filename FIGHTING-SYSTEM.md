@@ -1,6 +1,6 @@
 # Rooftop fighting system
 
-This guide covers the playable hero and Henry squad on `feature/rooftop-combat-redesign`. See the [quick guide](COMBAT-MASTERY.md) for a short practice route. To start the game, see [Run locally](README.md#run-locally).
+This guide covers the playable hero and Henry squad on `feature/web-choreography`. See the [quick guide](COMBAT-MASTERY.md) for a short practice route. To start the game, see [Run locally](README.md#run-locally).
 
 [Controls](#controls) · [Opening movement](#opening-movement-and-arm-dash) · [R timing](#r-timing-and-damage) · [Combo inputs](#combos-and-position) · [Moving web shots](#t-while-moving) · [Dodges and ultimate](#dodging-and-web-barrage) · [Hero clips](#hero-animation-list) · [Enemy behavior](#how-henry-fights) · [Henry clips](#henry-animation-list) · [Verification](#verification)
 
@@ -13,7 +13,7 @@ This guide covers the playable hero and Henry squad on `feature/rooftop-combat-r
 | Hold Q or left mouse, then release | Swing and let go. |
 | Perfect directional dodge | Automatically counter the same attacker if still in reach. |
 | Strike a nearby opponent with broken structure and 50 Focus | Automatically attempt a contextual finisher. |
-| Space | Jump, or follow a launch within 720 ms. Press again in free flight for Arm Dash when ready. |
+| Space | Jump, or use the optional 720 ms fallback if a launch could not follow automatically. Press again in free flight for Arm Dash when ready. |
 | R down, then release | Choose power by elapsed time. Includes kicks, automatic wrist webs and linked Full attacks. Watch the label and charge ring under the reticle. |
 | W, A, D or S then R | Hold W or press a direction within 250 ms before R while facing an opponent. The direction is remembered through the charge. In the air W and S select rise and dive. On a light line A/D throw and S slams. |
 | W W, A A, S S or D D | Press, release and press the same direction again within 250 ms to dodge. |
@@ -83,14 +83,18 @@ Automatic casts bow away from the shoulder where there is space. A short-lived p
 - **Chest zip punch and reel kick.** A short pull closes the gap. An aimed grounded zip can reach 12 m. The player moves by collision sweeps up to 27 m/s toward 1.25 m separation. The opener waits for arrival. Hard has a narrower forward lane. T keeps the precise reticle selection.
 - **Web trip and wrist interrupt.** A sweep can snag a moving foot. Catch an attacking wrist during windup to interrupt it. A disarmed opponent loses the rifle, lock and stock attack and can still chase.
 - **Pendulum kick and orbit strike.** A real overhead point within 12 m or an existing swing line supports an arc. A clear lateral path allows an orbit behind a target.
-- **Double pull and twin-line drive.** Two wrists pull separate bodies toward each other or drive a single-contact heavy attack. Only an actual collision staggers the second opponent.
-- **Launch and drag and wall restraint.** Pull a launched opponent downward for a floor bounce or press a standing one into a real wall. Wall contact under tension triggers a two-second restraint.
+- **Double pull and twin-line drive.** Two wrists pull separate bodies toward each other or drive a single-contact heavy attack. A confirmed double pull deals 18 damage to each opponent on collision. A blocked line or interrupted pull gives no collision damage.
+- **Launch and drag and wall restraint.** Pull a launched opponent downward for a floor bounce or press a standing one into a real wall. Wall contact under tension triggers a two-second restraint. A floor or a nearby crate or rock can also anchor a restraint.
+- **Crossing and shoulder pull.** On a close, linked Light or Medium, release movement and tap R. A supported lane lets the hero slide under the lifted target and turn into a palm strike. A further neutral R can reel the target over the shoulder. Against a heavy, the hero takes an outside path into a kick. [WebExchange](game/combat/web_exchange.gd) uses existing slide, cartwheel, spin, catch, throw and strike clips.
+- **Circle throw.** In a group a light opponent can swing around the player. The body and taut line sweep through bystanders, each for 14 damage at most once per swing. Walls, missing support and incoming hits can prevent completion.
 
 Three original attacks supplement the ordinary rotation. **Silk hook** uses the free wrist on a neutral grounded Light. **Web vault** can enter from a neutral Medium above an opponent or during a swing. It can use an overhead anchor or a direct reel. **Sling strike** rotates with Wire drive on compatible left-wrist T–R tethers below Full. The [motion record](game/combat/SOURCES.txt) lists the joints, release frames and sources.
 
 ### Aerial and line attacks
 
-At close range, hold W and tap R to launch a standing opponent. The hero stays on the deck. Within 720 ms press Space to follow a visible opponent in reach if the capsule has clearance. Space in free flight still uses Arm Dash. A Space follow-up softens gravity for both fighters for 780 ms. Neutral R taps keep the same opponent in reach and refresh the lift for 680 ms on a clean hit. Ordinary airborne hits ease player gravity for 180 ms. On descent, hold R for Medium to catch a light enemy by hand. A tap also catches outside the Space follow-up. A/D redirect, S drives down and neutral throws forward. A real floor hit can produce one 4 m/s bounce. A physical throw into another opponent staggers them once without extra remote damage.
+At close range, tap W + R. A second W with R within 80 ms also requests a launcher, even if the forward dodge just started. A successful launch takes both fighters up when clear. Space is a fallback for 720 ms when a surviving target is still in reach and the player has room to rise. Space in free flight still uses Arm Dash.
+
+Neutral R taps sustain pursuit on contact. Recovery length determines how long both fighters get reduced gravity before the next strike. A wrist reel closes gaps. Aim toward a different opponent and tap R to switch between a standing and airborne target with a web zip. S + R can drive a pursued target into the floor for one bounce. The chain can end on a miss, a counter, a lost line or a finisher. Outside the quick taps, a Medium can catch a descending light opponent. A/D redirect, S drives down and neutral throws forward.
 
 | Situation | Input | Fresh contact on a light opponent |
 |---|---|---|
@@ -165,7 +169,7 @@ Watch the fading cue at the attacker. A melee sweep through your current or depa
 
 A confirmed final strike can automatically reserve its victim once per structure break. The victim must remain visible and within 2.5 m, and you need 50 Focus. Changing targets, steering away or using another action can cancel the attempt. An R charge against the same opponent yields to the finisher. Context favors wall restraint, air smash, disarm, collision, reversal, guard break or takedown. Heavy opponents need two contacts. Only the last confirmed hit spends Focus. Q and left mouse always retain swing control.
 
-**Cinematic timing.** Combat uses a 0.78× base rate before tier adjustments. Perfect dodges, clean Heavy or Full impacts, launches, structure breaks, hard object hits and confirmed finishes share a 2.5-second cooldown. Combat eases to 32% speed over 60 ms, holds for 380 ms and returns over 180 ms. Finishers add a 0.15 m camera push. City simulation and key thresholds keep their usual clocks.
+**Cinematic timing.** Combat uses a 0.78× base rate before tier adjustments. Perfect dodges and launches ease down to 0.25× over a 650 ms effect. Major impacts reach 0.18× over 900 ms. Confirmed finishers can override the shared 2.5 s cooldown and reach 0.10× over 1.2 s. These durations include the ramps in and out. Heavy impacts add a low sound, camera shake and an expanding ring. The camera checks clearance and both fighters before reframing. Dodges and ordinary guard breaks keep the normal angle. City simulation and key thresholds keep their usual clocks.
 
 **Reactions.** The [reaction map](game/combat/reactions.gd) selects fitted responses by the actual attack, beat and recipient in both directions. A third fighter can break a paired action by hitting either participant. The new injury then takes priority. The [source audit](tools/combat/reaction_pairs.json) distinguishes these local responses from unverified Studio candidates.
 
@@ -206,44 +210,44 @@ The table covers the original 62 attacks and nine other actions. See the [22 add
 | Palm slam | `spot_skill03_01` | 6–20 | 0.48 | 11.5 RH | down |
 | Sweep | `gwen_skill03_02` | 3–18 | 0.46 | 9.4 LF | down |
 | Windmill | `gwen_skill03_02` | 36–51 | 0.48 | 41.4 RF | down |
-| Roundhouse | `Mma_Kick` | 12–48 | 0.52 | 29 RF | heavy |
+| Roundhouse | `Mma_Kick` | 12–61 | 0.76 | 29 RF | heavy |
 | Cartwheel kick | `gwen_skill01_02` | 2–25 | 0.82 | 6.2 LF | down |
 | Swing kick | `spot_skill05_03` | 4–30 | 0.78 | 9 RF | down |
 | Axe kick | `homemade_atk_03` | 17–30 | 0.46 | 23.8 LF | down |
 | Intercept | `homemade_atk_02` | 7–25 | 0.55 | 10.6 RF | down |
-| Quick lead | `Lead_Jab` | 4–22 | 0.28 | 11 LH | light |
-| Low jab | `Lead_Jab_2` | 6–34 | 0.32 | 15 LH | light |
-| Straight | `Punching` | 2–24 | 0.30 | 11 RH | light |
-| Long cross | `Cross_Punch` | 22–46 | 0.37 | 34 RH | light |
+| Quick lead | `Lead_Jab` | 4–22 | 0.31 | 11 LH | light |
+| Low jab | `Lead_Jab_2` | 6–34 | 0.47 | 15 LH | light |
+| Straight | `Punching` | 2–24 | 0.34 | 11 RH | light |
+| Long cross | `Cross_Punch` | 22–46 | 0.40 | 34 RH | light |
 | Power hook | `Hook_Punch` | 20–50 | 0.46 | 34 RH | heavy |
-| Short hook | `Right_Hook` | 2–27 | 0.35 | 10 RH | light |
-| Leg sweep | `Leg_Sweep` | 10–56 | 0.54 | 31 RF | down |
-| Side kick | `Side_Kick` | 9–43 | 0.50 | 21 RF | down |
+| Short hook | `Right_Hook` | 2–33 | 0.52 | 10 RH | light |
+| Leg sweep | `Leg_Sweep` | 10–56 | 0.71 | 31 RF | down |
+| Side kick | `Side_Kick` | 9–51 | 0.66 | 21 RF | down |
 | Leaping uppercut | `Surprise_Uppercut` | 22–61 | 0.81 | 34 RH | launch |
 | Flying kick | `Flying_Kick` | 6–37 | 0.87 | 13 LF | down |
 | Armada | `armada_7e55cfca` | 22–49 | 0.44 | 38 LF | heavy |
 | Front thrust | `bencao_0abac5f7` | 9–32 | 0.35 | 19 RF | light |
-| Heel thrust | `chapa_2_416d46bc` | 9–34 | 0.39 | 20 RF | heavy |
+| Heel thrust | `chapa_2_416d46bc` | 9–41 | 0.50 | 20 RF | heavy |
 | Turning heel | `chapa_giratoria_2_074428a8` | 39–70 | 0.51 | 54 RF | down |
 | Overhead heel | `chapaeu_de_couro_434ffd55` | 32–65 | 0.51 | 47 LF | down |
-| Snap kick | `martelo_2_166a4f86` | 4–30 | 0.32 | 14 LF | light |
-| High hammer | `martelo_3_f9c37c0e` | 14–45 | 0.47 | 27 LF | heavy |
+| Snap kick | `martelo_2_166a4f86` | 4–39 | 0.59 | 14 LF | light |
+| High hammer | `martelo_3_f9c37c0e` | 14–59 | 0.70 | 27 LF | heavy |
 | Ground hammer | `martelo_do_chau_b049c5a8` | 21–54 | 0.48 | 34 RF | down |
 | Drop hammer | `martelo_do_chau_sem_mao_9440a2db` | 23–55 | 0.49 | 37 RF | down |
 | Reverse compass | `meia_lua_de_compasso_back_ff8034f3` | 32–64 | 0.50 | 48 LF | down |
 | Compass kick | `meia_lua_de_compasso_c255b604` | 23–51 | 0.48 | 36 RF | heavy |
-| Inside crescent | `meia_lua_de_frente_098303b0` | 14–43 | 0.40 | 27 LF | light |
-| Toe strike | `pontera_bb97e286` | 8–35 | 0.34 | 20 RF | light |
-| Outside crescent | `queshada_1_7280f806` | 51–78 | 0.39 | 64 LF | light |
+| Inside crescent | `meia_lua_de_frente_098303b0` | 14–54 | 0.67 | 27 LF | light |
+| Toe strike | `pontera_bb97e286` | 8–41 | 0.55 | 20 RF | light |
+| Outside crescent | `queshada_1_7280f806` | 51–78 | 0.46 | 64 LF | light |
 | Turning crescent | `queshada_2_64a1739f` | 32–60 | 0.43 | 45 LF | heavy |
-| Triple wheel | `capoeira_3_58f1b562` | 89–127 | 0.83 | 97 RF → 104 LF → 113 RF | down |
+| Triple wheel | `capoeira_3_58f1b562` | 89–133 | 0.96 | 97 RF → 104 LF → 113 RF | down |
 | Scissor pair | `scissor_kick_72b7b7f3` | 15–83 | 1.58 | 22 RF → 28 LF | down |
 | Drop kick | `goalkeeper_drop_kick_df1bb868` | 54–94 | 0.69 | 65 RF | down |
 | Body one-two | `Body_Jab_Cross` | 6–32 | 0.54 | 13 LH → 20 RH | light |
-| Lead snap | `Lead_Jab_3` | 4–25 | 0.29 | 12 LH | light |
-| Gut hook | `Hook` | 19–45 | 0.38 | 30 LH | light |
+| Lead snap | `Lead_Jab_3` | 4–25 | 0.35 | 12 LH | light |
+| Gut hook | `Hook` | 19–45 | 0.44 | 30 LH | light |
 | High kick | `Kicking` | 23–52 | 0.45 | 37 LF | heavy |
-| Power roundhouse | `Mma_Kick_2` | 9–39 | 0.48 | 22 RF | down |
+| Power roundhouse | `Mma_Kick_2` | 9–60 | 0.82 | 22 RF | down |
 | Flurry | `spot_skill03_03` | 2–30 | 0.75 | 7 RH → 10 LH → 18 LH → 22 RH | heavy |
 | Double spin | `gwen_skill05_01` | 31–62 | 0.72 | 36 RF → 52 RF | down |
 | Flash punch | `gwen_skill01_01` | 0–26 | 0.73 | 4 RH | light |

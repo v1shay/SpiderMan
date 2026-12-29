@@ -15,7 +15,6 @@ var target: Node
 var kind := ""
 var second: Node
 var first_hit := false
-var emphasis := 0.
 var last_direction := -1
 var last_tier := -1
 var last_hit := -INF
@@ -26,8 +25,6 @@ func cancel() -> void:
 	second = null
 	kind = ""
 	first_hit = false
-	emphasis = 0.
-	arena.body.combat_push = 0.
 
 func clear() -> void:
 	cancel()
@@ -44,8 +41,6 @@ func step(dt: float) -> void:
 			attempted.erase(who)
 			if pending == who: pending = null
 			who.reset_structure()
-	emphasis = maxf(0.,emphasis-dt)
-	arena.body.combat_push = .15*smoothstep(0.,.22,emphasis)
 
 func strike(who: Node, direction: int, tier: int, timed: bool, speed: float) -> void:
 	var varied: bool = arena.combat_time-last_hit <= arena.LINK_TIME and (direction != last_direction or tier != last_tier)
@@ -140,19 +135,20 @@ func contact(who: Node, part: int, at: Vector3) -> void:
 		"Wall restraint": push = arena.forward*11.
 		"Air smash":
 			who.ground_bounce = true
-			push = Vector3.DOWN*10.
+			# Give the falling opponent a separate landing lane.
+			push = Vector3.DOWN*10. + arena.forward*3.5
 		"Disarm": who.disarm()
 		"Collision": push = (second.global_position-who.global_position).slide(Vector3.UP).normalized()*13.
 		"Reversal": push *= 1.6
 	focus -= 50
-	who.hit(ceili(who.health),push,"down",part,arena.move,arena.beat,arena.mirrored,at)
+	var damage := ceili(who.health)
+	who.hit(damage,push,"down",part,arena.move,arena.beat,arena.mirrored,at)
+	arena.chain += 1
+	arena.total += damage
 	if kind == "Collision": arena.environment.throw_body(who,true)
 	if kind == "Wall restraint": arena.environment.pin_on_impact(who)
 	arena.connected = true
 	arena.caption = kind.to_upper()
 	arena.combo_left = 1.15
-	arena._impact(who,at,.075,1.25)
-	arena.cinematic.trigger()
-	emphasis = .30
-	arena.body.combat_push = .15
+	arena._impact(who,at,.075,1.25,"finish")
 	target = null

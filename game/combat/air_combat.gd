@@ -39,7 +39,13 @@ static func rebound(place: String, velocity: Vector3, forward: Vector3) -> Vecto
 			velocity.y = maxf(velocity.y, 4.5)
 	return velocity
 
+const WEB_ROUTES := ["air_switch","air_reel","air_slam"]
+var closing := false
+var bounce_used := false
+var falling: Node
+var rebound_left := 0.
 var partner: Node
+var hits := 0
 var launch_target: Node
 var expires := -INF
 var direction := 0
@@ -51,27 +57,130 @@ func release() -> void:
 	if is_instance_valid(grip): grip.end_grip()
 	grip = null
 
-func pursue(who: Node, body: Node) -> void:
+func pursue(who: Node, body: Node, simultaneous := false) -> void:
 	partner = who
+	bounce_used = false
+	hits = 0
+	launch_target = null
+	expires = -INF
 	# Keep the target up for the approach. The player still has to hit it.
-	who.velocity.y = clampf(who.velocity.y, 2.8, 4.)
 	who.air_hold = .78
 	body.combat_float = .78
+	if simultaneous:
+		body.velocity.y = who.velocity.y
+		return
+	who.velocity.y = clampf(who.velocity.y, 2.8, 4.)
 	var height: float = who.global_position.y - body.global_position.y
 	body.velocity.y = clampf(who.velocity.y + (height-.45)*2., 3., body.velocity.y)
 
 func chasing(who: Node, body: Node) -> bool:
-	return (is_instance_valid(who) and who == partner and not who.dead and who.downed()
-		and not body.grounded and body.anchor.is_empty() and not who.is_on_floor()
+	return (is_instance_valid(who) and who == partner and not who.dead and who.downed() and who.bound <= 0.
+		and not body.grounded and body.anchor.is_empty() and (not who.is_on_floor() or who.velocity.y > 0.)
 		and who.global_position.distance_squared_to(body.global_position) <= 16.)
 
-func lift(who: Node, body: Node) -> void:
-	who.air_hold = .68
-	who.velocity.y = 3.3
-	body.combat_float = .68
-	body.velocity.y = clampf(3.3 + (who.global_position.y-body.global_position.y-.45)*2., 1.5, 4.5)
+func lift(who: Node, body: Node, recovery := .3) -> void:
+	hits += 1
+	rebound_left = 0.
+	# Fit the arc to the remaining authored recovery plus the next windup.
+	# A longer follow-through needs more time before the pair descends.
+	who.air_hold = maxf(.68,recovery+.4)
+	who.velocity.y = clampf(4.95*(recovery+.24),2.65,5.5)
+	body.combat_float = who.air_hold
+	body.velocity.y = who.velocity.y
+
+# Keep the striking lane clear of forward steering during an attack. Never
+# pull the player back from a lateral exit, or extend airtime without a hit.
+func track(body: Node, heading: Vector3, frozen: bool, reach := 0.) -> void:
+	if not chasing(partner,body): return
+	var delta: Vector3 = partner.global_position-body.global_position
+	if not falling and (body.combat_float <= 0. or partner.air_hold <= 0.): return
+	if body._move_intent.is_zero_approx() or body._move_intent.dot(heading) > .5:
+		var plane: Vector3 = body.velocity.slide(Vector3.UP)
+		body.velocity += plane.limit_length(maxf(0.,delta.dot(heading)-.95)*5.)-plane
+	if frozen: return
+	if falling:
+		body.velocity.y = partner.velocity.y+clampf((delta.y+.75)*6.,-3.,5.)
+		return
+	# Let a high finishing foot pass below the rolling body before it arcs up.
+	var height := maxf(-.07,reach-1.45)
+	body.velocity.y = partner.velocity.y+clampf((delta.y-height)*8.,-4.,4.)
+
+# Pick the reticle or a deliberate change of course across levels. A standing
+# player should never auto-zip to a fallen opponent lying on the roof.
+func switch_target(arena: Node) -> Node:
+	var body: Node = arena.body
+	if not body.anchor.is_empty() or (not body.grounded and not partner): return null
+	if body.grounded and not body.has_method("combat_follow"): return null
+	var aim: Vector3 = arena.queued_aim
+	if body._move_intent.length_squared() > .02: aim = body._move_intent.normalized()
+	var best := .82
+	var selected: Node
+	for who in arena.targets:
+		if who == partner or who.dead or who.bound > 0. or who.pulled or who.gripping: continue
+		var delta: Vector3 = who.global_position-body.global_position
+		if delta.length_squared() > arena.MeleeWeb.RANGE*arena.MeleeWeb.RANGE: continue
+		if body.grounded and (not who.downed() or who.is_on_floor() or delta.y < .65): continue
+		var score := delta.slide(Vector3.UP).normalized().dot(aim)
+		if who == arena.focus: score += .5
+		if partner and score <= (partner.global_position-body.global_position).slide(Vector3.UP).normalized().dot(aim)+.1: continue
+		if score > best and arena._clear_to(who):
+			best = score
+			selected = who
+	return selected
+
+func air_route(who: Node, body: Node, direction_key: int, tier: int) -> String:
+	if tier or not chasing(who,body): return ""
+	if direction_key == KEY_S: return "air_slam"
+	if not direction_key and (who.global_position.distance_squared_to(body.global_position) >= 1.9*1.9 or hits%3 == 1):
+		return "air_reel"
+	return ""
+
+# A real wrist catch must precede any travel. Let the light come to the
+# strike. An enforcer or a new target instead anchors the player's zip.
+func close_gap(arena: Node, dt: float) -> bool:
+	var who: Node = arena.victim
+	var body: Node = arena.body
+	if not arena.melee_web.kind or not who: return false
+	if not arena.melee_web.attached: return true
+	var switching: bool = arena.place == "air_switch"
+	var delta: Vector3 = who.global_position-body.global_position
+	var flat := delta.slide(Vector3.UP)
+	if switching and body.grounded and delta.y > .65:
+		if not body.combat_follow(who.global_position): return false
+	var travel := flat.normalized()*maxf(0.,flat.length()-1.06)
+	if switching:
+		travel.y = delta.y+.09
+		body.velocity = Vector3.ZERO
+	var driver: Node = body if switching or who.heavy else who
+	var motion: Vector3 = travel.limit_length((arena.REEL_SPEED if switching else 12.)*dt)
+	if driver.move_and_collide(motion if driver == body else -motion): return false
+	if travel.distance_to(motion) <= .03:
+		closing = false
+		arena._face(who)
+		if switching and not body.grounded: body.velocity.y = who.velocity.y
+	return true
+
+func arm_bounce(who: Node) -> void:
+	if who == partner:
+		if bounce_used: return
+		bounce_used = true
+		falling = who
+	who.ground_bounce = true
+
+func landed(who: Node, body: Node) -> void:
+	if who != falling: return
+	falling = null
+	if who.dead or who.velocity.y <= 0. or not chasing(who,body): return
+	rebound_left = .45
+	who.air_hold = .65
+	body.combat_float = .65
+	body.velocity.y = who.velocity.y
 
 func clear() -> void:
+	closing = false
+	rebound_left = 0.
+	if is_instance_valid(falling): falling.ground_bounce = false
+	falling = null
 	partner = null
 	launch_target = null
 	expires = -INF
@@ -143,6 +252,7 @@ func step(arena, dt: float) -> void:
 	who.velocity = Vector3.ZERO
 	if arena.age >= release_at:
 		who.velocity = redirect(arena.forward)
-		who.ground_bounce = direction == KEY_S
+		if direction == KEY_S: arm_bounce(who)
 		arena.environment.throw_body(who)
+		if direction != KEY_S: arena._accent(who,who.chest(),"throw")
 		release()

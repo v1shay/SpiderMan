@@ -280,4 +280,8 @@ func _arm_routes(scene: PackedScene, style: int) -> void:
 			roof._physics_process(DT)
 			if roof.move == "Arm cross": break
 		check(roof.move == "Arm cross" and roof.rhythm.stamina == 82., "linked arm strike with one payment")
+		roof.melee_web._waiting = true
+		var previous: Vector3 = roof.previous_tip
+		roof._advance(1./120.)
+		check(roof.previous_tip == previous,"a closing web never samples a humanoid tip for Arm cross")
 	roof.free()

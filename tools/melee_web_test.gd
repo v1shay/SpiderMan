@@ -14,6 +14,12 @@ func run() -> void:
 	await _full_web_cycles()
 	await _ownership()
 	await _environment_actions()
+	var original_hz := Engine.physics_ticks_per_second
+	for hz in [60,120]:
+		Engine.physics_ticks_per_second = hz
+		await _neutral_smash(1./hz)
+		await _surface_ties(1./hz)
+	Engine.physics_ticks_per_second = original_hz
 	_rifle()
 	print("Melee web checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
@@ -110,6 +116,7 @@ func _web_melee(mixed: bool, easy: bool) -> void:
 	while starts < 100 and requests < 130:
 		roof.cancel()
 		roof.body.position = roof.SITE
+		roof.body.grounded = true
 		roof.body.velocity = Vector3.ZERO
 		roof.body.hero.rotation = Vector3.ZERO
 		roof.rhythm.stamina = 100.
@@ -293,7 +300,7 @@ func _full_web_cycles() -> void:
 				# Let the launcher lift the partner into the final kick.
 				if roof.move == "Uppercut" and who.state == "fall": who.mobile = true
 				if who.mobile: await physics_frame
-				roof._physics_process(DT)
+				_air_tick(roof,DT)
 				if not roof.move and roof.sequence.remaining.is_empty(): break
 				if roof.move and roof.age == 0.: starts.append(roof.move)
 				if roof.melee_web.attached and roof.melee_web.kind == (Webs.ZIP if distant else Webs.TRIP):
@@ -320,6 +327,7 @@ func _ownership() -> void:
 		var original = roof.tether
 		roof.rhythm.shot = .5
 		var web = roof.melee_web
+		check(not web.begin(Webs.PAIR,roof,other,who),"double pull cannot borrow an occupied wrist "+owner)
 		check(web.begin(Webs.KICK,roof,other) == (owner != "both"),"free hand "+owner)
 		if owner != "both":
 			web.step(DT)
@@ -428,7 +436,10 @@ func _environment_actions() -> void:
 				if kind == Webs.TWIN: check(lines == 2, "one drive from both wrists")
 			if kind == Webs.PAIR and not collided and who.position.distance_to(roof.targets[1].position) <= .63:
 				collided = true
-				check(who.health == 160. and roof.targets[1].health == 160. and roof.targets[1].last_contact.move == "Collision", "double pull itself debits neither body")
+				var damage: int = roof.environment.SMASH_DAMAGE
+				for partner in roof.targets:
+					check(partner.health == partner.HEALTH-damage and partner.last_contact.move == "Collision", "double pull damages each body on collision")
+				check(roof.total == 2*damage and roof.chain == 1,"one scored smash")
 				if roof.get("environment"): check(roof.environment.collisions.size() == 1, "one swept collision event")
 			if not who.hits:
 				if who.position.z < start.z-.01: moved = true
@@ -451,7 +462,7 @@ func _environment_actions() -> void:
 			Webs.TRIP: check(starts == ["Sweep","Palm slam"], "trip follow-up %s" % [starts])
 			Webs.ORBIT: check(who.hits and roof.body.position.z > who.position.z, "strike from behind")
 			Webs.PENDULUM: check(rises and who.hits and roof.body.anchor.is_empty(), "pendulum arc and physical hit")
-			Webs.PAIR: check(collided and who.hits+roof.targets[1].hits == 1+Moves.hit_count(starts[0]), "bodies meet, only authored contacts damage")
+			Webs.PAIR: check(collided and who.hits+roof.targets[1].hits == 2+Moves.hit_count(starts[0]), "one impact per victim plus the authored strike")
 			Webs.WALL: check(who.bound == 2. and who.position.z > start.z+.3, "restraint on actual wall impact")
 		if box: box.free()
 		roof.free()
@@ -467,3 +478,122 @@ func _rifle() -> void:
 		for tick in 3: roof._physics_process(DT)
 		check(not who.hits and not who.get("armed") and not who.gun and not who.rifle.visible, "catch the locked rifle before firing")
 	roof.free()
+
+func _neutral_smash(dt: float) -> void:
+	for outcome in ["hit","blocked","lost","cancel"]:
+		var roof = _link_roof()
+		var first: Partner = roof.targets[0]
+		_add_partner(roof,first.position+Vector3.RIGHT*2.45)
+		var second: Partner = roof.targets[1]
+		first.mobile = true
+		second.mobile = true
+		var start := first.position
+		var end := second.position
+		var web = roof.melee_web
+		var deck := _box(roof.SITE-Vector3.UP,Vector3(12.,2.,12.))
+		await physics_frame
+		_press_r(roof,60)
+		roof._physics_process(dt)
+		check(web.kind == Webs.PAIR and web.waiting,"neutral tap selects a double pull")
+		var opened := false
+		var tightened := false
+		var block: StaticBody3D
+		for tick in 40:
+			var before := first.position
+			roof._physics_process(dt)
+			var count := _visible(roof)
+			if not web.kind: break
+			if not web.attached: continue
+			check(count == 2 and web._lines[0].who != web._lines[1].who,"two wrists attach to different opponents")
+			var slack := 0.
+			for strand in roof.auto_strands:
+				var points: PackedVector3Array = strand.curve
+				if points.size() == 25: slack += points[12].distance_to(points[0].lerp(points[24],.5))
+			if not opened and slack > .45:
+				opened = true
+				check(first.position.x == start.x and second.position.x == end.x and not first.hits and not second.hits,"slack precedes force")
+				match outcome:
+					"blocked":
+						# Chest-height sight remains clear. Neither capsule may pass.
+						block = _box(start.lerp(end,.5)+Vector3.UP*.14,Vector3(.12,.28,.9))
+						await physics_frame
+					"lost": second.dead = true
+					"cancel": roof.cancel()
+			if before.x != first.position.x:
+				check(slack < .01 and before.distance_to(first.position) <= 20.*dt+.001,"taut bounded pull")
+				tightened = true
+			if first.hits: break
+		check(opened,"both lines visibly loose before a smash")
+		if outcome == "hit":
+			check(tightened and first.position.distance_to(second.position) <= .625,"actual capsule contact")
+			check(first.velocity.x < -4. and second.velocity.x > 4. and roof.freeze > 0.,"opposing recoil and hitstop")
+			check(not roof.environment.web_smash(first,second,web._action) and first.hits == 1 and second.hits == 1,"no repeat debit")
+		else:
+			check(not first.hits and not second.hits and not roof.environment.collisions and not _visible(roof),"no phantom smash "+outcome)
+		if block: block.free()
+		deck.free()
+		roof.free()
+
+func _surface_ties(dt: float) -> void:
+	for kind in [Webs.FLOOR,Webs.WALL,"Rock","Crate"]:
+		var roof = _link_roof()
+		var who: Partner = roof.targets[0]
+		var web = roof.melee_web
+		var technique: String = Webs.OBJECT if kind in ["Rock","Crate"] else kind
+		check(not web.begin(technique,roof,who),"no imaginary anchor "+kind)
+		var deck := _box(roof.SITE-Vector3.UP,Vector3(18.,2.,18.))
+		var support := deck
+		await physics_frame
+		if kind == Webs.WALL:
+			support = _box(roof.SITE+Vector3(0.,1.,2.1),Vector3(5.,2.,.12))
+		elif technique == Webs.OBJECT:
+			roof.throwables.enter()
+			var item = roof.throwables.loose[0 if kind == "Rock" else 2]
+			item.mesh.global_position = who.position+Vector3(1.3,item.size().y*.5+.025,0.)
+			support = item.body
+		await physics_frame
+		# Use the ordinary tap path. A bare floor only becomes eligible
+		# after several attacks, so let the selector take its normal turns.
+		var caught := false
+		for attempt in 7:
+			roof.cancel()
+			roof.body.position = roof.SITE
+			roof.body.grounded = true
+			roof.body.velocity = Vector3.ZERO
+			who.reset()
+			who.hits = 0
+			who.mobile = true
+			who.rotation.y = PI
+			who.actor.advance(0.)
+			_press_r(roof,60)
+			for tick in ceili(1.2/dt):
+				roof._physics_process(dt)
+				if web.attached and web.kind == technique: caught = true
+				if not who.hits: check(not who.bound,"no remote pin "+kind)
+				if who.bound > 0. or not roof.move: break
+			if who.bound: break
+		check(caught and who.bound > 0. and roof.environment.restraints.has(who),"neutral restraint "+kind)
+		if who.bound:
+			var tie = roof.environment.restraints[who]
+			check(tie.anchor.collider == support and tie.patch.is_visible_in_tree(),"splat on actual support "+kind)
+			check(tie.line.segment[0].is_equal_approx(who.core()) and not who.primed and not who.mark,"attachment follows body without marking "+kind)
+			roof.cancel()
+			roof.environment.step(dt)
+			check(who.bound > 0. and not tie.line.segment.is_empty(),"restraint outlives wrist "+kind)
+			if kind == Webs.FLOOR:
+				check(who.actor.assigned_animation == "Kneel","floor uses the existing low reaction")
+				for tick in ceili(2.1/dt):
+					who.step(dt,roof.body.position)
+					roof.environment.step(dt)
+					if not who.bound: break
+			else:
+				if kind == "Rock":
+					support.get_parent().position.x += .1
+				else:
+					support.collision_layer = 0
+				await physics_frame
+				roof.environment.step(dt)
+			check(not who.bound and not roof.environment.restraints and tie.line.segment.is_empty(),"pin expires or breaks with support "+kind)
+		if kind == Webs.WALL: support.free()
+		deck.free()
+		roof.free()

@@ -120,10 +120,12 @@ func _draw() -> void:
 		prompt = "DODGE COUNTER    " + arena.move.to_upper()
 	elif arena.dodge.cue > 0.:
 		prompt = "PERFECT DODGE"
-	elif not prompt and is_instance_valid(arena.air.launch_target) and not arena.air.launch_target.dead and arena.body.grounded and arena.combat_time <= arena.air.expires:
+	elif not prompt and arena.air.launch_target and arena.can_follow_launch():
 		prompt = "SPACE    Follow launch"
 	elif not prompt and arena.air.chasing(arena.air.partner,arena.body):
-		prompt = "R    Air combo      S + R    Slam"
+		if arena.air.rebound_left > 0.: prompt = "R    Rebound strike"
+		elif arena.air.falling: prompt = "R    Queue follow-up"
+		else: prompt = "R    Air combo      S + R    Slam"
 	if prompt:
 		_label(Vector2(center.x,68*scale_ui),prompt,AQUA,16,true)
 	elif arena.web == arena.Web.LINE:

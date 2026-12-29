@@ -1,6 +1,10 @@
 extends RefCounted
 ## One owner per encounter. Pairs are tracked across both bodies' movement
 ## in a tick so a fast throw cannot skip a stationary or moving opponent.
+const Restraint = preload("res://combat/web_restraint.gd")
+const Hitbox = preload("res://combat/hitbox.gd")
+const SMASH_DAMAGE := 18
+var restraints := {}
 var arena
 var throws := {}
 var collisions := {}
@@ -8,6 +12,8 @@ var pins := {}
 var serial := 0
 
 func clear() -> void:
+	for who in restraints: restraints[who].release(who)
+	restraints.clear()
 	throws.clear()
 	pins.clear()
 	collisions.clear()
@@ -48,7 +54,7 @@ func throw_body(who: Node, defeated := false) -> void:
 	serial += 1
 	throws[who] = {"id": -serial, "left": .75, "defeated": defeated}
 
-func pair_contact(a: Node,b: Node,action_id: int, defeated := false) -> bool:
+func _met(a: Node,b: Node,action_id: int, defeated := false) -> bool:
 	if not a or not b or a == b or (a.dead and not defeated) or b.dead or collisions.has(action_id): return false
 	var start: Vector3 = a.previous-b.previous
 	var end: Vector3 = a.global_position-b.global_position
@@ -57,13 +63,49 @@ func pair_contact(a: Node,b: Node,action_id: int, defeated := false) -> bool:
 	if not arena.squad.sight(a.chest(), b.chest()): return false
 	if collisions.size() >= 32: collisions.erase(collisions.keys()[0])
 	collisions[action_id] = true
+	return true
+
+func pair_contact(a: Node,b: Node,action_id: int, defeated := false) -> bool:
+	if not _met(a,b,action_id,defeated): return false
 	var impulse: Vector3 = a.velocity.slide(Vector3.UP).limit_length(8.)*.55
 	arena.interrupt_pair(b)
-	b.hit(0,impulse,"heavy",preload("res://combat/hitbox.gd").BODY,"Collision",0,false,b.chest())
+	b.hit(0,impulse,"heavy",Hitbox.BODY,"Collision",0,false,b.chest())
 	a.velocity *= .45
 	return true
 
+# Ordinary throws stagger the obstacle. A deliberate two-wrist smash
+# spends one impact on *both* victims, separately from the following fist.
+func web_smash(a: Node,b: Node,action_id: int) -> bool:
+	var gap: Vector3 = b.global_position-a.global_position
+	if absf(gap.y) > .6 or gap.slide(Vector3.UP).length() > .625: return false
+	if not _met(a,b,action_id): return false
+	var at: Vector3 = a.chest().lerp(b.chest(),.5)
+	var recoil := gap.slide(Vector3.UP).normalized()*4.5
+	for who in [a,b]:
+		throws.erase(who)
+		arena.interrupt_pair(who)
+		who.hit(SMASH_DAMAGE,(-recoil if who == a else recoil),"heavy",Hitbox.BODY,"Collision",0,who == b,at)
+	arena.total += SMASH_DAMAGE*2
+	arena.chain += 1
+	arena.combo_left = arena.LINK_TIME
+	arena.caption = "WEB SMASH"
+	arena._impact(a,at,.075,1.2,"impact")
+	return true
+
+func bind(who: Node, anchor: Dictionary) -> void:
+	var tie := Restraint.new()
+	tie.bind(arena,who,anchor)
+	restraints[who] = tie
+
 func step(dt: float) -> void:
+	for who in restraints.keys():
+		var tie: Restraint = restraints[who]
+		if (not is_instance_valid(who) or who not in arena.targets or who.dead or who.bound <= 0.
+				or who.restraint != tie or who.global_position.distance_to(tie.origin) > .45
+				or not Restraint.intact(arena,who,tie.anchor)):
+			tie.release(who)
+			restraints.erase(who)
+		else: tie.draw(who)
 	for who in pins.keys():
 		pins[who] -= dt
 		if not is_instance_valid(who) or pins[who] <= 0.:

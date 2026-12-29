@@ -50,6 +50,8 @@ var body
 var hud
 var targets: Array[Target] = []
 var melee_web := MeleeWeb.new()
+
+var exchange := preload("res://combat/web_exchange.gd").new()
 var auto_strands: Array[WebRig3D] = []
 var strand: WebRig3D
 var burst: MeshInstance3D
@@ -71,6 +73,7 @@ var environment := CombatEnvironment.new()
 var rescue := preload("res://combat/rescue.gd").new()
 var air := AirCombat.new()
 var cinematic := preload("res://combat/impact_time.gd").new()
+var impact_fx := preload("res://combat/impact_fx.gd").new()
 var throwables := preload("res://combat/throwables.gd").new()
 var object_action := ""
 var dodge_link := false
@@ -206,6 +209,7 @@ func setup(game) -> void:
 	body = game.player
 	environment.arena = self
 	finish.arena = self
+	impact_fx.setup(self)
 	rescue.arena = self
 	if body.has_method("combat_follow"): body.combat_pursuit = try_follow_launch
 	body.combat_opening.blocked = blocked
@@ -271,7 +275,7 @@ func perfect_evade(who: Henchman, start: Vector3, end: Vector3, radius: float, l
 	if absf(dodge.travel.normalized().dot(delta.normalized())) < .65:
 		dodge.travel = dodge.travel.limit_length(1.25)
 	finish.reward(who,false,false,true,0.,25)
-	cinematic.trigger()
+	cinematic.trigger("dodge")
 	_opening_hit(who)
 	return true
 
@@ -342,18 +346,22 @@ func _count_down(dt: float, real_dt: float) -> void:
 		if not who.dead: continue
 		if tether == who: _break_line()
 		if focus == who: focus = null
+		if pending == KEY_R and queued_target == who: pending = 0
 		if victim == who: victim = null
 		if cast_target == who: cast_target = null
 		squad.leave(who)
 		targets.remove_at(i)
 		if not rescue.owns(who): beaten.append(who)
 		if targets.is_empty():
+			if place == "finish":
+				if pending == KEY_R: pending = 0
+				rhythm.charging = false
 			cleared = REMATCH
 			health.treat()
 	for i in range(beaten.size()-1,-1,-1):
 		var who := beaten[i]
 		rescue.track(who,who.global_position)
-		who.step(dt, body.global_position)
+		_step_target(who,dt)
 		if rescue.catch_fall(who): beaten.remove_at(i)
 	if cleared > 0.:
 		cleared = maxf(0., cleared-real_dt)
@@ -439,11 +447,25 @@ func handle(event: InputEvent) -> void:
 		return
 	if throwables.provisional and event.keycode in [KEY_R,KEY_T]: throwables.tap()
 	if throwables.active and event.keycode in [KEY_R,KEY_T,KEY_U]: return
+	# A forward roll can start between the two key events. Keep travel already
+	# made, but give a simultaneous strike the rest of the roll.
+	if (event.keycode == KEY_R and (pending == KEY_W or (body.combat_dodging and dodge.rolling_key == KEY_W))
+			and dodge.launch_chord(now) and not tether and not health.busy()):
+		if body.combat_dodging: _finish_move()
+		pending = 0
+		last_direction = KEY_W
+		last_press = now
+		direction_target = _front_target()
 	if Dodge.OPTIONS.has(pending) and event.keycode in [KEY_R,KEY_T,KEY_U]: return
 	if not Dodge.OPTIONS.has(event.keycode): dodge.clear_tap()
 	match event.keycode:
 		KEY_W, KEY_A, KEY_S, KEY_D:
-			if Dodge.OPTIONS.has(pending) or web in [Web.FLYING,Web.LINE,Web.PULLING]:
+			if event.keycode == KEY_W and rhythm.charging and not charging_on_line and body.grounded:
+				branch = KEY_W
+				branch_target = _front_target()
+				dodge.clear_tap()
+				return
+			if Dodge.OPTIONS.has(pending) or pending == KEY_T or web in [Web.FLYING,Web.LINE,Web.PULLING]:
 				dodge.clear_tap()
 			elif dodge.press(event.keycode, now) and _can_dodge():
 				last_press = -1000
@@ -475,6 +497,9 @@ func handle(event: InputEvent) -> void:
 			_clear_crew()
 			enter()
 		KEY_T:
+			if cinematic.target:
+				_release_frame()
+				_select_target()
 			if body.dash_age >= 1.2 and throwables.handle_press():
 				host.get_viewport().set_input_as_handled()
 				return
@@ -500,6 +525,7 @@ func handle(event: InputEvent) -> void:
 				_queue(KEY_U, now)
 		KEY_R:
 			if move == "Barrage" or rhythm.charging: return
+			if place == "finish" and (targets.is_empty() or (targets.size() == 1 and targets[0].dead)): return
 			if health.busy():
 				var approaching := _front_target()
 				if not health.try_recovery_counter(approaching): return
@@ -614,6 +640,8 @@ func leave() -> void:
 	body.camera.v_offset = 0.
 
 func _finish_move() -> void:
+	exchange.clear()
+	air.closing = false
 	if finish.target: finish.cancel()
 	air.release()
 	if move in ArmStrikes.PATTERNS: arm_strikes.clear()
@@ -681,18 +709,32 @@ func _drop_web() -> void:
 	strand.clear_visual()
 
 func _break_combo() -> void:
+	exchange.behind = null
 	link_target = null
 	chain = 0
 	total = 0
 	caption = ""
 
-func try_follow_launch() -> bool:
+func can_follow_launch() -> bool:
 	var who: Target = air.launch_target
 	if not active or blocked() or health.busy() or not _can_attack() or not body.grounded or combat_time > air.expires+.000001: return false
+	if tether or air.grip or not body.has_method("combat_follow"): return false
 	if not is_instance_valid(who) or who.dead or who not in targets or not who.downed() or not _clear_to(who): return false
 	var gap: float = who.global_position.distance_to(body.global_position)
 	if gap > 4. or (who.velocity.y <= 0. and gap > 2.5): return false
-	if who.is_on_floor() and who.velocity.y <= 0.: return false
+	return not who.is_on_floor() or who.velocity.y > 0.
+
+func _follow_hit(who: Target) -> bool:
+	air.launch_target = who
+	air.expires = combat_time+.72
+	if not can_follow_launch() or not body.combat_follow(who.global_position): return false
+	# The launch still owns its recovery and any input buffered through it.
+	air.pursue(who,body,true)
+	return true
+
+func try_follow_launch() -> bool:
+	if not can_follow_launch(): return false
+	var who: Target = air.launch_target
 	if not body.combat_follow(who.global_position): return false
 	interrupt_sequence("pursuit")
 	air.pursue(who,body)
@@ -700,6 +742,7 @@ func try_follow_launch() -> bool:
 
 func interrupt_sequence(_reason: String) -> void:
 	if not active or health.busy(): return
+	if _reason not in ["finish","pursuit"]: _cancel_impact()
 	finish.cancel()
 	counter = null
 	counter_move = ""
@@ -729,6 +772,7 @@ func interrupt_sequence(_reason: String) -> void:
 	queued_target = null
 
 func cancel() -> void:
+	_cancel_impact()
 	finish.cancel()
 	air.clear()
 	if body.has_method("combat_air_hit"): body.combat_float = 0.
@@ -931,35 +975,43 @@ func _physics_process(dt: float) -> void:
 		else: arm_strikes.clear()
 	_update_opening(dt)
 	var real_dt := dt
+	var was_framing := cinematic.push > 0.
 	dt = cinematic.tick(real_dt)
 	body.combat_scale = cinematic.scale
+	if cinematic.push > 0. and is_instance_valid(cinematic.target):
+		if body.has_method("frame_impact"): body.frame_impact(cinematic.target.chest(),cinematic.push)
+	elif was_framing: _release_frame()
 	dodge.cue = maxf(0.,dodge.cue-dt)
 	rhythm.tick(dt)
 	if rhythm.charging and not Input.is_key_pressed(KEY_R):
 		rhythm.charging = false
 	if holding and not Input.is_key_pressed(KEY_T): _release_web(Time.get_ticks_msec())
 	if freeze > 0.:
+		if air.partner and victim == air.partner and not air.grip: air.track(body,forward,true)
 		if web == Web.LINE: _resolve_web_tap()
 		if arm_strikes.kit: arm_strikes.hold(self)
 		freeze = maxf(0., freeze-real_dt)
 		for dummy in targets:
 			if dummy == struck: dummy.hold(dt)
-			else: dummy.step(dt, body.global_position)
+			else: _step_target(dummy,dt)
 		if freeze_brake and body.grounded: _brake(dt)
 		if freeze == 0.:
 			if struck: struck.resume()
 			struck = null
 		_resolve_dash_segments()
 		return
-	if (not is_instance_valid(air.partner) or body.grounded or not body.anchor.is_empty()
+	air.rebound_left = maxf(0.,air.rebound_left-dt)
+	if air.partner and (not is_instance_valid(air.partner) or body.grounded or not body.anchor.is_empty()
 			or air.partner.dead or (air.partner.is_on_floor() and air.partner.velocity.y <= 0.)):
-		air.partner = null
+		air.clear()
 	finish.step(dt)
 	combat_time += dt
 	tap_left = maxf(0.,tap_left-dt)
 	if tap_left <= 0.: tap_target = null
 	squad.step(dt)
-	for dummy in targets: dummy.step(dt, body.global_position)
+	for dummy in targets: _step_target(dummy,dt)
+	if air.partner and (victim == air.partner or air.falling or air.rebound_left > 0.) and not air.grip:
+		air.track(body,forward,false,tip_at.y if not contact else 0.)
 	environment.step(dt)
 	_resolve_dash_segments()
 	if freeze > 0.: return
@@ -969,7 +1021,8 @@ func _physics_process(dt: float) -> void:
 	if not active or health.busy():
 		pending = 0
 		return
-	combo_left = maxf(0., combo_left-dt)
+	# A committed carry can take longer than the gap allowed between taps.
+	if not exchange.active or contact: combo_left = maxf(0., combo_left-dt)
 	if combo_left == 0.: _break_combo()
 	_select_target()
 	# The launch already cancelled the old move. Keep dash credit and hitstop
@@ -1002,7 +1055,7 @@ func _physics_process(dt: float) -> void:
 		elif web == Web.PULLING and _in_reel_reach():
 			_request()
 	elif pending == KEY_R:
-		if not _buffering_strike(): strike_left -= dt
+		if not _buffering_strike() and not air.falling: strike_left -= dt
 		if strike_left < -1e-9:
 			pending = 0
 			counter = null
@@ -1040,6 +1093,8 @@ func _buffering_strike() -> bool:
 	return move in Moves.TAKES and Moves.TAKES[move][6] > 0 and move != "Twip"
 
 func _ready_for_next(melee := true) -> bool:
+	if exchange.throwing: return false
+	if air.falling and pending == KEY_R and (not queued_target or queued_target == air.falling): return false
 	if move in ["","Safety"]: return true
 	if air.grip: return false
 	if move == "Yank": return web != Web.PULLING or (melee and age > .1)
@@ -1261,7 +1316,10 @@ func _eligible(candidates: Array, group: String, direction: int) -> Dictionary:
 func _ordinary(group: String, tier: int, direction: int, preferred: Array, previous: Dictionary, turn: Basis) -> String:
 	var candidates := Catalog.candidates(group,tier)
 	if not direction and tier == 0 and air.chasing(victim,body):
-		candidates = ["Jab","Straight","High snap","Cross","Uppercut","Body one-two","Vaulting fist"]
+		if victim.core().y-body.global_position.y < .72:
+			candidates = ["Wire boots","Falling palm","Diving fist"]
+		else:
+			candidates = ["Jab","Straight","High snap","Cross","Uppercut","Body one-two","Vaulting fist"]
 	if group == "up" and victim:
 		# A directed ground strike requests a launcher, including from a held W.
 		candidates = candidates.filter(func(name): return Moves.TAKES[name][10] == "launch")
@@ -1396,9 +1454,21 @@ func _request() -> void:
 	level = Rhythm.tier(held_ms)
 	var on_line := web == Web.PULLING
 	victim = tether if on_line else (counter if counter else _melee_target())
-	if (not on_line and not counter and not queued_direction and air.chasing(air.partner,body)
-			and (not queued_target or queued_target == air.partner) and _clear_to(air.partner)):
-		victim = air.partner
+	var switching: Target
+	if not on_line and not counter:
+		if level == 0 and not queued_direction: switching = air.switch_target(self)
+		if switching:
+			victim = switching
+			queued_aim = (victim.global_position-body.global_position).slide(Vector3.UP).normalized()
+		elif (air.chasing(air.partner,body) and (not queued_target or queued_target == air.partner)
+				and _clear_to(air.partner)):
+			victim = air.partner
+		if victim != air.partner and air.partner: air.clear()
+	if not switching and not counter and not on_line and body.grounded and level < 2:
+		var rear := exchange.rear_target(self)
+		if rear:
+			victim = rear
+			queued_aim = (rear.global_position-body.global_position).slide(Vector3.UP).normalized()
 	var distant := not victim and not on_line
 	if distant:
 		victim = MeleeWeb.distant(self)
@@ -1411,6 +1481,7 @@ func _request() -> void:
 	var airborne: bool = queued_airborne if on_line else not body.grounded
 	var directed: bool = (airborne and not on_line) or (victim != null and victim == queued_target)
 	var direction := queued_direction if directed else 0
+	if not queued_airborne and direction == KEY_W and air.chasing(victim,body): direction = 0
 	var special := AirCombat.family(place, direction, airborne, on_line, victim != null and victim.heavy)
 	if special: place = special
 	if on_line and not special: manual_branch = inputs.web_branch()
@@ -1432,13 +1503,21 @@ func _request() -> void:
 			else: move = arm_strikes.choose(rotation_bank)
 	sequence.random = rotation_bank.random
 	var follow := sequence.remaining.duplicate() if combat_time-sequence.last_hit <= LINK_TIME else []
-	sequence.begin(level, group, victim, combat_time)
+	# The rolling torso may briefly read as "down" even several metres up.
+	# Earn an aerial continuation, never a floor attack from that snapshot.
+	var follow_tap := not on_line and not direction and level == 0 and air.chasing(victim,body)
+	sequence.begin(level, "juggle" if follow_tap else group, victim, combat_time)
 	var explicit: String = {"strike":"Wire drive", "reel_strike":"Reel catch", "uppercut":"Uppercut", "swing_kick":"Swing kick"}.get(manual_branch,"")
 	var web_variant := manual_branch == "strike" and level < 3 and not mirrored and cast_left
 	if web_variant:
 		explicit = rotation_bank.pick("web strike",level,["Wire drive","Sling strike"],["Sling strike"])
-	var follow_tap := not direction and held_ms < Rhythm.MEDIUM and air.chasing(victim,body)
-	if (level < 3 and not on_line and direction != KEY_W and not follow_tap
+	var route := "air_switch" if switching else air.air_route(victim,body,direction,level)
+	if route and not on_line and not counter and not move:
+		place = route
+		if route == "air_slam": explicit = "Palm slam"
+		elif route == "air_switch": explicit = "Wire drive"
+		else: explicit = "Swinging fist" if air.hits%2 else "Wire drive"
+	elif (level < 3 and not on_line and direction != KEY_W and not follow_tap
 			and air.can_catch(victim,body) and victim.has_grip_space()):
 		place = "intercept"
 		air.direction = queued_direction
@@ -1449,6 +1528,9 @@ func _request() -> void:
 		counter_move = ""
 		counter = null
 	if explicit: inputs.clear()
+	elif (not move and not distant and not on_line and not manual_branch and not queued_direction
+			and level < 2 and linked and victim == previous_target and not inputs.suffix([KEY_T,KEY_R])):
+		explicit = exchange.select(self,victim)
 	if distant and level < 3:
 		move = rotation_bank.pick("approach",level,Links.APPROACH[level],[])
 	if level == 3 and victim and not move and not reserved and not explicit and not special and not on_line:
@@ -1472,7 +1554,11 @@ func _request() -> void:
 	rhythm.spend(level)
 	last_strike = move
 	var chosen_direction := direction if special or group in ["up","back","hook"] else 0
-	intent = Rhythm.key(chosen_direction, level, on_line)
+	intent = exchange.kind if exchange.active else Rhythm.key(chosen_direction, level, on_line)
+	if follow_tap:
+		# A juggle rotates distinct short takes. Repeating the same take is
+		# still readable, and the ordinary input memory resumes on descent.
+		intent = "air/"+move
 	strike_direction = direction
 	precise_link = Sequence.on_beat(release_time-sequence.last_hit)
 	sequence.timed = countered or precise_link
@@ -1520,7 +1606,7 @@ func _continue_sequence() -> void:
 	# During a launch, wait for the legs to descend into the returning
 	# kick. Keep the route buffered without replaying the uppercut.
 	if (sequence.remaining[0][1] == "air" and who.downed() and who.velocity.y > .4
-			and combat_time-sequence.last_hit < .4):
+			and not air.chasing(who,body) and combat_time-sequence.last_hit < .4):
 		return
 	var old := victim
 	victim = who
@@ -1580,7 +1666,13 @@ func _play_strike(delta: Vector3, linked: bool, on_line: bool) -> void:
 	duration = maxf(body.hero.player.current_animation_length/rate, final_hit+Rhythm.RECOVERY[level])
 	connected = false
 	_set_beat(0)
-	melee_web.start(self,on_line)
+	if exchange.active: exchange.start()
+	elif place in AirCombat.WEB_ROUTES:
+		air.closing = melee_web.begin(MeleeWeb.ZIP,self,victim)
+	elif air.partner == victim and victim and queued_direction == KEY_S:
+		# A pursuit slam applies its floor impulse on confirmed contact.
+		melee_web.begin(MeleeWeb.KICK,self,victim)
+	else: melee_web.start(self,on_line)
 
 func _set_beat(index: int) -> void:
 	beat = index
@@ -1629,16 +1721,24 @@ func _joint(label: String) -> Vector3:
 	return rig.to_global(rig.get_bone_global_pose(joint).origin) + body.global_position - body.hero.global_position
 
 func _advance(dt: float) -> void:
+	if exchange.active and exchange.step(dt): return
 	# Hold only the opening pose while a line is closing the distance.
-	var closing := melee_web.waiting
+	var closing := melee_web.waiting or air.closing
 	var stride := minf(dt,maxf(0.,impact*.30-age)) if closing else dt
 	age += stride
 	# Sample the same authored limb position for physics and rendering, even
 	# if several physics ticks run during one browser frame.
 	body.hero.player.advance(stride)
 	if melee_web.kind: melee_web.step(dt)
+	if place in AirCombat.WEB_ROUTES and not contact:
+		if not melee_web.kind or (air.closing and not air.close_gap(self,dt)):
+			_finish_move()
+			sequence.clear()
+			return
 	if closing:
-		previous_tip = _joint(limb)
+		# The mechanical arms sweep their own harness tips. They have
+		# no hand or foot bone in the hero skeleton.
+		if move not in ArmStrikes.PATTERNS: previous_tip = _joint(limb)
 		return
 	if body.combat_dodging:
 		_step_dodge(dt)
@@ -1707,7 +1807,7 @@ func _melee(dt: float) -> void:
 		var root := _joint(from_joint)
 		for dummy in targets:
 			if place == "finish" and dummy != finish.target: continue
-			if place == "counter" and dummy != victim: continue
+			if (exchange.active or place == "counter" or place in AirCombat.WEB_ROUTES) and dummy != victim: continue
 			if place == "intercept" and (dummy != victim or not air.can_catch(dummy,body)): continue
 			if dummy.dead or ((grapple or manual_branch == "sweep") and dummy != victim): continue
 			var skip := Hitbox.intent(tip.y - dummy.global_position.y, age - impact) if not dummy.downed() else 0
@@ -1797,34 +1897,69 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	elif place in ["rise", "dive", "throw", "slam"]:
 		push = AirCombat.impulse(place, forward, mirrored)
 		reaction = "launch" if push.y > 0. else "down"
-	if finisher and reaction == "launch" and strike_direction == KEY_W and body.grounded and not sequence.automatic:
+	var launcher: bool = finisher and reaction == "launch" and place != "throw" and body.grounded
+	if launcher:
 		push = forward*1.4 + Vector3.UP*(17. if dummy.heavy else 10.5)
-	if finisher and place in ["dive","slam"] and scale_hit >= .8 and not dummy.is_on_floor():
-		dummy.ground_bounce = true
-	var juggling := (level == 0 and not strike_direction and place != "intercept" and not dummy.dead
-		and dummy.bound <= 0. and air.chasing(dummy,body))
+	if finisher and place == "air_slam" and scale_hit >= .8:
+		push = forward*.6+Vector3.DOWN*(20. if dummy.heavy else 10.)
+		reaction = "down"
+	if finisher and place in ["dive","slam","air_slam"] and scale_hit >= .8 and not dummy.is_on_floor():
+		# Never commit the player to following a falling body off a roof.
+		if air.partner != dummy or _ray(dummy.global_position+Vector3.UP*.1,dummy.global_position+Vector3.DOWN*16.):
+			air.arm_bounce(dummy)
+	if place == "air_switch" and dummy.downed() and not dummy.is_on_floor() and not body.grounded:
+		air.partner = dummy
+		air.hits = 0
+	# Earned kicks keep the initiating Light's lift even when the fitted
+	# animation belongs to Medium or Heavy in the standalone rotation.
+	var quick := sequence.tier == 0 if sequence.automatic else (level == 0 and not strike_direction)
+	var juggling := (quick and place != "intercept" and dummy != tether and air.chasing(dummy,body))
 	if juggling:
-		push = forward*.6 + Vector3.UP*3.
+		push = forward*(3. if dummy.heavy else 1.65) + Vector3.UP*3.
 		reaction = "launch"
+	if exchange.throwing:
+		push = exchange.impulse
+		reaction = "down"
+	elif exchange.kind == exchange.PASS:
+		push = forward*1.35
+		reaction = "light"
 	dummy.hit(damage, push*scale_hit, reaction, zone, move, beat, mirrored, at)
+	if exchange.active: exchange.contact(dummy)
 	if not body.grounded and body.has_method("combat_air_hit"): body.combat_air_hit()
 	if finisher and scale_hit >= .8 and not dummy.dead and dummy.bound <= 0.:
-		if reaction == "launch" and body.grounded and dummy.velocity.y > 0.:
-			air.launch_target = dummy
-			air.expires = combat_time+.72
+		if launcher and dummy.velocity.y > 0.:
+			if dummy == tether: _let_go()
+			_follow_hit(dummy)
+		elif place == "air_slam":
+			dummy.velocity.y = -10.
+			body.velocity.y = 0.
 		elif place == "intercept": air.catch_body(self,dummy)
 		if place == "throw": environment.throw_body(dummy)
+	var accent := ""
 	if finisher:
+		var broken_before: bool = dummy.broken > 0.
 		if scale_hit >= .8 and not sequence.automatic and not sequence.confirmed:
 			finish.strike(dummy,strike_direction,level,precise_link,closing)
 		if scale_hit >= .8 and not air.grip:
 			finish.reserve(dummy)
-			if finish.pending == dummy and reaction != "launch" and place not in ["throw","slam","dive"]:
+			if finish.pending == dummy and not exchange.throwing and reaction != "launch" and place not in ["throw","slam","dive","air_slam"]:
 				# Keep the broken opponent within reach through the recovery.
 				dummy.velocity = dummy.velocity.limit_length(1.5)
-			if not finish.pending and (level >= 2 or reaction == "launch" or dummy.broken > 0.): cinematic.trigger()
+			# Save the slam accent for actual roof contact. An automatic
+			# continuation can borrow a Heavy take from a different tier.
+			if not dummy.ground_bounce:
+				if place == "throw": accent = "throw"
+				elif reaction == "launch" and not juggling and dummy.velocity.y > 0.: accent = "launch"
+				elif sequence.tier == 3 and sequence.remaining.is_empty(): accent = "impact"
+				elif sequence.tier == 2 and not sequence.automatic: accent = "impact"
+				elif not broken_before and dummy.broken > 0. and not finish.pending: accent = "break"
 		sequence.hit_at = combat_time
 		sequence.confirm(dummy, scale_hit >= .8, sequence.timed, sequence.changed)
+		if air.falling or exchange.active: sequence.remaining.clear()
+		elif juggling and sequence.tier == 0 and sequence.remaining:
+			# Keep the bonus kick. A downward finish still needs a player input.
+			if sequence.remaining[0][0] in ["Swing kick","Wire boots"]: sequence.remaining.resize(1)
+			else: sequence.remaining.clear()
 	if dummy == tether: _let_go()
 	chain += 1
 	total += damage
@@ -1836,19 +1971,54 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	if zone == Hitbox.HEAD: caption += "   HEADSHOT"
 	if scale_hit < 1.: caption += "   REPEAT %d%%" % roundi(scale_hit*100.)
 	var stop: float = take[8] + minf(.05, speed*.0015) + (.02 if zone == Hitbox.HEAD else 0.)
+	if exchange.throwing:
+		accent = "throw"
+		environment.throw_body(dummy,dummy.dead)
 	melee_web.contact(dummy)
-	_impact(dummy, at, stop if finisher else .03, damage/30.)
+	_impact(dummy, at, stop if finisher else .03, damage/30., accent)
 	# A single lift permits a follow-up without discarding horizontal travel.
 	if finisher and scale_hit >= .8 and dummy.bound <= 0. and place in ["rise", "dive", "airzip"]:
 		body.combat_rebound(AirCombat.rebound(place, body.velocity, forward))
 	elif juggling and scale_hit >= .8 and not dummy.dead:
-		air.lift(dummy,body)
+		air.lift(dummy,body,duration-age)
 	elif place == "juggle" and scale_hit >= .8:
 		body.velocity.y = maxf(body.velocity.y, 3.4)
 
-func _impact(dummy: Target, at: Vector3, stop: float, strength: float) -> void:
+func _step_target(who: Target, dt: float) -> void:
+	var slamming := who.ground_bounce and not who.is_on_floor()
+	who.step(dt,body.global_position)
+	if slamming and not who.ground_bounce and who.is_on_floor():
+		air.landed(who,body)
+		_accent(who,who.global_position+Vector3.UP*.06,"slam")
+
+func _release_frame() -> void:
+	cinematic.target = null
+	if body.has_method("frame_impact"): body.frame_impact(Vector3.ZERO,0.)
+
+func _cancel_impact() -> void:
+	cinematic.interrupt()
+	_release_frame()
+	body.combat_scale = 1.
+	impact_fx.clear()
+	shake = 0.
+	body.camera.h_offset = shoulder
+	body.camera.v_offset = 0.
+
+func _accent(who: Target, at: Vector3, kind: String) -> void:
+	impact_fx.hit(at,kind)
+	if not kind: return
+	shake = maxf(shake,1.55 if kind in ["finish","slam"] else 1.28)
+	if not cinematic.trigger(kind) or holding or pending == KEY_T: return
+	# A Light/Medium can borrow a launcher or break guard. Keep the normal
+	# angle unless the player chose a directed launch or a powered strike.
+	if kind == "break" or (kind == "launch" and sequence.tier < 2 and strike_direction != KEY_W): return
+	cinematic.target = who
+
+func _impact(dummy: Target, at: Vector3, stop: float, strength: float, kind := "") -> void:
 	_opening_hit(dummy)
-	_hitstop(dummy, at, stop, strength)
+	# Keep contact feedback brief when the local clock already stretches it.
+	_hitstop(dummy,at,minf(stop,.033) if kind else stop,strength)
+	if kind or strength > .15: _accent(dummy,at,kind)
 
 func _hitstop(dummy: Target, at: Vector3, stop: float, strength: float, brake := true) -> void:
 	if struck and struck != dummy: struck.resume()
@@ -1895,7 +2065,10 @@ func object_pose(phase: String) -> void:
 	Moves.play(body.hero, object_action, not throwables.left, heading, false, Rhythm.COMBAT_RATE)
 
 func interrupt_pair(who: Target) -> void:
-	if air.grip == who or finish.target == who or (victim == who and _committed_line()):
+	if victim == who and exchange.attached:
+		interrupt_sequence("outside hit")
+		return
+	if air.partner == who or air.grip == who or finish.target == who or (victim == who and _committed_line()):
 		interrupt_sequence("outside hit")
 
 func object_impact(who: Target, at: Vector3, impulse: Vector3, damage: int, zone: int) -> void:
@@ -1907,8 +2080,7 @@ func object_impact(who: Target, at: Vector3, impulse: Vector3, damage: int, zone
 	total += damage
 	combo_left = LINK_TIME
 	caption = "WEB THROW"
-	_impact(who,at,.055,damage/30.)
-	if damage >= 22: cinematic.trigger()
+	_impact(who,at,.055,damage/30.,"impact" if damage >= 22 else "")
 
 func _release_web(now: int) -> void:
 	if holding: web_released_at = now
@@ -2114,8 +2286,10 @@ func _process(dt: float) -> void:
 	if not active: return
 	if outlines and not targets.is_empty(): _draw_outlines()
 	var camera: Camera3D = body.camera
-	dt *= cinematic.scale
+	impact_fx.draw(dt,camera)
 	shake = maxf(0., shake - dt*4.2)
+	burst_age += dt
+	dt *= cinematic.scale
 	var throw := shake*shake*.10
 	var clock := Time.get_ticks_msec()*.001
 	# Step the view over his shoulder in a fight, or his back hides every hit.
@@ -2123,7 +2297,6 @@ func _process(dt: float) -> void:
 	shoulder = move_toward(shoulder, .81 if close else 0., dt*4.2)
 	camera.h_offset = shoulder + throw*sin(clock*83.)
 	camera.v_offset = throw*sin(clock*71.+1.3)
-	burst_age += dt
 	burst.visible = burst_age < .13
 	if burst.visible:
 		var size := burst_size*(.55+.75*sqrt(burst_age/.13))
@@ -2132,6 +2305,7 @@ func _process(dt: float) -> void:
 	if move == "Barrage":
 		_draw_barrage()
 	melee_web.draw()
+	exchange.draw()
 	throwables.draw()
 	if web == Web.NONE: return
 	var wrist: Vector3 = body.hero.wrist_position(cast_left)

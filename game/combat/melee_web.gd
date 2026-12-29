@@ -1,8 +1,10 @@
 extends RefCounted
 ## Short-lived physical lines owned by one striking animation. T, traversal and
 ## Barrage each keep their own rig, hit state and lifetime.
+const AirCombat = preload("res://combat/air_combat.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
 const Moves = preload("res://combat/moves.gd")
+const Restraint = preload("res://combat/web_restraint.gd")
 const Target = preload("res://combat/target.gd")
 const ZIP := "Chest zip punch"
 const KICK := "Reel kick"
@@ -12,7 +14,9 @@ const INTERRUPT := "Wrist interrupt"
 const PAIR := "Double pull"
 const DRAG := "Launch and drag"
 const ORBIT := "Orbit strike"
-const WALL := "Wall restraint"
+const WALL := Restraint.WALL
+const FLOOR := Restraint.FLOOR
+const OBJECT := Restraint.OBJECT
 const TWIN := "Twin-line drive"
 const RANGE := 12.
 const SEPARATION := 1.25
@@ -48,7 +52,10 @@ var _long := false
 var _action := 0
 var _pivot := Vector3.ZERO
 var _swing := false
-var _wall := {}
+var _anchor := {}
+var _next_pair := 0
+var _next_pin := 0
+var _next_floor := 3
 var _direction := Vector3.ZERO
 var _radial := Vector3.ZERO
 var _angle := 0.
@@ -144,27 +151,31 @@ func start(arena: Node, on_line: bool) -> void:
 	if arena.move == "Web vault" and (begin(PENDULUM,arena,who) or begin(KICK,arena,who)): return
 	if not _owed and not sweep and not dragging: return
 	var options := []
-	var other: Node
 	if _attacking(who): options.append(INTERRUPT)
 	if sweep: options.append(TRIP)
 	if dragging: options.append(DRAG)
 	if arena.place == "side" and arena.body.grounded: options.append(ORBIT)
 	if arena.limb.ends_with("Foot") and (not arena.body.grounded or delta.length() > 1.6):
 		options.append(PENDULUM)
-	if arena.level >= 2 and arena.body.grounded:
-		if not who.downed(): options.append(WALL)
-		for candidate in arena.targets:
-			if candidate == who or not _valid(arena,candidate) or candidate.downed(): continue
-			if candidate.global_position.distance_to(who.global_position) > 3.8 or not arena._clear_to(candidate): continue
-			other = candidate
-			options.append(PAIR)
-			break
-		options.append(TWIN)
+	# Close neutral taps and the end of a combo can use the surroundings.
+	# Don't break a promised launcher or pin the partner mid-sequence.
+	if arena.body.grounded and not who.downed() and absf(delta.y) <= .55:
+		if _slot >= _next_pair: options.append(PAIR)
+		if (_slot >= _next_pin and not arena.sequence.remaining
+				and Moves.TAKES[arena.move][10] != "launch"):
+			options.append_array([WALL,OBJECT])
+			# Prefer a floor pin mid-string. Keep most openers free for a crossing.
+			if _slot >= _next_floor and (arena.chain > 0 or _slot >= _next_floor+3): options.append(FLOOR)
+	if arena.level >= 2 and arena.body.grounded: options.append(TWIN)
 	options.append_array([KICK,ZIP])
 	while not options.is_empty():
 		var option := choose(arena.move,options)
 		if not option: break
-		if begin(option,arena,who,other if option == PAIR else null): return
+		if option == PAIR:
+			for candidate in arena.targets:
+				if candidate == who or not _valid(arena,candidate) or candidate.downed(): continue
+				if begin(PAIR,arena,who,candidate): return
+		elif begin(option,arena,who): return
 		options.erase(option)
 
 func clear() -> void:
@@ -174,6 +185,7 @@ func clear() -> void:
 	_lines.clear()
 	_retract = 0.
 	_kind = ""
+	_anchor = {}
 	_arena = null
 	_target = null
 	_other = null
@@ -199,7 +211,7 @@ func begin(technique: String, arena: Node, who: Node, other: Node = null) -> boo
 	var offset: Vector3 = who.global_position-body.global_position
 	var flat := offset.slide(Vector3.UP)
 	_direction = flat.normalized()
-	_long = flat.length() > (3.4 if arena.easy else 2.8) and body.grounded
+	_long = arena.place != "air_switch" and body.grounded and flat.length() > (3.4 if arena.easy else 2.8)
 	if _long and (technique != ZIP or distant(arena) != who): return false
 	match technique:
 		TRIP:
@@ -211,13 +223,16 @@ func begin(technique: String, arena: Node, who: Node, other: Node = null) -> boo
 			if arena.level < 2 or (arena.move and Moves.hit_count(arena.move) != 1): return false
 		PAIR:
 			if not _valid(arena,other) or other == who or other == arena.tether or not arena._clear_to(other): return false
+			if who.downed() or other.downed() or who.gripping or other.gripping: return false
 			var gap: Vector3 = other.global_position-who.global_position
-			if gap.length() > 3.8 or gap.length() <= .62 or absf(gap.y) > .6 or not arena.squad.sight(who.chest(),other.chest()): return false
+			if gap.length() > 3.8 or gap.slide(Vector3.UP).length() < .9 or absf(gap.y) > .6: return false
+			if not arena.squad.sight(who.chest(),other.chest()): return false
 		DRAG:
 			if not who.downed() or who.is_on_floor() or who.global_position.y <= who.home.y+.3: return false
-		WALL:
-			_wall = arena._ray(who.chest(),who.chest()+_direction*1.25)
-			if not _wall or absf(_wall.normal.y) >= .3 or _wall.normal.dot(_direction) > -.6: return false
+		WALL,FLOOR,OBJECT:
+			if not body.grounded or who.downed() or who.gripping: return false
+			_anchor = Restraint.find(arena,who,technique,_direction)
+			if not _anchor: return false
 		ORBIT:
 			if who.downed() or not body.grounded or flat.length() < .95 or flat.length() > 2.2: return false
 			_radial = -flat
@@ -247,7 +262,7 @@ func begin(technique: String, arena: Node, who: Node, other: Node = null) -> boo
 	_target = who
 	_other = other
 	_action += 1
-	_waiting = _long or technique == ORBIT
+	_waiting = _long or technique in [ORBIT,PAIR]
 	for i in (2 if technique in [PAIR,TWIN] else 1):
 		var hand := left if i == 0 else not left
 		var partner: Node = other if i == 1 and other else who
@@ -330,11 +345,9 @@ func step(dt: float) -> void:
 	if _time > 1.1 or not _valid(_arena,target) or not _arena._clear_to(target):
 		clear()
 		return
-	if kind == WALL:
-		var behind: Dictionary = _arena._ray(target.chest(),target.chest()+_direction*1.25)
-		if not behind or behind.collider != _wall.collider or behind.normal.dot(_direction) > -.6:
-			clear()
-			return
+	if kind in Restraint.KINDS and not Restraint.intact(_arena,target,_anchor):
+		clear()
+		return
 	if kind == PENDULUM:
 		if _swing:
 			if _body.anchor.is_empty() or _body.anchor.point.distance_to(_pivot) > .35:
@@ -377,6 +390,11 @@ func step(dt: float) -> void:
 	if not _attached:
 		_attached = true
 		match kind:
+			PAIR:
+				_next_pair = _slot+3
+			WALL,FLOOR,OBJECT:
+				_next_pin = _slot+3
+				_next_floor = _slot+5
 			INTERRUPT:
 				if _attacking(target) != _windup:
 					clear()
@@ -397,13 +415,22 @@ func step(dt: float) -> void:
 		PAIR: _pair(dt)
 		ORBIT: _orbit(dt)
 		PENDULUM: _pendulum(dt)
-		WALL:
+		WALL,FLOOR,OBJECT:
 			if _landed: _pin(dt)
 		DRAG:
 			if _landed and not _arena.air.grip: clear()
 	if kind and not _waiting and not _landed and _arena.age > _arena.impact+.075: clear()
 
+# Let the cast open into a loop, then take up the slack before full force.
+func _tension() -> float:
+	if _attached and _arena.place in AirCombat.WEB_ROUTES: return 1.
+	var taut := .095 if _waiting or _paired else clampf(_arena.impact*.55,.055,.095)
+	return smoothstep(.02,taut,_time)
+
 func _reel(dt: float) -> void:
+	# AirCombat owns the entire 3D approach on these casts.
+	if _arena.place in AirCombat.WEB_ROUTES: return
+	if _tension() < 1.: return
 	var delta: Vector3 = (target.global_position-_body.global_position).slide(Vector3.UP)
 	if _long:
 		if not _waiting: return
@@ -432,23 +459,33 @@ func _reel(dt: float) -> void:
 func _pair(dt: float) -> void:
 	if _paired: return
 	var gap: Vector3 = (_other.global_position-target.global_position).slide(Vector3.UP)
-	if not _arena.squad.sight(target.chest(),_other.chest()):
+	if (target.downed() or _other.downed() or target.gripping or _other.gripping
+			or absf(target.global_position.y-_other.global_position.y) > .6 or gap.length() > 4.
+			or not _arena.squad.sight(target.chest(),_other.chest())):
 		clear()
 		return
-	var motion := gap.normalized()*clampf((gap.length()-.58)*.5,0.,12.*dt)
+	# A crossing during flight isn't a smash. Both bodies must travel under
+	# tension. Sweep both capsules before committing either half of the pull.
+	if gap.length() <= .62 or (_distance == 0. and gap.length() < .78):
+		clear()
+		return
+	if _tension() < 1.: return
+	var travel := minf((gap.length()-.62)*.5,dt*minf(20.,9.+_distance*32.))
+	var motion := gap.normalized()*travel
 	if target.test_move(target.global_transform,motion) or _other.test_move(_other.global_transform,-motion):
 		clear()
 		return
+	if _distance == 0.:
+		target.stun(.22)
+		_other.stun(.22)
 	if target.move_and_collide(motion) or _other.move_and_collide(-motion):
 		clear()
 		return
-	if (target.global_position-_other.global_position).slide(Vector3.UP).length() > .62: return
-	var environment = _arena.get("environment")
-	if environment and environment.has_method("pair_contact"):
-		environment.pair_contact(target,_other,_action)
-	# Keep both wrist strands until the impact or miss window. The bodies
-	# have already met and must never be pulled a second time.
-	_paired = true
+	_distance += travel
+	if (target.global_position-_other.global_position).slide(Vector3.UP).length() > .625: return
+	_waiting = false
+	_paired = _arena.environment.web_smash(target,_other,_action)
+	if not _paired: clear()
 
 func _orbit(dt: float) -> void:
 	if not _waiting: return
@@ -492,16 +529,29 @@ func _drag() -> void:
 	if target.get("ground_bounce") != null: target.ground_bounce = true
 
 func _pin(dt: float) -> void:
-	var hit: KinematicCollision3D = target.move_and_collide(_direction*dt*10.)
-	if not hit: return
-	if hit.get_collider() == _wall.collider and hit.get_normal().dot(_direction) < -.6:
-		target.restrain()
+	if kind != OBJECT:
+		var motion := _direction if kind == WALL else Vector3.DOWN
+		var travel := minf(dt*10.,(1.25 if kind == WALL else .4)-_distance)
+		if travel <= 0.:
+			clear()
+			return
+		var hit: KinematicCollision3D = target.move_and_collide(motion*travel)
+		_distance += travel
+		if not hit: return
+		if hit.get_collider() != _anchor.collider or hit.get_normal().dot(_anchor.normal) < .8:
+			clear()
+			return
+	if Restraint.intact(_arena,target,_anchor):
+		_arena.environment.bind(target,_anchor)
 	clear()
 
 func contact(who: Node) -> void:
 	if _retract > 0.: return
 	if attached and target == who and not who.dead:
-		if kind == WALL or (kind == DRAG and _arena.place == "intercept"):
+		if kind in Restraint.KINDS:
+			_landed = _arena.beat+1 == Moves.hit_count(_arena.move)
+			return
+		if kind == DRAG and _arena.place == "intercept":
 			_landed = true
 			return
 		if kind == PENDULUM:
@@ -547,15 +597,11 @@ func _draw_cast(line: Dictionary, wrist: Vector3, end: Vector3, unwind: float) -
 	var tip := end.lerp(wrist,smoothstep(.25,1.,unwind))
 	var right := _direction.cross(Vector3.UP)
 	var out := (right*(-1. if line.left else 1.)+Vector3.UP*.55).normalized()
-	var slack := 1.-smoothstep(.025,.125,_time)
+	var slack := 1.-_tension()
 	var bow := out * minf(.63,wrist.distance_to(tip)*1.15) * maxf(slack,sin(PI*unwind))
-	if bow.length_squared() < .0001:
-		line.silk.prepare_surface(wrist,tip)
-		return
-	var middle := wrist.lerp(tip,.5)+bow
-	if not _sight(wrist,middle) or not _sight(middle,tip):
-		line.silk.prepare_surface(wrist,tip)
-		return
+	if bow.length_squared() > .0001:
+		var middle := wrist.lerp(tip,.5)+bow
+		if not _sight(wrist,middle) or not _sight(middle,tip): bow = Vector3.ZERO
 	var points := PackedVector3Array()
 	points.resize(line.silk.PARTICLE_COUNT)
 	for i in points.size():

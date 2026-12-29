@@ -1,6 +1,38 @@
 # Rooftop combat verification
 
-## Wider web aim and easier aerial follow-ups
+## Web choreography on December 29, 2026
+
+Tested `feature/web-choreography` with the [current controls](../COMBAT-MASTERY.md). Both boot packs, 297 region indexes and 88,513 map files passed validation. The desktop pack was 24,822,846 bytes with SHA-256 `4f1afdd45345f9f4d8eef89259907212511e37fd55db45a64ab6638857f5ab84`. Its bytes matched the native capture pack.
+
+### What repeated R does
+
+The [exchange tests](../tools/web_exchange_test.gd) reset the opponents between attempts while keeping the move rotations. Each solo attempt starts 1.25 m away on clear ground. In each group attempt two bystanders enter on opposite sides after the opener. Both 60 and 120 Hz produced the following outcomes.
+
+| Setup | Observed result per rate |
+|---|---|
+| 20 neutral three-tap attempts | 10 crossings followed by 10 shoulder releases |
+| 10 group attempts | 6 releases with both bystanders struck |
+| Heavy opponent | The hero crosses outside the opponent and keeps the target for the next tap |
+| Unsafe lane or interrupted throw | No crossing over the lip or through a wall, no delayed release after another hit |
+
+The mixed replay uses moving enemies and stages a new approach for each request, alternating between 1.3, 3 and 9 metres. Route A varies R directions and charge. Route B adds T, Space and dodges. A visible automatic strand from the wrist counted once per melee start, including a miss. Manual T and swing lines were excluded. This measures casts. The separate trials above measure completed throws.
+
+| Simulation Hz | A Easy | A Hard | B Easy | B Hard |
+|---:|---:|---:|---:|---:|
+| 60 | 79 / 107 | 77 / 106 | 72 / 108 | 75 / 106 |
+| 120 | 75 / 101 | 82 / 108 | 75 / 108 | 70 / 106 |
+
+Across 850 starts, 605 had visible automatic webs (71.2%). Chest zip punch accounted for 246, double pull for 147, floor restraint for 56 and object restraint for 21. The longer maneuvers were rarer in this replay, with five circles, four slides and one outside kick. Staying on one close target for successive neutral taps is the best way to see the longer sequences.
+
+### Playback and presentation
+
+- All twelve combat suites in the [plan](superpowers/plans/2026-12-29-web-choreography.md) passed with fixed rates of 60 and 120. The new motion and impact tests also set the physics rates explicitly. Two reviewers checked native gameplay frames. The final pass rechecked corrections to the aerial follow-up, landing, heavy follow-up and combo totals.
+- A silent 45.67 s native capture ran with 60 Hz physics and 30 recorded frames/s. It used the actual roof, assisted difficulty, disarmed opponents, fixed input times and the gameplay camera. The group sweep staged two stunned bystanders at the second R release. The wall and double-pull examples used briefly stunned targets. The standalone dodge and finisher used a staged kick and preloaded Focus respectively.
+- The sweep recorded 5 hits and 50 damage, including 14 per bystander. The double pull dealt 18 each on collision. The wall pin lasted 2 s. W + R then regular and fast R taps reached an earned aerial finish without Space. The normal case lifted the hero 5.73 m and the opponent 5.64 m. The two landings had 1.56 and 1.26 m horizontal separation. No extra attack played after the knockout.
+- The local combat clock reached 0.25× on a perfect dodge, 0.18× on throws and 0.10× on finishes. Tight camera angles can still overlap silhouettes or briefly crop a boot during the shoulder arc.
+- Chrome opened the fall route, passed the locker and reached gameplay at 1280 × 720 with matching WebGL buffer and 1.0 render scale. A direct Web Audio probe after R started all three buffers at 48 kHz. The fights were recorded in native Godot. A full browser fight, perceived sound balance and sustained browser frame pacing remain unverified.
+
+## Earlier build · Wider web aim and easier aerial follow-ups
 
 Tested December 28, 2026 on `feature/rooftop-combat-redesign`. The [quick guide](../COMBAT-MASTERY.md) covers the inputs. All ten combat suites passed at fixed 60 and 120 fps. Both boot packs, 297 region indexes and 88,513 map files passed validation. The desktop pack was 24,782,674 bytes with SHA-256 `30eccdc73bf6e265779df57be47e28a5c8cc3eced42ac1bcb16508bad8a2abc0`.
 

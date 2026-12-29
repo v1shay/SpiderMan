@@ -216,6 +216,7 @@ var combat_dodging := false
 var combat_pursuit: Callable
 var combat_float := 0.
 var combat_push := 0.
+var _impact_camera := preload("res://combat/impact_camera.gd").new()
 var combat_scale := 1.
 const TrainingRoof = preload("res://combat/training_roof.gd")
 var _combat_floor := -INF
@@ -398,6 +399,8 @@ func _discard_dash() -> void:
 
 func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
 	_discard_dash()
+	frame_impact(Vector3.ZERO,0.)
+	combat_scale = 1.
 	combat_opening.reset()
 	combat_dodging = false
 	dazed = 0.
@@ -3413,6 +3416,9 @@ func _frame_wall(focus:Vector3,dt:float):
 		if absf(_escape_arm.normalized().y)<.99:
 			camera.look_at(focus)
 
+func frame_impact(point: Vector3, push: float) -> void:
+	_impact_camera.frame(self,point,push)
+
 func _adjust_camera(dt: float, render_position: Vector3) -> void:
 	var camera_motion := velocity
 	if nyc_active and pole.active:
@@ -3427,10 +3433,10 @@ func _adjust_camera(dt: float, render_position: Vector3) -> void:
 	sling.camera_mix = move_toward(sling.camera_mix, float(sling.active), dt * (3.6 if sling.active else 7.))
 	charge_jump.camera(dt, _jump_charge if not preview_mode else -1.)
 	follow_camera.follow(self, render_position, _camera_velocity, dt)
-	if combat_push > 0.: camera.global_position -= camera.global_basis.z*combat_push
 	if nyc_active and not preview_mode:
 		var focus=render_position+CHEST
 		_frame_wall(focus,dt)
+	if combat_push > 0.: _impact_camera.apply(self,render_position+CHEST)
 
 func camera_clearance(from: Vector3, to: Vector3) -> Vector3:
 	var direction := to - from

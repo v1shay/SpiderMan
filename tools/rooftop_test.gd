@@ -14,7 +14,10 @@ func run() -> void:
 	_perfect_dodge()
 	_impact_clock()
 	_recovery_counter()
+	_launch_chord()
+	_pursuit_failure()
 	_air_exchange()
+	await _air_physics()
 	_crew_roles()
 	_earned_finish()
 	_finish_contact()
@@ -36,6 +39,8 @@ func _sequence_entry() -> void:
 	for run_index in 12:
 		arena.cancel()
 		arena.body.position = arena.SITE
+		arena.body.velocity = Vector3.ZERO
+		arena.body.grounded = true
 		arena.targets[0].reset()
 		arena.targets[0].position = arena.SITE + Vector3.BACK*1.25
 		arena.targets[0].rotation.y = PI
@@ -169,6 +174,11 @@ func _manual_branches() -> void:
 			if roof.web == roof.Web.PULLING and who.pulled: who.stun(.65)
 			if roof.move == row[2]: break
 		check(roof.move == row[2], "manual %s got %s" % [row,roof.move])
+		if row[2] == "Uppercut":
+			for tick in 50:
+				roof._physics_process(DT)
+				if roof.air.partner: break
+			check(roof.air.partner == who and not roof.tether and not roof.body.grounded,"manual uppercut releases the line and follows")
 		if row[1] >= 500: check(not roof.sequence.remaining.is_empty(), "Full swing kick links")
 		if row[0] == 2: check(roof.rhythm.stamina >= 85., "earned sweep no debit")
 		roof.free()
@@ -217,16 +227,41 @@ func _perfect_dodge() -> void:
 			roof.free()
 
 func _impact_clock() -> void:
+	var initial := Engine.physics_ticks_per_second
 	for hz in [60,120]:
+		Engine.physics_ticks_per_second = hz
+		var dt: float = 1./hz
 		var clock = preload("res://combat/impact_time.gd").new()
-		check(clock.trigger() and not clock.trigger(),"one shared slowdown")
-		var elapsed := 0.
-		for tick in hz:
-			elapsed += clock.tick(1./hz)
-			if tick+1 == hz/10: check(is_equal_approx(clock.scale,.32),"slow plateau")
-		check(absf(elapsed-.66) < .001 and clock.scale == 1. and not clock.trigger(),"real-time recovery and cooldown")
-		for tick in roundi(1.5*hz)+1: clock.tick(1./hz)
+		for row in [["dodge",.25,.65,0.],["launch",.25,.65,.2],["impact",.18,.9,.45],
+				["break",.18,.9,0.],["throw",.18,.9,.45],["slam",.18,.9,.45],["finish",.10,1.2,.75]]:
+			clock.reset()
+			var kind: String = row[0]
+			check(clock.trigger(kind) and not clock.trigger(kind),kind+" cannot restart")
+			for tick in roundi(row[2]*hz):
+				check(clock.tick(dt) > 0.,kind+" never freezes")
+				if tick+1 == roundi(.1*hz):
+					check(is_equal_approx(clock.scale,row[1]) and is_equal_approx(clock.push,row[3]),kind+" plateau")
+			check(clock.scale == 1. and clock.push == 0.,kind+" restored")
+		clock.reset()
+		check(clock.trigger("launch"),"launch starts")
+		for tick in roundi(.3*hz): clock.tick(dt)
+		check(clock.trigger("finish") and is_equal_approx(clock.scale,.25),"finish supersedes smoothly")
+		for tick in roundi(2.5*hz)-1:
+			clock.tick(dt)
+			if tick == 0: check(clock.scale < .25 and clock.scale > .1,"finish ramps from launch")
+			if tick+1 == roundi(.1*hz): check(not clock.trigger("finish"),"no second finish")
+		check(not clock.trigger(),"cooldown follows the finish")
+		clock.tick(dt)
 		check(clock.trigger(),"cooldown expires")
+		for miss in [false,true]:
+			var roof = _link_roof()
+			if miss: roof.targets[0].position += Vector3.RIGHT*8.
+			_press_r(roof,300 if miss else 50)
+			for tick in hz: roof._physics_process(dt)
+			check((roof.targets[0].hits == 0) == miss and roof.cinematic.elapsed >= clock.COOLDOWN
+				and roof.body.combat_push == 0.,"miss and routine Light leave time and camera alone")
+			roof.free()
+	Engine.physics_ticks_per_second = initial
 
 func _recovery_counter() -> void:
 	var roof = _link_roof()
@@ -278,21 +313,81 @@ func _manual_priority() -> void:
 			check(who.hits == 1 and not roof.sweep_target and roof.move not in ["Sweep","Wire drive","Sling strike"],"no stale manual strike "+scenario)
 		roof.free()
 
-func _air_exchange() -> void:
-	var roof = _link_roof()
-	var who: Partner = roof.targets[0]
-	check(not roof.rotation_bank.buckets.has("up0"), "first W strike needs no previous draws")
-	_press_r(roof,60,KEY_W)
-	for tick in 60:
+func _launch_chord() -> void:
+	for delay in [-1,0,16,80,81,999]:
+		var roof = _link_roof()
+		var who: Partner = roof.targets[0]
+		_tap(roof,KEY_W)
+		if delay == -1:
+			_key(roof,KEY_R,true)
+			roof.rhythm.pressed_at -= 60
+			_key(roof,KEY_W,true)
+			_key(roof,KEY_R,false)
+		else:
+			_key(roof,KEY_W,true)
+			if delay > 0: roof._physics_process(.016)
+			roof.combat_time = delay*.001
+			if delay != 999: _press_r(roof,60)
 		roof._physics_process(DT)
-		if who.hits: break
-	check(who.velocity.y > 0. and roof.body.grounded, "uppercut launches opponent alone")
-	roof.combat_time += .721
-	check(not roof.try_follow_launch(),"pursuit expired")
-	roof.combat_time -= .001
-	check(roof.try_follow_launch() and not roof.body.grounded and roof.body.velocity.y > 0.,"voluntary pursuit inclusive")
-	check(not roof.try_follow_launch(),"pursuit spent once")
-	roof.free()
+		if delay <= 80:
+			check(roof.level == 0 and roof.rhythm.stamina == 95. and not roof.body.combat_dodging,"one launch debit %d"%delay)
+			for i in 60:
+				roof._physics_process(DT)
+				if who.hits: break
+			check(who.hits == 1 and roof.air.partner == who and not roof.body.grounded,"W W + R launch %d"%delay)
+		else:
+			check(roof.body.combat_dodging and not who.hits,"plain or late W W keeps its roll %d"%delay)
+		roof.free()
+
+func _pursuit_failure() -> void:
+	for failure in ["clearance","miss","defeat","resist","interrupt"]:
+		var roof = _link_roof()
+		var who: Partner = roof.targets[0]
+		match failure:
+			"clearance": roof.body.follow_clear = false
+			"defeat": who.health = 1.
+			"resist": who.memory[Rhythm.key(KEY_W,0,false)] = 1
+		_press_r(roof,60,KEY_W)
+		roof._physics_process(DT)
+		if failure == "defeat":
+			_press_r(roof,60)
+			_add_partner(roof,who.position+Vector3.BACK*.35)
+		if failure == "miss": who.position.x += 5.
+		if failure == "interrupt": roof.hurt("light",1,Vector3.RIGHT,who.chest(),who)
+		for tick in 60:
+			roof._physics_process(DT)
+			if who.hits: break
+		check(roof.body.grounded and not roof.air.partner,"no follow after "+failure)
+		if failure == "defeat":
+			for tick in 100: roof._physics_process(DT)
+			check(not roof.pending and roof.rotation_bank.turn == 1 and not roof.targets[0].hits,"no stale R retarget after lethal launch")
+		if failure == "clearance":
+			roof.body.follow_clear = true
+			roof.combat_time += .721
+			check(not roof.try_follow_launch(),"pursuit expired")
+			roof.combat_time -= .001
+			check(roof.try_follow_launch() and not roof.body.grounded and roof.body.velocity.y > 0.,"voluntary pursuit inclusive")
+			check(not roof.try_follow_launch(),"pursuit spent once")
+		roof.free()
+
+func _air_exchange() -> void:
+	for direction in [KEY_W,0]:
+		var roof = _link_roof()
+		var who: Partner = roof.targets[0]
+		if not direction:
+			# A neutral heavy can draw a launcher from the standing rotation.
+			for take in Catalog.candidates("close",2):
+				if take != "Inverted pair": roof.rotation_bank.pick("close",2,[take],[])
+		_press_r(roof,60 if direction else 340,direction)
+		roof._physics_process(DT)
+		var launch: String = roof.move
+		_press_r(roof,60)
+		for tick in 160:
+			roof._physics_process(DT)
+			if who.velocity.y > 0.: break
+		check(not roof.body.grounded and who.velocity.y > 0. and roof.body.velocity.y == who.velocity.y and roof.air.partner == who,"rise together "+launch)
+		check(roof.move == launch and roof.age > 0. and roof.pending == KEY_R and not roof.air.launch_target,"retain clip and buffered R "+launch)
+		roof.free()
 	for direction in [KEY_A,KEY_D,KEY_S,0]:
 		var air = AirCombat.new()
 		air.direction = direction
@@ -302,6 +397,206 @@ func _air_exchange() -> void:
 			KEY_D: check(push.x > 0.,"redirect right")
 			KEY_S: check(push.y == -10.,"downward redirect")
 			_: check(push.z < 0.,"throw forward")
+
+# Exercise the actual moving capsules. Traversal still integrates during
+# hitstop, whereas only the struck opponent is held in place.
+func _air_tick(roof, dt: float, held := false) -> void:
+	var body: LinkPlayer = roof.body
+	if not body.grounded:
+		var local_dt := dt*body.combat_scale
+		var eased := minf(local_dt,body.combat_float)
+		body.combat_float -= eased
+		body.velocity.y -= 20.8*(local_dt-.55*eased)
+		if held:
+			body._move_intent = Vector3.BACK
+			body.velocity.z = move_toward(body.velocity.z,5.,17.*local_dt)
+		var time_scale := local_dt/body.get_physics_process_delta_time()
+		body.velocity *= time_scale
+		body.move_and_slide()
+		body.velocity /= time_scale
+		body.grounded = body.is_on_floor()
+	roof._physics_process(dt)
+
+func _moving_roof():
+	var roof = _link_roof()
+	roof.body.add_capsule()
+	roof.body.hero.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	roof.targets[0].mobile = true
+	return roof
+
+func _air_physics() -> void:
+	var old_hz := Engine.physics_ticks_per_second
+	for hz in [60,120]:
+		Engine.physics_ticks_per_second = hz
+		var dt: float = 1./hz
+		var deck: StaticBody3D
+		for heavy in [false,true]:
+			for held in [false,true]:
+				var roof = _moving_roof()
+				if not deck:
+					deck = _box(roof.SITE-Vector3.UP*.5,Vector3(45.,1.,45.))
+					await physics_frame
+				var who: Partner = roof.targets[0]
+				who.set_heavy(heavy)
+				roof.easy = not held
+				_press_r(roof,60,KEY_W)
+				var hits := 0
+				var web_hits := 0
+				var max_gap := 0.
+				var moves := []
+				for tick in hz*7:
+					if tick%roundi(hz/6.) == 5: _press_r(roof,60)
+					var before := who.hits
+					_air_tick(roof,dt,held)
+					if roof.move and not roof.age: moves.append(roof.move)
+					if before and roof.body.grounded: break
+					if before and who.hits > before and not who.is_on_floor() and who.last_damage > 0:
+						hits += 1
+						if roof.place == "air_reel": web_hits += 1
+					if before and not hits: max_gap = maxf(max_gap,absf(roof.body.position.y-who.position.y))
+					if hits >= 8: break
+				var label := "%d Hz heavy=%s held=%s hits=%d %s"%[hz,heavy,held,hits,moves]
+				check(hits >= 5 and web_hits > 0 and max_gap < 1.2,"sustained quick R "+label)
+				roof.free()
+		_air_automatic(hz)
+		_bounce_link(hz)
+		_air_switch(hz)
+		await _air_reel(hz)
+		deck.free()
+		await physics_frame
+		var exposed = _moving_roof()
+		var falling: Partner = exposed.targets[0]
+		exposed.body.position.y += 3.
+		exposed.body.grounded = false
+		falling.position.y += 3.
+		falling.velocity.y = 1.
+		falling.state = "fall"
+		exposed.air.pursue(falling,exposed.body,true)
+		_press_r(exposed,60,KEY_S)
+		for tick in hz:
+			_air_tick(exposed,dt)
+			if falling.hits: break
+		check(falling.hits == 1 and falling.velocity.y < 0. and not falling.ground_bounce and not exposed.air.falling,"no rebound or automatic descent over a drop")
+		exposed.free()
+	Engine.physics_ticks_per_second = old_hz
+
+func _air_automatic(hz: int) -> void:
+	for route in [0,1]:
+		var roof = _moving_roof()
+		var who: Partner = roof.targets[0]
+		# Exercise both earned extensions without paying for another R.
+		roof.sequence.bags[str(Links.AIR)] = [route]
+		_press_r(roof,60,KEY_W)
+		var bonus := ""
+		var gap := 0.
+		var followed := false
+		for tick in hz*5:
+			if tick == roundi(hz*.35): _press_r(roof,60)
+			var before := who.hits
+			_air_tick(roof,1./hz)
+			if roof.sequence.automatic:
+				if who.hits > before:
+					bonus = roof.move
+					check(roof.sequence.remaining.is_empty() and who.velocity.y > 0. and roof.body.velocity.y > 0.,"no automatic slam after "+bonus)
+					_press_r(roof,60)
+				if bonus: gap = maxf(gap,who.position.distance_to(roof.body.position))
+			elif bonus and who.hits > before:
+				followed = not roof.body.grounded and not who.is_on_floor()
+				break
+		check(bonus == Links.AIR[route][0][0] and gap < 2. and followed and not who.ground_bounce,"earned aerial continuation %d Hz %s gap %.2f hits %d"%[hz,bonus,gap,who.hits])
+		roof.free()
+
+func _bounce_link(hz: int) -> void:
+	for interrupt in [false,true]:
+		var roof = _moving_roof()
+		var who: Partner = roof.targets[0]
+		var bounces := 0
+		var follow := false
+		var second := false
+		var cancelled := false
+		_press_r(roof,60,KEY_W)
+		for tick in hz*5:
+			if tick == roundi(hz*.35): _press_r(roof,60,KEY_S)
+			var armed := who.ground_bounce
+			_air_tick(roof,1./hz)
+			if who.ground_bounce and interrupt:
+				roof.interrupt_sequence("jump")
+				cancelled = true
+			if armed and who.is_on_floor() and who.velocity.y > 0.:
+				bounces += 1
+				check(roof.air.rebound_left > 0.,"real floor rebound opens R")
+				_press_r(roof,60)
+			if who.hits == 3 and not follow:
+				follow = not roof.body.grounded and not who.is_on_floor()
+				_press_r(roof,60,KEY_S)
+			if who.hits == 4 and roof.place == "air_slam": second = true
+			if (cancelled or second) and who.is_on_floor() and who.velocity.y <= 0.: break
+		if interrupt: check(cancelled and not bounces and not who.ground_bounce,"cancel pending slam")
+		else: check(bounces == 1 and follow and second and not who.ground_bounce,"one rebound and linked strike %d Hz hits=%d bounces=%d"%[hz,who.hits,bounces])
+		roof.free()
+
+func _air_reel(hz: int) -> void:
+	for scenario in ["light","heavy","covered"]:
+		var roof = _moving_roof()
+		var who: Partner = roof.targets[0]
+		who.set_heavy(scenario == "heavy")
+		who.position += Vector3(0.,3.,1.55)
+		who.state = "fall"
+		who.velocity.y = 2.
+		roof.body.position.y += 3.
+		roof.body.grounded = false
+		roof.air.pursue(who,roof.body,true)
+		_press_r(roof,60)
+		_air_tick(roof,1./hz)
+		check(roof.place == "air_reel" and not roof.melee_web.attached,"drifting partner requests a web")
+		var wall: StaticBody3D
+		if scenario == "covered":
+			wall = _box(roof.SITE+Vector3(0.,3.,1.4),Vector3(3.,6.,.2))
+			await physics_frame
+		var caught := false
+		var from: Vector3 = roof.body.position if who.heavy else who.position
+		for tick in hz:
+			_air_tick(roof,1./hz)
+			caught = caught or roof.melee_web.attached
+			var now: Vector3 = roof.body.position if who.heavy else who.position
+			if not caught: check(absf(now.z-from.z)<.01,"no pull before catch")
+			if who.hits or not roof.move: break
+		if wall:
+			check(not caught and not who.hits,"cover breaks the aerial line")
+			wall.free()
+		else:
+			var to: Vector3 = roof.body.position if who.heavy else who.position
+			check(caught and who.hits == 1 and absf(to.z-from.z)>1. and roof.body.position.distance_to(who.position) <= 1.4,"air reel closes to real contact "+scenario)
+		roof.free()
+
+func _air_switch(hz: int) -> void:
+	for rising in [false,true]:
+		var roof = _moving_roof()
+		var old: Partner = roof.targets[0]
+		old.position = roof.SITE+Vector3.RIGHT*1.3
+		_add_partner(roof,roof.SITE+Vector3.BACK*5.)
+		var who: Partner = roof.targets[1]
+		who.mobile = true
+		var flying: Partner = who if rising else old
+		flying.position.y += 2.6
+		flying.state = "fall"
+		flying.velocity.y = 2.
+		flying.air_hold = .8
+		if not rising:
+			roof.body.position.y += 2.6
+			roof.body.grounded = false
+			roof.air.pursue(old,roof.body,true)
+		var start: Vector3 = roof.body.position
+		var attached := false
+		_press_r(roof,60)
+		for tick in hz:
+			_air_tick(roof,1./hz)
+			if roof.melee_web.attached and roof.melee_web.target == who: attached = true
+			if not attached: check(absf(roof.body.position.z-start.z)<.01,"no zip before wrist catch")
+			if who.hits: break
+		check(attached and who.hits == 1 and not old.hits and roof.body.position.distance_to(who.position) <= 1.4,"target switch rising=%s %d Hz place=%s"%[rising,hz,roof.place])
+		check(roof.air.partner == (who if rising else null),"release previous pursuit on switch")
+		roof.free()
 
 func _crew_roles() -> void:
 	var roof = _link_roof()

@@ -113,6 +113,27 @@ All 26 extended actions keep their source contact frames, limbs and nominal impa
 | Dodges and Henry | The eight dodge cuts isolate a single displacement and plant. Backflip excludes the following uppercut. The rifle and melee cuts separate aim, fire, reload, attack and locomotion. Kneel aim is a held pose. Henry’s native Guard, Kneel, Run and Back loop. The paired responses use full neutral sources with separate impact keys. |
 | Web and other actions | Twip and reversed Yank share just one wrist extension in `spot_skill02`. Safety reuses Twip. High and airborne casts use short suit segments. A grapple can hold or release early on contact, interruption or obstruction. Finishers reuse the body rows selected by [Finish](../game/combat/finish.gd). Object hold and Stance loop. Arm Dash follows traversal and has no combat clip. |
 
+### Recovery and playback speed
+
+The follow-up review used the local neutral banks. Ten cuts regain 101 source frames in total. The last column gives fitted seconds before the tier multiplier. High hammer's kicking ankle now ends 14 cm above the test floor, down from 58 cm. Triple wheel ends with both ankles within 16 cm of the floor before the next weight transfer.
+
+| Move | Old final frame | New final frame | Fitted seconds |
+|---|---:|---:|---:|
+| Roundhouse | 48 | 61 | 0.76 |
+| Short hook | 27 | 33 | 0.52 |
+| Side kick | 43 | 51 | 0.66 |
+| Heel thrust | 34 | 41 | 0.50 |
+| Snap kick | 30 | 39 | 0.59 |
+| High hammer | 45 | 59 | 0.70 |
+| Inside crescent | 43 | 54 | 0.67 |
+| Toe strike | 35 | 41 | 0.55 |
+| Triple wheel | 127 | 133 | 0.961053 |
+| Power roundhouse | 39 | 60 | 0.816 |
+
+Quick lead, Low jab, Straight, Long cross, Leg sweep, Outside crescent, Lead snap and Gut hook keep their frame ranges and play more slowly. Across the 84 ordinary moves, the fastest rate fell from 2.57× to 1.93× source speed. This compares the source span in seconds with the fitted duration at each move's standalone tier, excluding pauses and cinematic slowdown. The timing fixture checks a 2× ceiling and the final foot heights of eight recovered kicks.
+
+All 18 changes retain the source contact frames, limbs and beat counts. In fitted time the largest delay is 77.6 ms for Leg sweep. On the test rig the largest change in the striking limb's position at nominal contact was 5.6 cm for Roundhouse across both orientations. The [contact report](../tools/combat/reaction_pairs.json) records the revised timing. The isolated cuts still stop before separate attacks. For example, extending Kick and palm through its next landing would add a two-handed slam around frame 48.
+
 ### Measured exits
 
 The headless fixture steps the actual rooftop controller at 60 and 120 physics ticks per second with matching manual player advances. It uses a stationary practice opponent and substitutes the strand renderer. The clock below starts on R release and includes impact pauses. The applied animation position is read before another action or Stance can replace it in the same tick. These are representative input traces. The per-clip inventory above checks fitted poses independently of opponent motion.
@@ -121,9 +142,12 @@ The headless fixture steps the actual rooftop controller at 60 and 120 physics t
 |---|---|---|
 | Body one-two alone | Ends at 733 ms | Ends at 717 ms |
 | Buffered R on first contact | Silk hook starts at 733 ms | Silk hook starts at 717 ms |
-| Full, seed 6 | Cross → Body one-two → Power hook. Four contacts, ends at 2.150 s | Same sequence and contacts, ends at 2.117 s |
-| Light-line throw | Reel catch releases on contact at 167 ms, ends at 1.483 s | Releases at 150 ms, ends at 1.467 s |
+| Full, seed 6 | Cross → Body one-two → Power hook. Four contacts, ends at 2.367 s | Same sequence and contacts, ends at 2.342 s |
+| Light-line throw | Reel catch releases on contact at 167 ms, ends at 1.750 s | Releases at 150 ms, ends at 1.725 s |
+| High hammer | One contact at 233 ms, ends at 983 ms | One contact at 225 ms, ends at 958 ms |
 | Dash after beat one | Interrupts at 118 ms of the clip | Interrupts at 118 ms of the clip |
+
+At both frequencies the [combat fixture](../tools/combat_test.gd) checks the transition from Triple wheel to a buffered light and from Uppercut to Flip kick. Both follow-ups must start within one physics tick after the fitted clip finishes. The check uses combat time, which slows during cinematic impacts and stops during hitstop. Triple wheel also has a forced 100 ms stop, a miss, a dash interruption and an exhausted follow-up test.
 
 At the original pace, a buffered or automatic Body one-two left at 358 ms of its 540 ms clip at both frequencies. It now reaches 540 ms in all three uninterrupted cases. Heavy and Full kit strikes keep their own authoring spans. The fitted arm timing and accessory sweep suite covered all six styles. The older Flash punch source puts one foot joint about 11 cm below the test floor in its crouch. Correcting the source height requires a change to the older strikes bank. A stationary fixture cannot establish moving-opponent eligibility, per-suit floor clearance or browser presentation timing.
 

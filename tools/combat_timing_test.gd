@@ -31,7 +31,7 @@ func run() -> void:
 	var original_hz := Engine.physics_ticks_per_second
 	for hz in [60,120]:
 		Engine.physics_ticks_per_second = hz
-		for mode in ["standalone", "buffered", "automatic", "interrupt", "reel"]:
+		for mode in ["standalone", "buffered", "automatic", "interrupt", "reel", "hammer"]:
 			_trace(mode, hz)
 	Engine.physics_ticks_per_second = original_hz
 	print("Combat timing checks completed with %d failures" % failures)
@@ -72,6 +72,15 @@ func _inventory(hero, partner) -> void:
 				and is_equal_approx(Moves.impact_time(move),.222 if cross else .16), move+" independent kit timing")
 		elif row[6] and move != "Twip" and move not in Moves.SPECIAL_ATTACKS:
 			ordinary += 1
+			var rate: float = Rhythm.PLAYBACK[Catalog.home(move)]*Rhythm.COMBAT_RATE
+			var speed: float = (row[2]-row[1])/30.*rate/clip.length
+			check(speed <= 2., move+" exceeds double source speed at its ordinary tier")
+			if move in ["Snap kick","High hammer","Heel thrust","Toe strike","Inside crescent",
+					"Side kick","Power roundhouse","Triple wheel"]:
+				var feet := Moves.sample(hero,clip,["LeftFoot","RightFoot"],clip.length)
+				for foot in feet:
+					check(feet[foot].origin.y >= 0. and feet[foot].origin.y <= .17, move+" ends before plant")
+				check(Moves.hit_count(move) == (3 if move == "Triple wheel" else 1), move+" recovery hits")
 		if move in ["Object pull","Object throw"]:
 			events.append("%.4f %s" % [Moves.impact_time(move),"gather" if move == "Object pull" else "release"])
 		elif move == "Barrage":
@@ -211,6 +220,11 @@ func _trace(mode: String, hz: int) -> void:
 	if mode == "reel":
 		_held_line(roof)
 		_press_r(roof,45,KEY_A)
+	elif mode == "hammer":
+		var pool := Catalog.candidates("close",1)
+		for i in pool.find("High hammer"):
+			roof.rotation_bank.pick("close",1,pool,[])
+		_press_r(roof,180)
 	else: _press_r(roof,500 if mode == "automatic" else 0)
 	print("%d Hz | %s | R release 0.0000" % [hz,mode])
 	var released := false
@@ -256,4 +270,5 @@ func _trace(mode: String, hz: int) -> void:
 	if mode == "buffered": check(starts >= 2, "accepted follow-up survives recovery")
 	if mode == "automatic": check(starts == 3 and hits == 4, "Full completes all three clips and four beats")
 	if mode == "reel": check(released and previous == "Reel catch", "reel releases and settles")
+	if mode == "hammer": check(previous == "High hammer" and hits == 1, "hammer lands once through recovery")
 	roof.free()

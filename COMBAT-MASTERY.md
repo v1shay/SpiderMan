@@ -5,10 +5,12 @@ Open the [fall route](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall), pres
 ## Try one exchange
 
 1. Aim at a standing opponent and **tap R**. Punches, kicks, acrobatics and automatic wrist webs share R. Watch for silk to arc out from a wrist and stick to the opponent. An assisted hit names the technique after **+ WEB**. No T press is required. Some attacks are plain strikes. Try a neutral Light for **Silk hook**, a swinging or aerial Medium for **Web vault**, and T then R for **Sling strike**. These rotate with other eligible attacks.
-2. Release another R around the last impact. Change direction or charge to keep the opponent guessing. Two clean, varied or well-timed strikes can start a sequence. Three ordinary clean strikes can do it too.
+2. Keep tapping **R without steering** in the open. A clean second strike can slide under a light opponent. Tap R again as you emerge behind them for a shoulder throw. In a crowd, watch for two enemies pulled together or a circular throw that hits bystanders. Against a heavy, you swing around them. Cover, spacing and interruptions matter.
 3. Hold R through **Full**, then release. Steer toward another opponent between hits. A jump, a swing or a grounded evade can cut the combination short. Incoming hits can interrupt you.
-4. Hold **W** and tap **R** at close range. When **SPACE   Follow launch** appears, tap **Space**, then keep tapping **R** for an air combo. To catch a descending light enemy, hold R for a Medium or use A/D then R to redirect or S then R to drive them down.
+4. At close range use **W + R** or press **R with the second W** of a double tap. A clean launcher lifts both fighters if there’s room. Release W and keep tapping **R** to stay with them. Aim toward another opponent and tap R to zip across levels. **S + R** slams, with one floor bounce per pursuit. Space is optional if the automatic follow was blocked and the prompt appears.
 5. Watch for the cue over the attacker. Double-tap **A** or **D** just before the blow lands. A perfect dodge automatically counters if the attacker stays within reach. Break their structure and land a close strike with **50 Focus** to finish automatically.
+
+Near a wall, crate or rock, an ordinary R can pin the opponent. A floor pin can also end a string. Try a lone opponent first with **5**, then switch to a group to see collisions. Movement, dodges and incoming attacks can interrupt a long exchange.
 
 ## Charge and movement
 

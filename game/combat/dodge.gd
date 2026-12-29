@@ -2,6 +2,7 @@ extends RefCounted
 ## A first tap is always ordinary movement. A second press consumes the pair.
 const BANK = preload("res://combat/dodges.res")
 const TAP_MS := 250
+const CHORD_MS := 80
 # Each pair alternates independently. Reflection aligns the source with the key.
 # The last field is horizontal travel in metres.
 const OPTIONS = {
@@ -13,6 +14,8 @@ const OPTIONS = {
 
 var first := 0
 var first_at := 0
+var forward_at := -1000
+var rolling_key := 0
 var released := false
 var alternate := {}
 var travel := Vector3.ZERO
@@ -25,15 +28,21 @@ func release(key: int) -> void:
 	if key == first: released = true
 
 func press(key: int, now: int) -> bool:
+	forward_at = -1000
 	if first == key and released and now-first_at <= TAP_MS:
 		clear_tap()
+		if key == KEY_W: forward_at = now
 		return true
 	first = key
 	first_at = now
 	released = false
 	return false
 
+func launch_chord(now_ms: int) -> bool:
+	return not credited and now_ms >= forward_at and now_ms-forward_at <= CHORD_MS
+
 func choose(key: int, look: Vector3) -> Array:
+	rolling_key = key
 	var index: int = alternate.get(key, 0)
 	alternate[key] = 1-index
 	var row: Array = OPTIONS[key][index]

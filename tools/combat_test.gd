@@ -244,8 +244,11 @@ class LinkPlayer extends CharacterBody3D:
 	var combat_pursuit: Callable
 	var combat_float := 0.
 	var combat_push := 0.
+	func frame_impact(_point: Vector3, push: float) -> void: combat_push = push
 	var combat_scale := 1.
+	var follow_clear := true
 	func combat_follow(_point: Vector3) -> bool:
+		if not follow_clear: return false
 		combat_rebound(Vector3.UP*8.)
 		return true
 	func combat_air_hit() -> void: combat_float = .18
@@ -672,8 +675,12 @@ func _links() -> void:
 			["Cross jab","hook",0,"Double hook"], ["Double hook","far",2,"Turning heel"]]:
 		check(row[3] in Links.preferred(row[0],row[1],row[2]), "route "+row[3])
 	check(Links.preferred("Cross","hook",1).is_empty() and Links.preferred("Cross","close",2).is_empty(), "respect family and charge")
-	_buffered_strikes()
-	_link_routes()
+	var original_hz := Engine.physics_ticks_per_second
+	for hz in [60,120]:
+		Engine.physics_ticks_per_second = hz
+		_buffered_strikes(hz)
+		_link_routes(hz)
+	Engine.physics_ticks_per_second = original_hz
 	_link_gates()
 
 func _link_gates() -> void:
@@ -720,18 +727,19 @@ func _link_gates() -> void:
 	check(roof.targets[0].hits == 2 and not roof.pending and is_equal_approx(roof.rhythm.stamina,minf(100.,balance+25./60.)-5.) and roof.level == 0, "zip finishes both beats before follow-up")
 	roof.free()
 
-func _buffered_strikes() -> void:
+func _buffered_strikes(hz: int) -> void:
+	var dt := 1./hz
 	for scenario in ["link", "cancel", "exhausted", "extended", "whiff"]:
 		var roof = _link_roof()
 		if not roof: return
 		for pick in 2:
 			roof.rotation_bank.pick("close", 2, Catalog.candidates("close", 2), [])
 		_press_r(roof, 340)
-		roof._physics_process(.01)
+		roof._physics_process(dt)
 		check(roof.move == "Triple wheel" and roof.rhythm.stamina == 82., "one heavy start")
-		for tick in 60:
+		for tick in hz:
 			if roof.age >= .42: break
-			roof._physics_process(.01)
+			roof._physics_process(dt)
 		var partner: Henchman = roof.targets[0]
 		check(roof.beat == 2 and partner.hits == 2 and not roof._ready_for_next(), "both early beats before buffer")
 		if scenario == "whiff": partner.position += Vector3.RIGHT*5.
@@ -743,23 +751,32 @@ func _buffered_strikes() -> void:
 		var starts := 0
 		var idle_between := false
 		var refused := false
-		var elapsed := 0.
-		for tick in 115:
+		var buffered_at: float = roof.combat_time
+		var stopped := false
+		# Keep watching for duplicate starts for 200 ms of combat time after
+		# the clip ends. The real-time bound only protects against a stuck clock.
+		for tick in 3*hz:
 			if roof.freeze > 0. and roof.move == "Triple wheel" and partner.hits == 3:
-				# A real 100 ms stop plus the remaining motion, including cinematic time.
+				stopped = true
 				roof.freeze = .10
 				if scenario == "cancel": roof.body.dash_started.emit()
 				else:
+					var frozen_at: float = roof.combat_time
 					roof._physics_process(.10)
-					elapsed += .10
-			roof._physics_process(.01)
-			elapsed += .01
-			if starts == 0 and roof.move == "": idle_between = true
+					check(roof.combat_time == frozen_at and roof.freeze == 0., "hitstop preserves recovery")
+			roof._physics_process(dt)
+			var elapsed: float = roof.combat_time-buffered_at
+			if starts == 0 and roof.move == "":
+				if not idle_between and scenario == "whiff":
+					check(elapsed >= left-.0001, "miss preserves Triple wheel recovery")
+				idle_between = true
 			if roof.rhythm.exhaustion > 0.: refused = true
 			if roof.move != "" and roof.age == 0. and not roof.sequence.automatic:
 				starts += 1
-				check(partner.hits == 3 and elapsed >= left+.09 and elapsed < left+.46, "Triple wheel completes before link at %.2f" % elapsed)
+				check(partner.hits == 3 and elapsed >= left-.0001 and elapsed <= left+dt+.0001, "link on first tick after Triple wheel at %.4f" % elapsed)
 				check(roof.previous_tip.is_equal_approx(roof._joint(roof.limb)), "seed new limb")
+			if elapsed >= left+.20: break
+		check(roof.combat_time-buffered_at >= left+.20 and stopped == (scenario != "whiff"), "complete buffer observation "+scenario)
 		check(roof.rotation_bank.turn == 3+starts+int(roof.sequence.automatic), "one record per requested or earned start")
 		if scenario in ["link","extended"]:
 			check(starts == 1 and roof.rhythm.stamina == 95. and not idle_between and not roof.pending, "one buffered light")
@@ -769,7 +786,8 @@ func _buffered_strikes() -> void:
 			if scenario == "whiff": check(partner.hits == 2 and idle_between, "final miss takes full recovery")
 		roof.free()
 
-func _link_routes() -> void:
+func _link_routes(hz: int) -> void:
+	var dt := 1./hz
 	for scenario in ["neutral", "direction", "interrupted", "expired", "different", "intercepted"]:
 		var roof = _link_roof()
 		if not roof: return
@@ -783,12 +801,12 @@ func _link_routes() -> void:
 				"Lead snap","Drive","Hook","Snap kick"]:
 			roof.rotation_bank.record_external(prior)
 		_press_r(roof)
-		roof._physics_process(.01)
+		roof._physics_process(dt)
 		if scenario == "intercepted":
 			_add_partner(roof, roof.targets[0].position)
 			roof.targets.reverse()
-		for tick in 20:
-			roof._physics_process(.01)
+		for tick in ceili(.2*hz):
+			roof._physics_process(dt)
 			if roof.freeze > 0.: break
 		check(roof.move == "Straight" and roof.chain == 1, "real opener contact")
 		if scenario == "intercepted":
@@ -796,27 +814,34 @@ func _link_routes() -> void:
 			roof.targets[1].position += Vector3.RIGHT*6.
 		if scenario == "interrupted": roof.cancel()
 		if scenario == "expired":
-			for tick in 130: roof._physics_process(.01)
+			for tick in ceili(1.3*hz): roof._physics_process(dt)
 		if scenario == "different":
 			_add_partner(roof, roof.targets[0].position)
 			roof.targets[0].position += Vector3.RIGHT*6.
 		_press_r(roof, 40, KEY_A if scenario == "direction" else KEY_W)
 		roof.last_direction = KEY_S
-		for tick in 40:
-			roof._physics_process(.01)
+		for tick in ceili(.4*hz):
+			roof._physics_process(dt)
 			if roof.move != "Straight": break
 		if scenario == "neutral":
 			check(roof.move == "Uppercut" and roof.rhythm.stamina == 90., "confirmed preference before older cuts")
-			for tick in 50:
-				roof._physics_process(.01)
+			var started_at: float = roof.combat_time
+			var clip_time: float = roof.body.hero.player.current_animation_length/roof.rate
+			for tick in ceili(.5*hz):
+				roof._physics_process(dt)
 				if roof.chain == 2: break
 			_press_r(roof,180)
 			var before: float
-			for tick in 135:
+			var regen_wait: float
+			for tick in ceili(1.35*hz):
 				before = roof.rhythm.stamina
-				roof._physics_process(.01)
+				regen_wait = roof.rhythm.rest
+				roof._physics_process(dt)
 				if roof.move != "Uppercut": break
-			check(roof.chain == 2 and roof.move == "Flip kick" and is_equal_approx(roof.rhythm.stamina,before+.25-10.), "real three-input route")
+			var regen := 25.*maxf(0.,dt*roof.cinematic.scale-regen_wait)
+			var played: float = roof.combat_time-started_at
+			check(played >= clip_time-.0001 and played <= clip_time+dt+.0001, "launch keeps full Uppercut recovery")
+			check(roof.chain == 2 and roof.move == "Flip kick" and is_equal_approx(roof.rhythm.stamina,before+regen-10.), "real three-input route")
 		elif scenario == "intercepted":
 			check(roof.move == "Uppercut" and roof.victim == roof.targets[0], "route follows the body actually struck")
 		elif scenario == "direction":

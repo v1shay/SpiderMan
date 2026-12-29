@@ -28,6 +28,7 @@ var state := "guard"
 var clock := 0.
 var mark := 0.
 var bound := 0.
+var restraint: RefCounted
 var primed := false
 var pop := 0.
 var web_size := 1.
@@ -171,6 +172,7 @@ func reset() -> void:
 	pull_approach = Vector3.ZERO
 	mark = 0.
 	bound = 0.
+	restraint = null
 	primed = false
 	last_damage = 0
 	flash = 0.
@@ -241,9 +243,19 @@ func patch_pose(part: int, at: Vector3, shot: Vector3, spin: float) -> Transform
 	at = axis + offset + back*sqrt(maxf(0., radius*radius-offset.length_squared()))
 	return Transform3D(joint.basis.orthonormalized().inverse() * facing, joint.affine_inverse() * (at + back*.008))
 
-func restrain() -> void:
+func restrain(low := false, tie: RefCounted = null) -> void:
+	restraint = tie
 	bound = 2.
 	stun(bound)
+	if low: _enter("stun","Kneel",bound,.09)
+	_dress()
+
+func release_restraint(tie: RefCounted) -> void:
+	# A later Barrage or a reset supersedes the original anchor.
+	if restraint != tie: return
+	restraint = null
+	bound = 0.
+	if state == "stun": clock = minf(clock,.1)
 	_dress()
 
 func begin_pull() -> void:
