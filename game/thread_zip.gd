@@ -1,4 +1,5 @@
 extends Node3D
+const TrainingRoof = preload("res://combat/training_roof.gd")
 ## Bidirectional two-wrist zip. The capsule always owns movement, including at the exit.
 const Sites = preload("res://thread_sites.gd")
 const UP := Vector3.UP
@@ -54,12 +55,14 @@ func build_skyline() -> void:
 		network.tiles.get_or_add(Sites.key(base),[]).append(row)
 	for vent in book.vents:
 		var top := Vector3(vent[0],vent[1],vent[2])
+		if TrainingRoof.owns_vent(top): continue
 		vents.get_or_add(Vector2i(floori(top.x/12.),floori(top.z/12.)),[]).append(top)
 
 func updraft(dt:float) -> void:
 	lift_lock=maxf(0.,lift_lock-dt)
 	if lift_lock>0. or active or actor.grind.active or not actor.anchor.is_empty():return
 	var p:Vector3=actor.global_position
+	if TrainingRoof.over_deck(p): return
 	var cell:=Vector2i(floori(p.x/12.),floori(p.z/12.))
 	for x in range(-1,2):
 		for z in range(-1,2):

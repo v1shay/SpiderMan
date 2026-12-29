@@ -1,4 +1,5 @@
 extends Node3D
+const TrainingRoof = preload("res://combat/training_roof.gd")
 # Build the local effects index incrementally, after control passes to gameplay.
 var pending:Array=[]
 var indexed:=false
@@ -38,6 +39,14 @@ const DRAFT_LENGTH:=.96
 
 func draft_weight()->float:
 	return smoothstep(0.,.62,draft_time)
+
+func clear_draft() -> void:
+	outlet = Vector3.INF
+	draft_time = 0.
+	draft_speed = 0.
+	draft_rise = 0.
+	lift = 0.
+	wings.clear_thermal()
 
 func apply_draft():
 	if draft_time<=0.:return
@@ -303,7 +312,14 @@ func air_step(dt:float):
 		else:
 			for vent:Vector3 in vents:
 				if vent.distance_squared_to(pos)<40000.:nearby.append(vent)
+		for i in range(nearby.size()-1,-1,-1):
+			if TrainingRoof.owns_vent(nearby[i]): nearby.remove_at(i)
 		nearby.sort_custom(func(a:Vector3,b:Vector3):return a.distance_squared_to(pos)<b.distance_squared_to(pos))
+	# Source lists are cached over 10 m. Test the player every tick so a
+	# neighbouring draft cannot carry its forced acceleration over the lip.
+	if TrainingRoof.over_deck(pos):
+		clear_draft()
+		return
 	draft_time=maxf(0.,draft_time-dt)
 	var eligible:bool=p._free_airborne() and (wings.active or (p.dash_age>=1.22 and not p._manual_descent and not p._release_combo_active()))
 	if not eligible:draft_time=0.

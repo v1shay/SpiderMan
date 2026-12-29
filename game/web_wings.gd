@@ -87,6 +87,12 @@ var sweep_latch:=0.
 var queued_side:=0.
 var queue_time:=0.
 
+func clear_thermal() -> void:
+	thermal = 0.
+	thermal_age = 2.
+	draft_pitch = 0.
+	if caption == "Updraft": caption = "Web wings"
+
 func clear_turn():
 	sweep_angle=0.
 	sweep_idle=0.
