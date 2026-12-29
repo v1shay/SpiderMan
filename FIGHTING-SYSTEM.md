@@ -353,7 +353,7 @@ Heavy head hits can trigger Headshot. A leg hit makes Henry kneel. Ordinary hits
 
 ## Verification
 
-Stop the local server before rebuilding. Run from the repository root with Godot 4.7 available as `godot`. The arm suite reads the six packed scenes from `dist/arm_kits`.
+Stop the local server before rebuilding. Run from the repository root with Godot 4.7 available as `godot`. The arm suite reads the six packed scenes from `dist/arm_kits`. The [combat handoff](AGENTS.md#run-combat-checks) includes a shell function for running these suites at both 60 and 120 fps.
 
 ```sh
 python3 tools/build.py
@@ -368,6 +368,8 @@ godot --headless --fixed-fps 60 --path game --script "$PWD/tools/combat_timing_t
 godot --headless --fixed-fps 60 --path game --script "$PWD/tools/special_moves_test.gd"
 godot --headless --fixed-fps 60 --path game --script "$PWD/tools/paired_reaction_test.gd"
 godot --headless --fixed-fps 60 --path game --script "$PWD/tools/throwable_test.gd"
+godot --headless --fixed-fps 60 --path game --script "$PWD/tools/web_exchange_test.gd"
+godot --headless --fixed-fps 60 --path game --script "$PWD/tools/impact_test.gd"
 node tools/serve.mjs
 ```
 

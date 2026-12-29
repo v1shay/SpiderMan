@@ -2,6 +2,8 @@
 
 You are maintaining the Citywide Godot web game. Start here. Find the row below that matches the task and open only the relevant files. Make changes in the checked-in sources. Rebuild, reproduce the user’s route, measure the result and say what remains uncertain. Keep the existing controls, population, reflection coverage and display resolution unless the user explicitly asks for a change.
 
+For combat work, start on `feature/web-choreography`. Read the [rooftop handoff](#rooftop-combat-handoff) after setup. The earlier combat branch and production are independent.
+
 ## First five minutes
 
 This repository is a standalone **web export source tree**. Game code is Godot 4 GDScript. Browser integration uses JavaScript, ES modules, Web Workers, WebGL 2 and Godot's JavaScriptBridge. There is no Go.js component. The included runtime and imported resources let you edit GDScript, shaders, streaming and the web shell without reinstalling Godot. There is no editor project.godot here. Reimporting raw rigs, rebuilding the WebAssembly engine or generating a new city from geographic surveys requires upstream authoring inputs.
@@ -17,6 +19,51 @@ node tools/serve.mjs
 The first build downloads about 3.2 GB from the public spiderCDN GitHub repository. Allow about 7 GB free for the archives and dist. Further builds reuse locally verified archives. Open [the local game](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall). Keep the server running in a second terminal. Use Enter at the locker. Rebuild after changes and reload. The builder replaces dist, so avoid serving during a rebuild. Never use file URLs.
 
 For the optional smoke test, install Playwright in a separate Python environment with Google Chrome installed. Run `python3 tools/smoke.py` against the server, or `python3 tools/smoke.py http://127.0.0.1:8898 rail` for one opening. Each case creates its own visible, fresh fullscreen Chrome profile, bypasses service workers and cache, waits for locker and gameplay, moves briefly and checks CSS size, WebGL, world size and render scale. It checks startup, not sustained performance. Local serving supports video byte ranges.
+
+## Rooftop combat handoff
+
+For a fresh checkout use `git clone --branch feature/web-choreography https://github.com/v1shay/SpiderMan.git`, then `cd SpiderMan`. For an existing checkout, check `git status -sb` before switching. The comparison build is `feature/nyc-combat-training` at `9b8bcb3`. The new combat system landed in `24260eb`. The follow-up `3e9c8c4` removed the expanding shockwave circles. Keep impact sounds, camera shake, slow motion and the small dodge HUD cue. Earlier footage can still show the removed effect.
+
+### Reproduce a fight
+
+Follow the aqua **Combat Training** marker after the locker. Press **5** to cycle crew size, **2** to swap weights, **1** to change difficulty and **3** to restart. See the [quick guide](COMBAT-MASTERY.md) for the charge thresholds and [fighting system](FIGHTING-SYSTEM.md) for contact rules.
+
+- On open ground, tap **R** repeatedly without steering. Look for a slide through a light opponent, rear strike and shoulder pull. A heavy stays planted while the player moves around them. With a group, look for a double pull or a circular throw. These moves rotate and require room. Each swept bystander should take damage once. Interrupting a throw must stop its release.
+- Try **W + R** or **W, W + R** at close range. A clean launcher with overhead clearance lifts both fighters. Release W and tap R for aerial follow-ups without Space. Try **S + R** for one bounce. Check a landing after a lethal finisher for a stray buffered attack.
+- Tap **T** to shoot, then tap again to reel. Hold **T** over a highlighted prop or gun and release to throw. Automatic R webs must leave manual T available. Timed double-tap dodges counter in reach. Finishers trigger automatically on eligible broken opponents with 50 Focus.
+
+### Where combat code lives
+
+Start in [training.gd](game/combat/training.gd). Follow `handle` → `_request` → `_advance` → `_land` for a strike. Check `interrupt_sequence`, `_finish_move` and `cancel` for cleanup. The modules below live in `game/combat/`.
+
+| Change | Modules to inspect | Focused suites |
+| --- | --- | --- |
+| Neutral R moves, line tension, crowd damage, pins | `web_exchange.gd`, `melee_web.gd`, `web_restraint.gd`, `environment.gd` | `web_exchange`, `melee_web` |
+| Launch, air pursuit, defense, finishers | `air_combat.gd`, `dodge.gd`, `finish.gd`, [traversal.gd](game/traversal.gd) | `rooftop`, `combat` |
+| Clip selection, timing, reactions | `moves.gd`, `catalog.gd`, `rotation.gd`, `sequence.gd`, `reactions.gd`, `target.gd` | `combat_timing`, `paired_reaction`, `special_moves` |
+| Impact and camera | `impact_time.gd`, `impact_camera.gd`, `impact_audio.gd` | `impact` |
+| Props, arms, enemies, roof boundaries | `throwables.gd`, `arm_strikes.gd`, `henchman.gd`, `squad.gd`, `training_roof.gd` | `throwable`, `arm_strike`, `henchman`, `roof_vent` |
+
+Preserve the R and T bindings, existing fitted animations and their follow-through. Use the [motion inventory](tasks/rooftop-animations.md) and [reaction mappings](tools/combat/reaction_pairs.json). The current scope excludes inventing new poses, importing new clips, adding the gadget wheel or expanding ultimates. Keep the training roof free of updrafts.
+
+### Run combat checks
+
+Build first using the commands above. The arm suite reads `dist/arm_kits`. Use Godot 4.7 for the headless tests. Set `GODOT` to the executable path if it is outside PATH. Run from the repository root in a POSIX shell.
+
+```sh
+run_rooftop_checks() {
+  for suite in "$@"; do
+    for fps in 60 120; do
+      "${GODOT:-godot}" --headless --fixed-fps "$fps" --path game \
+        --script "$PWD/tools/${suite}_test.gd" || return 1
+    done
+  done
+}
+run_rooftop_checks combat henchman arm_strike rooftop melee_web roof_vent \
+  combat_timing special_moves paired_reaction throwable web_exchange impact
+```
+
+For a focused rerun, use the same function with the suite names in the table. Require zero failures and inspect output for script errors even on a successful exit. `--fixed-fps` controls frame timing. Physics-sensitive fixtures also set the physics rate themselves. See [verification results](docs/rooftop-verification.md) for measured outcomes. The recorded fights used native Godot. The next useful check is a full Easy and Hard fight in the browser, including audio balance, camera clearance and sustained frame pacing.
 
 ## Where to make a change
 
