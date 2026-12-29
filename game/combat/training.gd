@@ -1223,8 +1223,18 @@ func _full_opener(group: String, direction: int, explicit: String, reserved: Str
 	var forced := explicit
 	if contextual and not forced:
 		forced = fitted.keys()[rotation_bank.random.randi_range(0,fitted.size()-1)]
+	if reserved:
+		# A canceled kit route stays due. Give the retry a different lead
+		# hand motion if another short punch fits the same opening.
+		var just_crossed := not rotation_bank.recent.is_empty() and rotation_bank.recent[-1] == Moves.source_id("Cross")
+		if fitted.has("Straight") and (just_crossed or not fitted.has("Cross")):
+			forced = "Straight"
+		elif fitted.has("Cross"):
+			forced = "Cross"
+		else:
+			reserved = ""
 	var legal := routes.filter(func(route): return fitted.has(route[0][0]))
-	var opener := sequence.full(forced,reserved if fitted.has("Cross") else "",legal)
+	var opener := sequence.full(forced,reserved,legal)
 	mirrored = fitted[opener].mirrored
 	return opener
 

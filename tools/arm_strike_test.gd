@@ -271,7 +271,8 @@ func _arm_routes(scene: PackedScene, style: int) -> void:
 		roof.rhythm.stamina = 100.
 		_press_r(roof,500)
 		roof._physics_process(DT)
-		check(roof.move == "Cross" and roof.sequence.arm == "Arm cross","Full reserves kit for a link")
+		var expected := "Cross" if interrupted else "Straight"
+		check(roof.move == expected and roof.sequence.arm == "Arm cross","Full keeps its kit reservation and varies the opener")
 		if interrupted:
 			roof.cancel()
 			continue

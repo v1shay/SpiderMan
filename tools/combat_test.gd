@@ -926,6 +926,7 @@ func _tier_ownership() -> void:
 	check(overlap.is_empty(), "%d sources overlap standalone tiers" % overlap.size())
 	check(home_cross_jab == 0 and home_double_spin == 2, "Cross jab Light, Double spin Heavy")
 	check(neutral_counts == [21,17,16], "standing cycles %s" % [neutral_counts])
+	check(Catalog.options("down",0) == ["Floor press","Falling palm","Diving fist"], "distinct Light contacts against a downed opponent")
 	check(full_singles.is_empty(), "Full has no singles")
 	for group in Catalog.CONTEXT.keys() + Catalog.TECHNIQUES.keys():
 		check(Catalog.options(group, 3).is_empty(), "no fourth pool for "+group)

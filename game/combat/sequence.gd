@@ -76,17 +76,17 @@ func _divide(route: Array, amount: int) -> void:
 	for step in route: beats += Moves.hit_count(step[0])
 
 func full(forced := "", reserved := "", options := []) -> String:
-	if not forced and not reserved:
-		remaining = _pick(options if options else Links.routes(group, ""))
-	if forced:
+	if reserved:
+		arm = reserved
+		remaining = [[forced,"stand"],[reserved,"stand"]]
+	elif forced:
 		var reaction: String = Moves.TAKES[forced][10]
 		var follow := ["Power hook","stand"]
 		if reaction == "launch": follow = ["Flip kick","air"]
 		elif reaction == "down" or group in ["throw","slam"]: follow = ["Palm slam","down"]
 		remaining = [[forced,"any"],follow]
-	if reserved:
-		arm = reserved
-		remaining = [["Cross","stand"],[reserved,"stand"]]
+	else:
+		remaining = _pick(options if options else Links.routes(group, ""))
 	current = remaining[0][0]
 	_divide(remaining, roundi(1.25*Rhythm.power(Moves.TAKES[current][6],Rhythm.FULL)))
 	remaining.pop_front()
