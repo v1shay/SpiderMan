@@ -312,8 +312,9 @@ func _link_roof():
 		'const Silk = preload("res://web_rig.gd")', """class WebRig3D extends Node3D:
 	var render_thin_strand := false
 	var strand_scale := 1.
-	func clear_visual(): pass
-	func prepare_surface(_from, _to): pass
+	var segment := PackedVector3Array()
+	func clear_visual(): segment.clear()
+	func prepare_surface(start, end): segment = PackedVector3Array([start,end])
 """).replace("Silk.new()", "WebRig3D.new()")
 	# Simulated input must not cross a charge threshold while the test thread sleeps.
 	training.source_code = training.source_code.replace("Time.get_ticks_msec()", "int(10000+combat_time*1000.)")

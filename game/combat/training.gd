@@ -3,6 +3,7 @@ extends Node3D
 const ArmStrikes = preload("res://combat/arm_strikes.gd")
 const AirCombat = preload("res://combat/air_combat.gd")
 const Target = preload("res://combat/target.gd")
+const MeleeWeb = preload("res://combat/melee_web.gd")
 const Links = preload("res://combat/links.gd")
 const CombatEnvironment = preload("res://combat/environment.gd")
 const Guard = preload("res://combat/guard.gd")
@@ -46,6 +47,8 @@ var host
 var body
 var hud
 var targets: Array[Target] = []
+var melee_web := MeleeWeb.new()
+var auto_strands: Array[WebRig3D] = []
 var strand: WebRig3D
 var burst: MeshInstance3D
 var burst_age := INF
@@ -224,6 +227,16 @@ func setup(game) -> void:
 	squad = Squad.new()
 	add_child(squad)
 	squad.setup(self)
+
+func _auto_strand(index: int) -> WebRig3D:
+	if auto_strands.size() <= index:
+		var silk := Silk.new()
+		silk.render_thin_strand = true
+		silk.strand_scale = 1.7
+		add_child(silk)
+		silk.set_physics_process(false)
+		auto_strands.append(silk)
+	return auto_strands[index]
 
 func threat() -> float:
 	return squad.threat if active and not health.state == "dead" else 0.
@@ -578,6 +591,7 @@ func _finish_move() -> void:
 	if move in ArmStrikes.PATTERNS: arm_strikes.clear()
 	body.combat_dodging = false
 	observed.clear()
+	melee_web.clear()
 	if move == "Barrage":
 		for silk in strands: silk.clear_visual()
 		caught.clear()
@@ -1154,7 +1168,12 @@ func _eligible(candidates: Array, group: String, direction: int) -> Dictionary:
 	return profiles
 
 func _ordinary(group: String, tier: int, direction: int, preferred: Array, previous: Dictionary, turn: Basis) -> String:
-	var profiles := _eligible(Catalog.candidates(group, tier), group, direction)
+	var candidates := Catalog.candidates(group,tier)
+	if victim and Catalog.family(group) == "ground" and tier and MeleeWeb.moving(victim):
+		var sweep := "Leg sweep" if tier == 1 else "Sweep"
+		candidates = candidates + [sweep]
+		if preferred.is_empty(): preferred = [sweep]
+	var profiles := _eligible(candidates, group, direction)
 	if profiles.is_empty() and group in Moves.DIRECTIONS.values():
 		var neutral := _eligible(Catalog.options("close", tier), group, direction)
 		for option in neutral:
@@ -1251,6 +1270,10 @@ func _request() -> void:
 	level = Rhythm.tier(held_ms)
 	var on_line := web == Web.PULLING
 	victim = tether if on_line else (counter if counter else _melee_target())
+	var distant := not victim and not on_line
+	if distant:
+		victim = MeleeWeb.distant(self)
+		distant = victim != null
 	var delta: Vector3 = victim.global_position - body.global_position if victim else body.facing
 	place = _place(delta)
 	# A free-air attack can whiff without a lock. A zip can reach the
@@ -1289,6 +1312,14 @@ func _request() -> void:
 		counter_move = ""
 		counter = null
 	if explicit: inputs.clear()
+	if distant and level < 3:
+		move = rotation_bank.pick("approach",level,Links.APPROACH[level],[])
+	if level == 3 and victim and not move and not reserved and not explicit and not special and not on_line:
+		if distant:
+			move = sequence.full("","",[Links.CHEST_ZIP])
+		elif Catalog.family(group) == "ground" and MeleeWeb.moving(victim) and _eligible(["Sweep"],group,direction):
+			move = sequence.full("","",[Links.WEB_TRIP])
+		if move: rotation_bank.record_external(move)
 	if level == 3 and victim and not move:
 		move = _full_opener(group,direction,explicit,reserved,on_line or special != "")
 		if move: rotation_bank.record_external(move)
@@ -1397,6 +1428,7 @@ func _play_strike(delta: Vector3, linked: bool, on_line: bool) -> void:
 	duration = maxf(body.hero.player.current_animation_length/rate, final_hit+Rhythm.RECOVERY[level])
 	connected = false
 	_set_beat(0)
+	melee_web.start(self,on_line)
 
 func _set_beat(index: int) -> void:
 	beat = index
@@ -1446,10 +1478,17 @@ func _joint(label: String) -> Vector3:
 
 func _advance(dt: float) -> void:
 	if place == "finish" and finish.emphasis > .22: dt *= .7
-	age += dt
+	# Hold only the opening pose while a line is closing the distance.
+	var closing := melee_web.waiting
+	var stride := minf(dt,maxf(0.,impact*.30-age)) if closing else dt
+	age += stride
 	# Sample the same authored limb position for physics and rendering, even
 	# if several physics ticks run during one browser frame.
-	body.hero.player.advance(dt)
+	body.hero.player.advance(stride)
+	if melee_web.kind: melee_web.step(dt)
+	if closing:
+		previous_tip = _joint(limb)
+		return
 	if body.combat_dodging:
 		_step_dodge(dt)
 		return
@@ -1503,8 +1542,9 @@ func _melee(dt: float) -> void:
 	if grapple and not connected and not _valid_tether():
 		_break_line()
 		return
-	if body.grounded and place not in ["juggle","catch"]: _brake(dt)
-	if victim and lunge_left > 0. and not contact and age - dt < impact: _lunge(dt)
+	if melee_web.kind != MeleeWeb.PENDULUM:
+		if body.grounded and place not in ["juggle","catch"]: _brake(dt)
+		if victim and lunge_left > 0. and not contact and age - dt < impact: _lunge(dt)
 	if move in ArmStrikes.PATTERNS:
 		arm_strikes.step(self,dt)
 		return
@@ -1577,6 +1617,7 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	var damage := roundi(Moves.damage(base, speed, dummy.primed, Hitbox.SCALE[zone])*scale_hit)
 	spent_hit = damage == 0
 	if spent_hit:
+		melee_web.clear()
 		sequence.remaining.clear()
 		sequence.count = 0
 		sequence.last_hit = -INF
@@ -1624,6 +1665,7 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	caption = Rhythm.LABEL[level] + "  " + move.to_upper() + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
 	if scale_hit < 1.: caption += "   REPEAT %d%%" % roundi(scale_hit*100.)
 	var stop: float = take[8] + minf(.05, speed*.0015) + (.02 if zone == Hitbox.HEAD else 0.)
+	melee_web.contact(dummy)
 	_impact(dummy, at, stop if finisher else .03, damage/30.)
 	# A single lift permits a follow-up without discarding horizontal travel.
 	if finisher and scale_hit >= .8 and dummy.bound <= 0. and place in ["rise", "dive", "airzip"]:
@@ -1869,6 +1911,7 @@ func _process(dt: float) -> void:
 		burst.transparency = smoothstep(.06, .13, burst_age)
 	if move == "Barrage":
 		_draw_barrage()
+	melee_web.draw()
 	if web == Web.NONE: return
 	var wrist: Vector3 = body.hero.wrist_position(cast_left)
 	var end := tether.web_point() if tether else shot_end

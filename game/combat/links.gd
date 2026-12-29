@@ -26,8 +26,11 @@ static func preferred(previous: String, group: String, level: int) -> Array:
 
 # Each pair stores the performance and the required target state at its start.
 # A different standing target can take the next hit, but a throw needs its grip.
+const APPROACH := [["Cross","Straight","Long cross"],["Drive","Power hook","Wire drive"],["Palm slam","Leaping uppercut"]]
+const CHEST_ZIP := [["Cross","stand"],["Body one-two","stand"],["Power hook","stand"]]
+const WEB_TRIP := [["Sweep","stand"],["Palm slam","down"]]
 const GROUND := [
-	[["Cross","stand"],["Body one-two","stand"],["Power hook","stand"]],
+	CHEST_ZIP,
 	[["Straight","stand"],["Uppercut","stand"],["Flip kick","air"]],
 	[["Body one-two","stand"],["Side kick","stand"],["Palm slam","down"]],
 	[["Cross jab","stand"],["Double hook","stand"],["Turning heel","stand"]],
