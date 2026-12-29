@@ -738,11 +738,11 @@ func _buffered_strikes() -> void:
 			elapsed += .01
 			if starts == 0 and roof.move == "": idle_between = true
 			if roof.rhythm.exhaustion > 0.: refused = true
-			if roof.move != "" and roof.age == 0.:
+			if roof.move != "" and roof.age == 0. and not roof.sequence.automatic:
 				starts += 1
 				check(partner.hits == 3 and is_equal_approx(elapsed,.34), "Triple wheel completes before link at %.2f" % elapsed)
 				check(roof.previous_tip.is_equal_approx(roof._joint(roof.limb)), "seed new limb")
-		check(roof.rotation_bank.turn == 3+starts, "no rotation on rejected input")
+		check(roof.rotation_bank.turn == 3+starts+int(roof.sequence.automatic), "one record per requested or earned start")
 		if scenario == "link":
 			check(starts == 1 and roof.rhythm.stamina == 95. and not idle_between and not roof.pending, "one buffered light")
 		else:

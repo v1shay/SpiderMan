@@ -135,6 +135,7 @@ var line_left := 0.
 var tap_target: Target
 var tap_left := 0.
 var reel_queued := false
+var strike_after_cast := false
 var sweep_target: Target
 var manual_branch := ""
 var web_pressed_at := -1
@@ -398,6 +399,9 @@ func handle(event: InputEvent) -> void:
 			enter()
 		KEY_T:
 			if web == Web.LINE:
+				if not holding and _web_ms() < HOLD_MS and _valid_tether():
+					tether.velocity += web_delta
+					web_delta = Vector3.ZERO
 				pull_wanted = true
 				inputs.push(KEY_T,0,combat_time)
 			elif pending == KEY_T or web == Web.FLYING or (move == "Twip" and not contact):
@@ -446,9 +450,15 @@ func handle(event: InputEvent) -> void:
 func _queue(key: int, now: int) -> void:
 	# T can come up during hitstop, before the next unfrozen request.
 	if key == KEY_R:
+		if pending == KEY_T:
+			strike_after_cast = true
+			release_time = combat_time
+			return
 		if web == Web.LINE and holding: pull_wanted = true
-		elif can_reconnect() and web in [Web.NONE, Web.LOOSE] and inputs.suffix([KEY_T]):
-			try_reconnect(false)
+		elif tap_left > 0. and web in [Web.NONE,Web.LOOSE] and inputs.suffix([KEY_T]):
+			if not try_reconnect(false):
+				inputs.clear()
+				return
 	pending = key
 	if key == KEY_R:
 		strike_left = BUFFER_MS*.001
@@ -499,7 +509,7 @@ func _finish_move() -> void:
 		caught.clear()
 	body.hero.training_heading = Vector3.ZERO
 	stance = false
-	if place in AirCombat.TETHERED and tether:
+	if _committed_line() and tether:
 		tether.release_pull()
 		_let_go()
 	place = ""
@@ -525,6 +535,9 @@ func try_reconnect(second_t := true) -> bool:
 	pull_wanted = true
 	return true
 
+func _committed_line() -> bool:
+	return place in AirCombat.TETHERED or manual_branch in ["strike","reel_strike","uppercut","swing_kick"]
+
 func _break_line() -> void:
 	inputs.clear()
 	tap_target = null
@@ -532,9 +545,12 @@ func _break_line() -> void:
 	if rhythm.charging and charging_on_line and branch_target == tether:
 		rhythm.charging = false
 		branch_target = null
-	if pending == KEY_R and (web == Web.LINE or move == "Yank" or place in AirCombat.TETHERED): pending = 0
+	if pending == KEY_R and (web == Web.LINE or move == "Yank" or _committed_line()): pending = 0
 	_drop_web()
-	if move == "Yank" or place in AirCombat.TETHERED: _finish_move()
+	if move == "Yank" or _committed_line():
+		_finish_move()
+		manual_branch = ""
+		sequence.clear()
 
 func _drop_web() -> void:
 	if web in [Web.LINE, Web.PULLING] and move not in ArmStrikes.PATTERNS: arm_strikes.clear()
@@ -558,6 +574,14 @@ func interrupt_sequence(_reason: String) -> void:
 	counter = null
 	counter_move = ""
 	if _reason != "guard": guard.release()
+	sweep_target = null
+	tap_target = null
+	strike_after_cast = false
+	reel_queued = false
+	if move in ["Twip","Yank"] or _committed_line():
+		_drop_web()
+		_finish_move()
+		manual_branch = ""
 	sequence.clear()
 	inputs.clear()
 	if move in Moves.TAKES and Moves.TAKES[move][6]:
@@ -571,6 +595,7 @@ func interrupt_sequence(_reason: String) -> void:
 	queued_target = null
 
 func cancel() -> void:
+	strike_after_cast = false
 	guard.reset()
 	counter = null
 	counter_move = ""
@@ -775,7 +800,7 @@ func _physics_process(dt: float) -> void:
 	# The tether stays visible until contact. Only Yank is still reeling.
 	if sweep_target and not pending and freeze <= 0.:
 		_start_sweep()
-	elif pending == KEY_R and (web in [Web.FLYING, Web.LINE] or (web == Web.PULLING and move == "Yank")):
+	elif pending == KEY_R and ((move == "Twip" and not contact) or web in [Web.FLYING, Web.LINE] or (web == Web.PULLING and move == "Yank")):
 		strike_left = BUFFER_MS*.001
 		if web == Web.LINE: pull_wanted = true
 		elif web == Web.PULLING and _in_reel_reach():
@@ -784,7 +809,10 @@ func _physics_process(dt: float) -> void:
 		strike_left -= dt
 		if strike_left < -1e-9: pending = 0
 		elif _ready_for_next(): _request()
-	elif pending and Time.get_ticks_msec() > queued_until: pending = 0
+	elif pending and Time.get_ticks_msec() > queued_until:
+		pending = 0
+		strike_after_cast = false
+		reel_queued = false
 	elif pending and (Dodge.OPTIONS.has(pending) or _ready_for_next(false) or (pending == KEY_T and _ready_for_next())): _request()
 	elif not pending and not rhythm.charging and not sequence.remaining.is_empty() and _ready_for_next():
 		_continue_sequence()
@@ -1089,6 +1117,10 @@ func _request() -> void:
 		var flat: Vector3 = (cast_point-body.global_position).slide(Vector3.UP)
 		if flat.length() > .05: forward = flat.normalized()
 		_play_cast()
+		if strike_after_cast:
+			strike_after_cast = false
+			pending = KEY_R
+			strike_left = BUFFER_MS*.001
 		return
 
 	held_ms = queued_ms
@@ -1192,6 +1224,7 @@ func _continue_sequence() -> void:
 		if tether or not ArmStrikes.eligible(here,2,delta.slide(Vector3.UP).length(),harness != null and harness.strike_ready(),body.grounded):
 			next = "Power hook"
 			sequence.current = next
+	manual_branch = ""
 	var seen := observed.duplicate()
 	_finish_move()
 	observed.assign(seen)
@@ -1313,8 +1346,8 @@ func _face(dummy: Target) -> void:
 func _melee(dt: float) -> void:
 	# The opponent can die, become bound or lose the line this very tick,
 	# before _step_web runs. Never sweep a grapple onto a different body.
-	var grapple := place in AirCombat.TETHERED
-	if grapple and not contact and not _valid_tether():
+	var grapple := _committed_line()
+	if grapple and not connected and not _valid_tether():
 		_break_line()
 		return
 	if body.grounded and place not in ["juggle","catch"]: _brake(dt)
@@ -1327,7 +1360,7 @@ func _melee(dt: float) -> void:
 		var size := _strike_radius(limb)
 		var root := _joint(from_joint)
 		for dummy in targets:
-			if dummy.dead or (grapple and dummy != tether): continue
+			if dummy.dead or ((grapple or manual_branch == "sweep") and dummy != victim): continue
 			var skip := Hitbox.intent(tip.y - dummy.global_position.y, age - impact) if not dummy.downed() else 0
 			# Sweep in the target's frame so a fast approach cannot tunnel. The
 			# second test covers the forearm or shin behind the fist or foot.
@@ -1480,11 +1513,12 @@ func _resolve_web_tap() -> void:
 func _remember_tap(who: Target) -> void:
 	tap_target = who
 	tap_left = LINE_TIME
-	if reel_queued or pending == KEY_R:
-		try_reconnect(reel_queued)
-	elif inputs.web_branch() == "sweep":
+	if inputs.web_branch() == "sweep":
 		sweep_target = who
+		pending = 0
 		inputs.clear()
+	elif reel_queued or pending == KEY_R:
+		if not try_reconnect(reel_queued): pending = 0
 	reel_queued = false
 
 func _start_sweep() -> void:
@@ -1585,7 +1619,8 @@ func _in_reel_reach() -> bool:
 
 func _valid_tether() -> bool:
 	if not tether or tether != cast_target or tether.dead or tether.bound > 0. or tether.mark <= 0.: return false
-	if move == "Yank" and tether.heavy != reel_heavy: return false
+	if (move == "Yank" or _committed_line()) and tether.heavy != reel_heavy: return false
+	if _committed_line() and victim != tether: return false
 	if place in AirCombat.TETHERED:
 		if web != Web.PULLING or tether != victim or tether.heavy != (place == "airzip"): return false
 		# On arrival Target.step replaces the pull with a short stun.
@@ -1614,7 +1649,7 @@ func _step_web(dt: float) -> void:
 		Web.PULLING:
 			combo_left = LINK_TIME
 			if tether.heavy: _reel_self(dt)
-			elif not tether.pulled and place not in AirCombat.TETHERED:
+			elif not tether.pulled and not _committed_line():
 				# A close pull can arrive stunned before the queued R is read.
 				if move == "Yank" and (tether.state != "stun" or not _in_reel_reach()):
 					_break_line()

@@ -8,6 +8,7 @@ func run() -> void:
 	_steer_and_cancel()
 	_two_taps()
 	_manual_branches()
+	_manual_priority()
 	_guard_contact()
 	_recovery_counter()
 	print("Rooftop checks completed with %d failures" % failures)
@@ -207,3 +208,37 @@ func _recovery_counter() -> void:
 	roof.health.state = "dead"
 	check(not roof.health.try_recovery_counter(who),"a fatal hit cannot unlock recovery")
 	roof.free()
+
+func _manual_priority() -> void:
+	for scenario in ["mark","tap","reel_strike","buffer","jump","dodge"]:
+		var roof = _link_roof()
+		var who: Partner = roof.targets[0]
+		roof.focus = who
+		if scenario in ["buffer","jump","dodge"]:
+			roof.inputs.push(KEY_R,0,0.)
+			roof.inputs.push(KEY_R,0,0.)
+		_tap(roof,KEY_T)
+		roof._physics_process(DT)
+		if scenario == "buffer": _press_r(roof)
+		for tick in 30:
+			roof._physics_process(DT)
+			if who.hits: break
+		match scenario:
+			"reel_strike","mark","tap":
+				if scenario == "reel_strike": _tap(roof,KEY_T)
+				if scenario == "tap": who.mark = 0.
+				_press_r(roof)
+				for tick in 25:
+					roof._physics_process(DT)
+					if roof.move in ["Wire drive","Reel catch"]: break
+				if scenario == "mark": who.mark = 0.
+				if scenario == "reel_strike": check(roof.move == "Reel catch","T T R paid reel strike")
+			"jump": roof.interrupt_sequence("jump")
+			"dodge":
+				_tap(roof,KEY_D)
+				_tap(roof,KEY_D)
+		for tick in 15: roof._physics_process(DT)
+		if scenario == "buffer": check(roof.move == "Sweep" and roof.rhythm.stamina == 100.,"longer sweep suffix wins")
+		elif scenario != "reel_strike":
+			check(who.hits == 1 and not roof.sweep_target and roof.move not in ["Sweep","Wire drive"],"no stale manual strike "+scenario)
+		roof.free()
