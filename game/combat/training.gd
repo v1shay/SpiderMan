@@ -1548,6 +1548,7 @@ func _melee(dt: float) -> void:
 	if move in ArmStrikes.PATTERNS:
 		arm_strikes.step(self,dt)
 		return
+	if place == "intercept": air.reach(self)
 	var tip := _joint(limb)
 	if not contact and age >= impact - .035 and age - dt <= impact + .075:
 		var size := _strike_radius(limb)

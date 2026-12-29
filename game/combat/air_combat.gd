@@ -1,6 +1,7 @@
 extends RefCounted
 ## Only the live line can turn a strike into a grapple. A stunned opponent
 ## also produces "pull" in Training, even after the web is gone.
+const Hitbox = preload("res://combat/hitbox.gd")
 const TETHERED := ["throw", "slam", "airzip"]
 
 static func family(place: String, direction: int, airborne: bool, on_line: bool, heavy: bool) -> String:
@@ -59,6 +60,21 @@ func can_catch(who, body) -> bool:
 	if not who or body.grounded or not body.anchor.is_empty() or who.heavy or who.dead: return false
 	var delta: Vector3 = who.global_position-body.global_position
 	return who.downed() and not who.is_on_floor() and who.velocity.y < 0. and absf(delta.y) <= 1.2 and delta.slide(Vector3.UP).length() <= 2.4
+
+# Track the upper body as it rolls through the apex. Use the same bounded
+# elbow and wrist solver as a line grip, then let the normal sweep decide.
+func reach(arena) -> void:
+	var who = arena.victim
+	var body = arena.body
+	if arena.contact or not can_catch(who,body) or not body.hero.has_method("align_grip"): return
+	var hand: Vector3 = arena._joint(arena.limb)
+	var aim: Vector3 = who.chest()
+	for part in range(1,7):
+		var ends := Hitbox.ends(who.rig,part)
+		var nearest := Geometry3D.get_closest_point_to_segment(hand,who.rig.to_global(ends[0]),who.rig.to_global(ends[1]))
+		if nearest.distance_squared_to(hand) < aim.distance_squared_to(hand): aim = nearest
+	var weight := smoothstep(.0,arena.impact-.035,arena.age)
+	body.hero.align_grip(arena.limb == "LeftHand",aim+body.hero.global_position-body.global_position,1.,weight,true)
 
 # Start only on a swept hand contact. The follow-through carries the target
 # for a short part of the original performance, then the hand lets go.
