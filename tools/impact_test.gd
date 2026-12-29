@@ -77,7 +77,7 @@ func _framing(dt: float) -> void:
 	who.broken = 2.
 	roof.finish.reserve(who)
 	check(roof._start_finish() and roof.finish.kind == "Wall restraint","wall finish committed")
-	roof._accent(who,who.chest(),"launch")
+	roof._accent(who,"launch")
 	roof.cinematic.tick(.3)
 	var remaining := ceili(who.health)
 	roof.chain = 2
@@ -90,18 +90,15 @@ func _framing(dt: float) -> void:
 		roof._physics_process(dt)
 		camera.global_transform = base
 		body.framing.apply(body,chest)
-	roof.impact_fx.draw(.1,camera)
 	_press_r(roof,60)
 	check(not roof.pending and not roof.rhythm.charging,"no buffered phantom strike after the final knockout")
-	check(roof.impact_fx.wave.visible and roof.shake > 1.3,"shockwave and stronger shake")
+	check(roof.shake > 1.3,"stronger finisher shake")
 	check(body.combat_push == .75 and camera.global_position != base.origin,"finisher angle on open lane")
 	var turn := base.basis.z.slide(Vector3.UP).angle_to(camera.global_basis.z.slide(Vector3.UP))
 	check(turn <= deg_to_rad(8.01),"bounded yaw")
 	var size := camera.get_viewport().get_visible_rect().size
 	for point in [chest,who.chest()]:
 		check(Rect2(size*.08,size*.84).has_point(camera.unproject_position(point)),"both chests visible")
-	roof.impact_fx.draw(.33,camera)
-	check(not roof.impact_fx.wave.visible,"real-time ring recovery")
 	camera.global_transform = base
 	body.yaw += .1
 	body.framing.apply(body,chest)
@@ -140,7 +137,7 @@ func _inputs(dt: float) -> void:
 	for code in [KEY_R,KEY_T]:
 		var roof = _fixture()
 		var who: Partner = roof.targets[0]
-		roof._accent(who,who.chest(),"finish")
+		roof._accent(who,"finish")
 		for tick in roundi(.1/dt): roof._physics_process(dt)
 		_key(roof,code,true)
 		var ms := 120 if code == KEY_R else 220
@@ -161,7 +158,7 @@ func _interruptions(dt: float) -> void:
 	for reason in ["exit","restart","hurt","pause","swing"]:
 		var roof = _fixture()
 		var who: Partner = roof.targets[0]
-		roof._accent(who,who.chest(),"finish")
+		roof._accent(who,"finish")
 		for tick in roundi(.1/dt): roof._physics_process(dt)
 		check(roof.body.combat_push > 0. and roof.body.combat_scale < .11,"active before "+reason)
 		match reason:
@@ -174,5 +171,5 @@ func _interruptions(dt: float) -> void:
 				roof.body.paused = true
 				roof._physics_process(dt)
 			"swing": roof.interrupt_sequence("swing")
-		check(roof.body.combat_push == 0. and roof.body.combat_scale == 1. and not roof.impact_fx.wave.visible,"restored after "+reason)
+		check(roof.body.combat_push == 0. and roof.body.combat_scale == 1.,"restored after "+reason)
 		roof.free()

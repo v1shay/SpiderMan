@@ -45,7 +45,7 @@ run_combat_checks() {
 }
 ```
 
-The user's review changes the initial approach. Use existing fitted clips for every exchange. Never key or bake new poses. Retain ordinary R access without requiring exact steering. Every clean launcher follows, automatic web throws can damage multiple bystanders, and double pulls, wall, floor and prop restraints are available without a separate gadget. Preserve the original camera for ordinary strings. Add impact sound, shake and shockwave effects to the stronger events. The gadget wheel is deferred.
+The user's review changes the initial approach. Use existing fitted clips for every exchange. Never key or bake new poses. Retain ordinary R access without requiring exact steering. Every clean launcher follows, automatic web throws can damage multiple bystanders, and double pulls, wall, floor and prop restraints are available without a separate gadget. Preserve the original camera for ordinary strings. Add impact sound and shake to the stronger events. The gadget wheel is deferred.
 
 ### 1. Launch and aerial pursuit
 
@@ -73,7 +73,7 @@ The user's review changes the initial approach. Use existing fitted clips for ev
 ### 5. Impact and camera
 
 - [x] Use real-time envelopes and a 2.5 s cooldown with priority for a finish. Keep input timers and the city on normal clocks.
-- [x] Check camera clearance and both fighters before reframing. Let manual aim, interruption and pause restore control. Add sound, shake and expanding impact rings.
+- [x] Check camera clearance and both fighters before reframing. Let manual aim, interruption and pause restore control. Add sound and shake.
 
 | Event | Minimum rate | Ramp in / hold / ramp out in ms |
 |---|---:|---:|

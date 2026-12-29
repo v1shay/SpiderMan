@@ -254,5 +254,5 @@ func step(arena, dt: float) -> void:
 		who.velocity = redirect(arena.forward)
 		if direction == KEY_S: arm_bounce(who)
 		arena.environment.throw_body(who)
-		if direction != KEY_S: arena._accent(who,who.chest(),"throw")
+		if direction != KEY_S: arena._accent(who,"throw")
 		release()

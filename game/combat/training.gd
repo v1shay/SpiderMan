@@ -73,7 +73,7 @@ var environment := CombatEnvironment.new()
 var rescue := preload("res://combat/rescue.gd").new()
 var air := AirCombat.new()
 var cinematic := preload("res://combat/impact_time.gd").new()
-var impact_fx := preload("res://combat/impact_fx.gd").new()
+var impact_audio := preload("res://combat/impact_audio.gd").new()
 var throwables := preload("res://combat/throwables.gd").new()
 var object_action := ""
 var dodge_link := false
@@ -209,7 +209,7 @@ func setup(game) -> void:
 	body = game.player
 	environment.arena = self
 	finish.arena = self
-	impact_fx.setup(self)
+	impact_audio.setup()
 	rescue.arena = self
 	if body.has_method("combat_follow"): body.combat_pursuit = try_follow_launch
 	body.combat_opening.blocked = blocked
@@ -1989,7 +1989,7 @@ func _step_target(who: Target, dt: float) -> void:
 	who.step(dt,body.global_position)
 	if slamming and not who.ground_bounce and who.is_on_floor():
 		air.landed(who,body)
-		_accent(who,who.global_position+Vector3.UP*.06,"slam")
+		_accent(who,"slam")
 
 func _release_frame() -> void:
 	cinematic.target = null
@@ -1999,13 +1999,12 @@ func _cancel_impact() -> void:
 	cinematic.interrupt()
 	_release_frame()
 	body.combat_scale = 1.
-	impact_fx.clear()
 	shake = 0.
 	body.camera.h_offset = shoulder
 	body.camera.v_offset = 0.
 
-func _accent(who: Target, at: Vector3, kind: String) -> void:
-	impact_fx.hit(at,kind)
+func _accent(who: Target, kind: String) -> void:
+	impact_audio.hit(kind)
 	if not kind: return
 	shake = maxf(shake,1.55 if kind in ["finish","slam"] else 1.28)
 	if not cinematic.trigger(kind) or holding or pending == KEY_T: return
@@ -2018,7 +2017,7 @@ func _impact(dummy: Target, at: Vector3, stop: float, strength: float, kind := "
 	_opening_hit(dummy)
 	# Keep contact feedback brief when the local clock already stretches it.
 	_hitstop(dummy,at,minf(stop,.033) if kind else stop,strength)
-	if kind or strength > .15: _accent(dummy,at,kind)
+	if kind or strength > .15: _accent(dummy,kind)
 
 func _hitstop(dummy: Target, at: Vector3, stop: float, strength: float, brake := true) -> void:
 	if struck and struck != dummy: struck.resume()
@@ -2286,7 +2285,6 @@ func _process(dt: float) -> void:
 	if not active: return
 	if outlines and not targets.is_empty(): _draw_outlines()
 	var camera: Camera3D = body.camera
-	impact_fx.draw(dt,camera)
 	shake = maxf(0., shake - dt*4.2)
 	burst_age += dt
 	dt *= cinematic.scale
