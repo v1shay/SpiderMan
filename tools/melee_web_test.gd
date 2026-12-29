@@ -9,6 +9,7 @@ func run() -> void:
 		_web_melee(false,easy)
 		_web_melee(true,easy)
 	await _approach()
+	_full_web_cycles()
 	await _ownership()
 	await _environment_actions()
 	_rifle()
@@ -179,6 +180,36 @@ func _approach() -> void:
 		else: check(roof.body.position == roof.SITE, "no phantom pull "+failure)
 		if block: block.free()
 		roof.free()
+
+func _full_web_cycles() -> void:
+	for distant in [true,false]:
+		var bank := Rotation.new(7)
+		var openers := {}
+		var size := 3 if distant else 2
+		for i in size:
+			var roof = _link_roof()
+			roof.rotation_bank = bank
+			var who: Partner = roof.targets[0]
+			if distant:
+				who.position.z = roof.SITE.z + 9.
+				roof.body.add_capsule()
+			else:
+				who.velocity.x = 2.
+			_press_r(roof,500)
+			var starts := []
+			var attached := false
+			var before := bank.turn
+			for tick in 180:
+				roof._physics_process(DT)
+				if not roof.move: break
+				if roof.age == 0.: starts.append(roof.move)
+				if roof.melee_web.attached and roof.melee_web.kind == (Webs.ZIP if distant else Webs.TRIP):
+					attached = true
+			check(attached and starts.size() >= 2 and who.hits >= 2, "Full web opener connects and links %s" % [starts])
+			check(bank.turn-before == starts.size(), "one rotation entry per web attack")
+			if starts: openers[Moves.source_id(starts[0])] = true
+			roof.free()
+		check(openers.size() == size, "Full web routes rotate compatible openers %s" % [openers])
 
 func _ownership() -> void:
 	for owner in ["T","swing","both"]:

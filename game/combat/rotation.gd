@@ -61,16 +61,19 @@ func pick(group: String, level: int, eligible: Array, preferred: Array) -> Strin
 		unused.erase(last)
 	var chosen := ""
 	var best := -1
-	var best_join := Vector3.INF
+	var best_join := Vector4.INF
 	var ties := 0
 	for id in unused:
 		var score := 0 if id in recent else 4
 		if not sequences.has(_sequence(id)): score += 2
 		if choices[id] in preferred: score += 1
-		var cost: Vector3 = joins.get(choices[id], Vector3.ZERO)
+		# At a link, honor the requested branch, then plant, travel and limb
+		# continuity. History breaks ties and orders unlinked attacks.
+		var pose: Vector3 = joins.get(choices[id], Vector3.ZERO)
+		var cost := Vector4(int(not joins.is_empty() and choices[id] not in preferred), pose.x, pose.y, pose.z)
 		var when := _recency(id, bucket.first)
 		var prior := _recency(chosen, bucket.first)
-		if score > best or (score == best and (cost < best_join or (cost == best_join and when < prior))):
+		if cost < best_join or (cost == best_join and (score > best or (score == best and when < prior))):
 			chosen = id
 			best = score
 			best_join = cost

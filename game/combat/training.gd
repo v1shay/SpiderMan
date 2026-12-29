@@ -1196,6 +1196,17 @@ func _ordinary(group: String, tier: int, direction: int, preferred: Array, previ
 	mirrored = profiles[chosen].mirrored
 	return chosen
 
+func _web_opener(distant: bool) -> String:
+	var routes := {}
+	for route in (Links.ZIP_ROUTES if distant else Links.TRIP_ROUTES):
+		routes[route[0][0]] = route
+	# The zip pulls us into range before starting the punch. A trip must
+	# already reach the moving target from the current stance.
+	var choices := routes.keys() if distant else _eligible(routes.keys(),"ground",0).keys()
+	if choices.is_empty(): return ""
+	var first := rotation_bank.pick("approach" if distant else "trip",level,choices,[])
+	return sequence.full("","",[routes[first]])
+
 func _full_opener(group: String, direction: int, explicit: String, reserved: String, contextual: bool) -> String:
 	var routes := Links.routes(group,"")
 	var names := []
@@ -1323,11 +1334,8 @@ func _request() -> void:
 	if distant and level < 3:
 		move = rotation_bank.pick("approach",level,Links.APPROACH[level],[])
 	if level == 3 and victim and not move and not reserved and not explicit and not special and not on_line:
-		if distant:
-			move = sequence.full("","",[Links.CHEST_ZIP])
-		elif Catalog.family(group) == "ground" and MeleeWeb.moving(victim) and _eligible(["Sweep"],group,direction):
-			move = sequence.full("","",[Links.WEB_TRIP])
-		if move: rotation_bank.record_external(move)
+		if distant or (Catalog.family(group) == "ground" and MeleeWeb.moving(victim)):
+			move = _web_opener(distant)
 	if level == 3 and victim and not move:
 		move = _full_opener(group,direction,explicit,reserved,on_line or special != "")
 		if move: rotation_bank.record_external(move)

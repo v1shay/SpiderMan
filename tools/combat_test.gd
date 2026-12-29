@@ -1000,6 +1000,11 @@ func _motion_cycle() -> void:
 	var matched := Rotation.new(7)
 	matched.match_pose(previous, profiles, Basis.IDENTITY)
 	check(matched.pick("close", 0, profiles.keys(), []) == "Body one-two", "fitted plant then limb distance")
+	var linked := Rotation.new(7)
+	linked.record_external("Body one-two")
+	linked.record_external("Straight")
+	linked.match_pose(previous, profiles, Basis.IDENTITY)
+	check(linked.pick("close", 0, profiles.keys(), []) == "Body one-two", "best fitted transition before recent history from other contexts")
 	arena.body.anchor = {"point": Vector3.UP*4.}
 	striker.web_left = true
 	var free: Dictionary = arena._eligible(["Falling palm","High snap"], "swing", 0)

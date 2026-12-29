@@ -28,10 +28,19 @@ static func preferred(previous: String, group: String, level: int) -> Array:
 # A different standing target can take the next hit, but a throw needs its grip.
 const APPROACH := [["Cross","Straight","Long cross"],["Drive","Power hook","Wire drive"],["Palm slam","Leaping uppercut"]]
 const CHEST_ZIP := [["Cross","stand"],["Body one-two","stand"],["Power hook","stand"]]
-const WEB_TRIP := [["Sweep","stand"],["Palm slam","down"]]
+const LAUNCH := [["Straight","stand"],["Uppercut","stand"],["Flip kick","air"]]
+const ZIP_ROUTES := [
+	CHEST_ZIP,
+	LAUNCH,
+	[["Long cross","stand"],["Side kick","stand"],["Palm slam","down"]],
+]
+const TRIP_ROUTES := [
+	[["Sweep","stand"],["Palm slam","down"]],
+	[["Leg sweep","stand"],["Palm slam","down"]],
+]
 const GROUND := [
 	CHEST_ZIP,
-	[["Straight","stand"],["Uppercut","stand"],["Flip kick","air"]],
+	LAUNCH,
 	[["Body one-two","stand"],["Side kick","stand"],["Palm slam","down"]],
 	[["Cross jab","stand"],["Double hook","stand"],["Turning heel","stand"]],
 	[["Front thrust","stand"],["Turning heel","stand"]],
