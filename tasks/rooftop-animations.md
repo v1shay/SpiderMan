@@ -4,7 +4,7 @@ For new selections, start in [SMV2 Motion Studio](https://smv2-motion-studio.v1s
 
 ## Eight playable dodges
 
-Double-tap the same key within 250 ms. Each direction alternates between its two rows, starting with the first. All eight played in the Chrome rooftop test. Travel is the intended distance on clear ground, before any movement from the first tap.
+Double-tap the same key within 250 ms. Each direction alternates between its two rows, starting with the first. All eight played in the earlier branch’s Chrome rooftop test. Travel is the intended distance on clear ground, before any movement from the first tap.
 
 | Keys | Move | Row | Source file | Frames at 30 Hz | Duration | Travel |
 |---|---|---:|---|---:|---:|---:|
@@ -23,13 +23,21 @@ The [bake script](../tools/combat/bake_dodges.gd) reads eight different source F
 
 There are **84 ordinary R moves from 75 underlying body motions**. The [first 62 moves](../FIGHTING-SYSTEM.md#hero-animation-list) use 53 takes. The 22 additions below each contribute a distinct take. Seventeen of the 84 moves have multiple contacts. Two equipped attacks bring the name count to **86** and reuse body motions. Raising and controlling the arms, kit styles, mirror images, alternate cuts and playback speeds add no body sources. Arm Dash uses traversal movement and a separate body collision test.
 
-[Rotation](../game/combat/rotation.gd) tracks sources by family and tier. Close, mid and far share progress. Most contextual groups share heavy and full. Each aerial or grapple group below shares all four tiers. Repeated input uses each eligible source before recycling it. If changing contexts leaves only the last played source unused, the oldest alternative can stand in for one turn. The deferred source stays available.
+[Catalog](../game/combat/catalog.gd) assigns each ordinary body source to one standalone tier. The earlier showcase reel illustrates the previous allocation. No new body assets were imported for this change.
 
-The selector considers the last eight sources, up to 1,800 overlapping four-source sequences and then [preferred links](../game/combat/links.gd). It rotates different cuts of a source separately. Later rounds can break ties randomly. History advances on attack start, including misses, and survives pauses, suit changes and crew resets. The two arm attacks enter the same recent history without advancing ordinary pools. Enemy learning tracks the input independently.
+| Tier | Named moves | Distinct takes | Neutral takes | Examples |
+|---|---:|---:|---:|---|
+| Light | 31 | 27 | 21 | Body one-two, Cross jab, Rolling chop |
+| Medium | 27 | 24 | 17 | Drive hook, Cartwheel kick, Side kick |
+| Heavy | 26 | 24 | 16 | Flurry, Double spin, Triple wheel |
+
+Cross and Jab rotate as shorter cuts of Cross jab. Drive and Haymaker share Drive hook. Hook and Body hook share Double hook. Rising blow shares Flip kick. Sweep and Windmill share Wheel pair. Full draws linked routes. A sequence, explicit air or tether technique, counter, finisher or equipped attack can reuse a source in context. A/D reflect side contact where appropriate.
+
+[Rotation](../game/combat/rotation.gd) shares standing history across distance bands. A cycle draws eligible sources before refilling. If the only unused source just played elsewhere, an older alternative can stand in for one turn. Fitted contacts, reach, posture, current wrist use, cover, history, link preference and pose continuity affect selection. Alternate cuts retain their own history. A committed miss counts as a draw. Crew resets retain rotation progress.
 
 ### Measured rotation
 
-In the [fixed-input checks](../tools/combat_test.gd), neutral light, medium, heavy and full repeated a source on selections **25, 27, 31 and 35**, respectively, with equipped attacks excluded. Holding any one of the following contexts fixed repeated a source on selection **4**. Each row lists the eligible moves in their initial order.
+With fixed neutral eligibility the first repeat occurred on draws **22, 18 and 17** for Light, Medium and Heavy. A fixed three-take technique repeats on the fourth draw. The [selector test](../tools/combat_test.gd) with seed 7 reached all 84 names over 1,800 mixed draws. It had no adjacent repeat, first repeated a source on draw 42 and first repeated a four-source sequence at draw 432. There were 1,717 distinct four-source windows out of 1,797. Live fights have different constraints. This exercise gives no guaranteed interval between repeats.
 
 | Context | Fitted moves |
 |---|---|
@@ -38,14 +46,13 @@ In the [fixed-input checks](../tools/combat_test.gd), neutral light, medium, hea
 | W in air, target more than 0.10 m above | Vaulting fist, Rising blow, Rising kick |
 | S in air | Double palm, Plunge, Floor press |
 | A/D on a light line | Reel catch, Turning palm, Skimming hook |
+| Light against a downed opponent | Floor press, Falling palm, Diving fist |
 | S on a light line | Plunge, Double palm, Palm slam |
 | Neutral R released airborne on a heavy line | Wire drive, Wire boots, Swinging fist |
 
-A separate simulation with random seed 7 cycled 14 ordinary contexts across four tiers and reset the crew every 60 choices. In 1,800 selections it reached all 84 ordinary names. The first repeated source appeared at pick 46. The first repeated four-source sequence ended at 447. Of 1,797 overlapping sequences, 1,784 were distinct and there were no adjacent source repeats. This simulation excludes the seven groups above and the equipped attacks. It measures selection order only. Even a high fraction of distinct sequences cannot guarantee 30 minutes without a repeated motion.
-
 ### Additional Motion Studio attacks
 
-[Studio N IDs](https://smv2-motion-studio.v1shay.chatgpt.site/?suit=homecoming#N3867) and release rows are separate indexes. The table uses inclusive original 30 Hz frames. RH and LH mean right and left hand, RF and LF mean right and left foot. Runtime frame offsets start at the beginning of each baked span. The source duration is the full take. Playback is the fitted cut before charge speed changes. The [manifest](../tools/combat/extra_takes.json) records full rig identifiers, paths, SHA-256 digests and initial assignments. [Moves.SETS](../game/combat/moves.gd) includes the later aerial and grapple assignments.
+[Studio N IDs](https://smv2-motion-studio.v1shay.chatgpt.site/?suit=homecoming#N3867) and release rows are separate indexes. The table uses inclusive original 30 Hz frames. RH and LH mean right and left hand, RF and LF mean right and left foot. Runtime frame offsets start at the beginning of each baked span. The source duration is the full take. Playback is the fitted cut before charge speed changes. The [manifest](../tools/combat/extra_takes.json) records full rig identifiers, paths, SHA-256 digests and initial assignments. [Catalog](../game/combat/catalog.gd) supplies the current tier, aerial and grapple assignments.
 
 | Studio | Move | Rig and take | Source (s) | Catalog row | Frames | Contacts | Playback (s) | Finish |
 |---|---|---|---:|---:|---:|---|---:|---|
@@ -74,7 +81,7 @@ A separate simulation with random seed 7 cycled 14 ordinary contexts across four
 
 ### Equipped arm patterns
 
-The body reuses two cuts above. Four deployed tips share one contact, with no hand or foot fallback. The fitted track peaks halfway through its normalized phase. [Arm strikes](../game/combat/arm_strikes.gd) maps that peak to the body's impact time, then folds through recovery. The table gives the nominal body clip at heavy speed. Full charge plays at 0.95× and minimum recovery can extend the action.
+The body reuses two cuts above. Four deployed tips share one contact, with no hand or foot fallback. The fitted track peaks halfway through its normalized phase. [Arm strikes](../game/combat/arm_strikes.gd) maps that peak to the body's impact time, then folds through recovery. The table gives the nominal body clip at heavy speed. Full plays the opener at 0.95×. An equipped follow-up uses Heavy speed. Slots 2, 5, 7, 10 and 12 of each eligible cycle alternate the two patterns. A broken route can leave its pattern due.
 
 | Attack | Body take | Original frames | Playback | Impact frame and time | Weight | Base push and finish |
 |---|---|---:|---:|---|---:|---|
@@ -92,7 +99,7 @@ The [kit baker](../tools/combat/bake_arm_strikes.gd) samples Guard at 1.50 s of 
 | tendril | N5547 | N5548 |
 | voltage | N5549 | N5550 |
 
-A neutral close charge raises the kit between 150 and 300 ms. A grapple can lift it in 50 ms and close the grip in 80 ms. Ordinary release folds from full lift in 140 ms of combat time. See [eligibility and cadence](../FIGHTING-SYSTEM.md#equipped-arms) and [measured tip alignment](../FIGHTING-SYSTEM.md#build-and-headless-checks).
+A neutral close charge raises the kit between 150 and 300 ms. A grapple can lift it in 50 ms and close the grip in 80 ms. Ordinary release folds from full lift in 140 ms of combat time. See [eligibility and cadence](../FIGHTING-SYSTEM.md#equipped-arms) and [measured tip alignment](../docs/rooftop-verification.md#movement-and-contacts).
 
 ### Reproduce the additional banks
 

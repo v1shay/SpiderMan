@@ -1,6 +1,6 @@
 # Rooftop combat redesign
 
-**Status** — Design for review, December 28, 2026. The starting point is local commit `64abee0` on `feature/nyc-combat-training`. Keep all design and future implementation work on `feature/rooftop-combat-redesign`. The old branch is the playable comparison.
+**Status** — Implemented locally on `feature/rooftop-combat-redesign` on December 28, 2026. The original `feature/nyc-combat-training` branch at `64abee0` remains the playable comparison. See the [quick guide](../../../COMBAT-MASTERY.md) and [verification report](../../rooftop-verification.md).
 
 ## The fight to build
 
@@ -8,7 +8,7 @@ Tap R to step through a punch, use a wrist line to pull a guard aside and kick t
 
 **Decisions from the player.** Keep strong old Light attacks, move the other tiers down, make Full a sequence, keep current charge thresholds, allow mirrors, cycle through applicable performances, put meaningful webs in at least 60% of melee attacks, keep manual T combinations, let defense and movement interrupt, and protect the first swing. Make arms 25–30% more frequent relative to today. Bosses, kit-specific fighting styles, a new animation hunt, a separate review studio and new ultimates can wait.
 
-**Proposed tuning.** Values and bindings below that were not supplied by the player are first-playtest defaults. The design is open for review. Particularly important decisions are the replacement for R–T–F, the two-tap T window, how Full spends stamina, how a guard fails, and the finisher input.
+**Proposed tuning.** Values and bindings below that were not supplied by the player are first-playtest defaults. The [combat reference](../../../FIGHTING-SYSTEM.md) records the final controls, including the replacement for R–T–F, the two-tap T window, how Full spends stamina, how a guard fails, and the finisher input.
 
 ## Attack language
 
@@ -38,7 +38,7 @@ Proposed first allocation of neutral moves, listed in initial order. Each row un
 
 Cross and Jab are also quick openers. Rotate their cuts inside the Cross jab family. Keep Drive and Haymaker with Drive hook, Hook and Body hook with Double hook, Rising blow with Flip kick, and Sweep and Windmill with Wheel pair. The [complete allocation](../plans/2026-12-28-rooftop-combat-redesign.md#task-1-separate-standing-tiers-and-restore-readable-motion-cycles) includes ten additional names per level for openers, alternate cuts and situational attacks. A named move that fails a contact test in one position stays available in compatible positions.
 
-The proposed assignment was checked against the existing move table. Light owns 31 names from 27 underlying motions, Medium 27 from 24, Heavy 26 from 24. All 84 ordinary moves appear once, covering 75 sources without overlap between standalone tiers. This is a check of the design. Reach, transitions, actual web frequency and attack feel still need gameplay testing.
+The proposed assignment was checked against the existing move table. Light owns 31 names from 27 underlying motions, Medium 27 from 24, Heavy 26 from 24. All 84 ordinary moves appear once, covering 75 sources without overlap between standalone tiers. The [verification report](../../rooftop-verification.md) separates selector coverage from observed contacts and web frequency in the encounter.
 
 Filter by target, height, surface, available hand, reach, momentum, clearance and legal exit first. Then match the requested action and the previous pose. Cycle compatible choices without replacement, reshuffle on exhaustion, avoid repeating across the boundary when an alternative exists. Left and right versions are legitimate variations. Track their shared source too. A newly eligible move must rejoin the cycle. Never make an attack miss deliberately to complete a cycle. A natural ordinary action or recovery wins over an invalid special. Pause, changing suits and crew reset preserve history.
 
@@ -88,4 +88,4 @@ For a tap, preserve the 5 base damage and close push immediately. Keep the hit t
 
 ## Approval and proof
 
-Review the [implementation plan](../plans/2026-12-28-rooftop-combat-redesign.md) before coding. Keep a playable checkpoint after each task. Validate on the real roof with active enemies as well as controlled targets. Report distinct sources, variants, visible automatic webs, successful attachments, link success, misses, first-swing safety, intended escape, regrouping, clean-up and native rendering. Report any motion or mechanic that remains unproven. A reel of selected cuts alone cannot establish how the fight feels.
+The [implementation plan](../plans/2026-12-28-rooftop-combat-redesign.md) records the checkpoints. Validate on the real roof with active enemies as well as controlled targets. Report distinct sources, variants, visible automatic webs, successful attachments, link success, misses, first-swing safety, intended escape, regrouping, clean-up and native rendering. Report any motion or mechanic that remains unproven. A reel of selected cuts alone cannot establish how the fight feels.

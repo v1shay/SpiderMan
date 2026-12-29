@@ -12,7 +12,7 @@ This branch combines the playable hero and Henry's squad in one rooftop encounte
 | Check which clips actually play | [Hero animations](FIGHTING-SYSTEM.md#hero-animation-list) · [Henry animations](FIGHTING-SYSTEM.md#henry-animation-list) |
 | Follow a strike from keypress to impact | [How a combo plays](FIGHTING-SYSTEM.md#how-a-combo-plays) |
 | Understand enemy decisions, damage and recovery | [How Henry fights](FIGHTING-SYSTEM.md#how-henry-fights) |
-| Reproduce the checks | [Verification and playtest results](FIGHTING-SYSTEM.md#verification) |
+| Reproduce the checks | [Run the checks](FIGHTING-SYSTEM.md#verification) · [Playtest results](docs/rooftop-verification.md) |
 
 ## Run locally
 
@@ -26,6 +26,6 @@ node tools/serve.mjs
 
 Open the [fall route](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall), press **Enter** at the locker, and follow the aqua **Combat Training** marker. Press **5** to cycle crew size, **4** to see hitboxes and enemy decisions, and **3** to reset the encounter.
 
-For your first combo, face a standing opponent about two metres away. Tap **S**, immediately hold **R** until the ring reads **HEAVY**, then release. The first move in that rotation is Triple wheel. Each of the three kicks has its own chance to land.
+For your first combo, face an opponent about two metres away. Hold **R** through **FULL** and release. Steer toward a second opponent between hits, or jump to cut the route short. See the [quick guide](COMBAT-MASTERY.md) for automatic webs, manual grapples, parries and finishers.
 
 See the [project field guide](AGENTS.md) for the export layout and the [asset credits](game/combat/SOURCES.txt) for sources and licensing notes.

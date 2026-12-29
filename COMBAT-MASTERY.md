@@ -1,58 +1,57 @@
 # Rooftop combat quick guide
 
-Open the [fall route](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall), press Enter at the locker and follow the aqua Combat Training marker. Start with one opponent on Easy. Use **1** for difficulty, **2** to swap weights, **3** to reset the fight and meters, **4** for contact capsules and AI decisions, and **5** to cycle one to four opponents.
+Open the [fall route](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall), press **Enter** at the locker and follow the aqua **Combat Training** marker. The deck and the air above it stay free of updrafts, even before the fight and between crews.
 
-## Rooftop playtest
+## Try one exchange
 
-**Swing in and jump.** Hold Q or left mouse to swing, then release. Once you engage within 15 m, the first two web catches add less propulsion and ground jumps stay lower. You can still escape. The [opening](FIGHTING-SYSTEM.md#opening-movement-and-arm-dash) ends after two assisted releases, eight seconds, a clear or separation beyond 22 m.
+1. Aim at a standing opponent and **tap R**. Punches, kicks, acrobatics and automatic wrist webs share R. Watch for a tug before the first impact. You can start this way without first marking anyone.
+2. Release another R around the last impact. Change direction or charge to keep the opponent guessing. Two clean, varied or well-timed strikes can start a sequence. Three ordinary clean strikes can do it too.
+3. Hold R through **Full**, then release. Steer toward another opponent between hits. A jump, a swing, a grounded evade or guard can cut the combination short. Incoming hits can interrupt you.
+4. Try **W then R** until a launch connects. You stay on the ground. Tap **Space** within 550 ms to follow. In the air try W then R to climb or S then R to dive. Against a descending light enemy, use R to catch, A/D then R to redirect or S then R to drive them down.
+5. When a frontal attack is about to land, press **H**, then **R** to counter. Watch the gold structure bar and your Focus. When the finisher prompt appears, hold **H** and press **Q**.
 
-**Aim a dash.** Tap Space to jump, then press Space again in free flight. Aim through the opponent's chest. Too early and you can sail overhead. A fresh Arm Dash body hit deals 42. The powered path can hit several opponents once each. Land or swing for at least 120 ms to recharge.
+## Charge and movement
 
-**Time your strikes.** Hold R and release at the desired tier. A miss costs stamina. Watch the charge ring and wait for the last impact before changing direction. You can buffer the next release during the brief freeze.
+| R release | Stamina | What it selects |
+|---|---:|---|
+| Light under 120 ms | 5 | Quick openers, punches, kicks and acrobatics |
+| Medium at 120–299 ms | 10 | Committed hooks, side kicks and spins |
+| Heavy at 300–499 ms | 18 | Powerful hits, knockdowns and equipped arm strikes |
+| Full at 500 ms or longer | 18 | A linked sequence against a reachable target |
 
-| R release | Stamina | First neutral ground move in a fresh session | Ordinary sources |
-|---|---:|---|---:|
-| Light, under 120 ms | 5 | Cross | 24 |
-| Medium, 120–299 ms | 10 | Body one-two | 26 |
-| Heavy, 300–499 ms | 18 | Drive hook | 30 |
-| Full, 500 ms or more | 18 | Flurry | 34 |
+Press a direction within 250 ms before R. W favors a launch, A or D selects a side and S favors displacement. Full spends stamina once. A miss can end the route. Vary direction and charge because opponents learn repeated inputs, including when the animation changes.
 
-Try light → medium → heavy on the same opponent. Cross can lead to Body one-two and Power hook for 33 stamina. The [four routes](FIGHTING-SYSTEM.md#linking-three-attacks) depend on landing the last blow, position and recent moves. Henry learns repeated inputs even as the animation changes. Vary direction, charge class and line use. Heavy and full share a learning class.
+**Mechanical arms.** For Arm cross or Arm smash, charge neutral Heavy or Full on the ground within 1.75 m of an upright opponent. A loaded kit gets five opportunities per twelve eligible starts. On Full, the arm attack can follow the opener. In free flight press Space again for **Arm Dash** and aim through the target's chest. A fresh body hit deals 42 damage and can hit several enemies once each. Land or swing for at least 120 ms to recharge.
 
-## Direction and height
-
-Press the direction within **250 ms before R**. It stays selected through a long hold. Grounded directions need a standing opponent in front of you.
-
-| Situation | What to try |
-|---|---|
-| Facing an opponent | W then tap R for the forward group. A or D selects hooks. S then a 350 ms R hold opens with Triple wheel on a fresh rotation. |
-| In the air without a line | W then R to rise or S then R to dive. A solid finishing hit lets you rebound. A miss gives no boost. |
-| Within 1.75 m on level ground | With a loaded kit, hold neutral R for at least 300 ms. The arms rise and hold. The second eligible start normally gives Arm cross and the fifth gives Arm smash. Only a tip hitting the opponent can deal damage on these two moves. |
-| Kit still loading | Ordinary R remains available. The [arm patterns](FIGHTING-SYSTEM.md#equipped-arms) wait until ready and avoid immediately repeating a motion. |
+**Traversal.** Q or left mouse swings. The first two engaged catches add 20% and 40% of normal propulsion. Ground jumps use 60% lift and 45% of added drive. The first swing eases outward travel near the lip. Steer outward on the second to leave. Incoming speed can still carry you off. [Movement details](FIGHTING-SYSTEM.md#opening-movement-and-arm-dash)
 
 ## Web shots and grapples
 
-Aim until the dot turns aqua. **Tap T** for a web shot. Within 3 m a short tap pushes a light opponent about a metre on level ground. A heavy moves less. Gold WEBBED gives +18 once on a damaging R or Arm Dash hit before repeat penalties. Try a tap followed by medium R. The shot cooldown lasts 650 ms from wrist release.
+Aim until the dot turns aqua. Tap T for a web shot. Within 3 m a tap pushes a light target roughly a metre. A heavy moves less. A gold WEBBED mark adds 18 to the next damaging R or Arm Dash hit before repeat penalties. Automatic R webs leave the manual T cooldown and mark system alone.
 
-**Hold T for at least 220 ms**, then release. Wait for **WEB LINE** before pressing T again for a plain reel. A second tap in flight is ignored. You can also charge and release R to reel and attack. You have up to 1.6 seconds once the shot has attached and you have released T. A light opponent comes to you. A heavy brings you to them.
+| Input | Result |
+|---|---|
+| T then T | Reel the marked enemy within 1.6 seconds. You can queue the second tap in flight. A light opponent comes to you. A heavy pulls you in. |
+| T then R | Web strike |
+| T then T then R | Reel into a strike |
+| R then R then T | Web sweep against a nearby marked target |
+| R then T then tap R | Web-assisted uppercut |
+| R then T then hold R | Swing kick from 120 ms, with a linked follow-up from 500 ms |
+| Hold T at least 220 ms | Keep a line. Use T to reel, or charge R to reel and attack. On a light line A/D then R throws and S then R slams. On a heavy line release neutral R in the air for a wire strike. |
 
-- On a light line, A or D then R throws left or right. S then R slams. Neutral R or W then R keeps the pull.
-- On a heavy line, release neutral R while airborne for a wire strike and rebound. A directional request keeps the ordinary zip.
-- Keep the original target in sight through impact. If an obstacle keeps you out of reach until the reel times out, the queued strike clears without costing stamina. The grip itself does no damage.
+Keep the target in sight. Geometry can cut a web, and a missed shot cannot reel. A long-range R zip requires a visible opponent ahead within 12 m.
 
-## Dodging and Web Barrage
+## Defense and crew
 
-Double-tap **W, A, S or D** within 250 ms while grounded to dodge relative to the camera. Each direction alternates between two [moves](tasks/rooftop-animations.md#eight-playable-dodges). A Spider-Sense warning helps with timing. You can also dodge before the warning.
+- **H** parries one frontal melee blow in the first 150 ms. Press R within 600 ms for a counter. Holding H guards up to two blocks or 900 ms, then leaves a 450 ms opening. Release before guarding again. Bullets and flank attacks bypass guard.
+- **Double-tap WASD** within 250 ms to dodge in that direction. The evade window runs from 50 to 320 ms. Dodge into a wall with a clear opponent nearby to rebound. During a surviving get-up, R in the final 200 ms can sweep an approaching attacker.
+- **H + Q** needs 50 Focus, broken enemy structure and a clear target within 2.5 m. The opportunity lasts up to 2.5 seconds. A heavy needs both hits. Missing or getting interrupted before the takedown keeps your Focus.
+- **U** remains Web Barrage with a 30-second cooldown. F and E retain their city actions.
+- **1** changes difficulty, **2** swaps weights, **3** resets, **4** shows hitboxes and decisions and **5** cycles crew size. Two opponents spawn by default. Try three for a brawler, enforcer and rifleman. The first bullet halves maximum health until the roof clears. A second ends the run.
 
-You evade combat hits from 50 ms until 320 ms after the dodge starts. The start and recovery are vulnerable. Dodging costs no stamina and cuts a held line. It cannot interrupt a charge, flying shot, reel, Barrage or hit reaction.
+Enemies knocked off a clear outer lip get caught on a safety web. They leave the fight immediately and hang for five seconds after the line tightens. The next crew arrives seven seconds after the last defeat.
 
-**U activates Web Barrage**, the only playable ultimate. Over 1.75 seconds it fires six pulses within 8 m for up to 48 damage per opponent. Keep a surviving target you hit visible and in range at the finish to wrap them for two seconds. Cooldown starts on activation and lasts 30 seconds.
-
-## Fighting the crew
-
-Henry can shoot, chase and strike. Move after he locks his aim to dodge. A first bullet halves your maximum health until the roof is clear. A second ends the run. If a shot knocks you off the roof, catch yourself before landing. A fresh crew arrives seven seconds after you clear the roof.
-
-See the [fighting system](FIGHTING-SYSTEM.md) for contact rules, damage and enemy behavior. The [verification notes](FIGHTING-SYSTEM.md#verification) cover all three test suites and measured rooftop results.
+See the [combat reference](FIGHTING-SYSTEM.md) and [animation inventory](tasks/rooftop-animations.md) for movement, damage, selection rules and verification.
 
 <details>
 <summary>Archived design proposals only</summary>

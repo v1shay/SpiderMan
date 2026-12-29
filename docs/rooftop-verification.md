@@ -1,0 +1,61 @@
+# Rooftop combat verification
+
+Tested December 28, 2026 on `feature/rooftop-combat-redesign`, gameplay commit `906b683`. The [quick guide](../COMBAT-MASTERY.md) gives the route from the locker. The previous showcase and its repeated charge levels belong to `feature/nyc-combat-training` at `64abee0`.
+
+**Automatic webs appeared on 327 of 439 melee starts (74.5%).** Each route cleared the requested 60% independently. The first assisted swing landed on the roof in all 48 trials. The second deliberate outward swing left the platform at both physics rates. The deck vent produced no launch, lift or boost cue.
+
+## Web use against a moving crew
+
+The native Godot 4.7 replay loaded the exported desktop pack, 49 cells of city collision, actual navigation, the equipped Gunmetal kit and three active opponents. It used seed 13007 and 60 physics ticks per second. The player started each independent request facing an opponent on supported ground. Opponents pursued, attacked and reacted throughout. Only the setup between requests repositioned the player. Crews were replaced after losses, with motion history retained.
+
+| Route | Visible automatic webs / melee starts | Share | Attached | Starts with contact | Canceled starts | Automatic steps with contact / started |
+|---|---:|---:|---:|---:|---:|---:|
+| A Easy | 89 / 111 | 80.2% | 88 | 97 | 9 | 34 / 38 |
+| A Hard | 81 / 111 | 73.0% | 79 | 83 | 9 | 23 / 24 |
+| B Easy | 81 / 111 | 73.0% | 81 | 91 | 15 | 23 / 25 |
+| B Hard | 76 / 106 | 71.7% | 75 | 75 | 18 | 9 / 14 |
+
+- **Route A** repeats R holds of 60, 180, 350, 60, 60, 500, 180, 350, 60 and 550 ms. Cycle neutral, W, D, S, A and distances of 1.3, 3 and 9 m.
+- **Route B** adds T–R, R–R–T, a Space follow attempt and a directional evade per ten base requests. Each run finishes the block that reaches at least 100 starts. The replay advances physics to the nearest tick and keeps the requested input timestamps.
+- **Counting** uses the first beat of each striking animation, including misses, arm attacks, automatic steps, 16 T-directed strikes and interrupted moves. Multiple contacts count once. Of 388 R presses, 50 never started a strike. The remaining 338 starts plus 101 automatic steps give 439. No duplicate charge or contact without an active strike was recorded.
+- **Visibility** requires a visible melee strand with a real target, endpoints at least 1 cm apart and a start within 30 cm of either animated wrist. Two strands count once. Manual T lines, swing lines, rescues and Barrage earn no credit. This checks scene geometry, without measuring how long a player notices the line.
+- **Misses** include four visible casts that failed to attach. Another 17 selections had no qualifying visible release. Of the other starts, 49 lacked a target, 30 had no automatic selection and 16 were T-directed. A total of 93 starts had no melee contact. Cancellation and contact can overlap when a later beat is interrupted.
+
+The baseline at `c899add`, with gameplay unchanged from `64abee0`, recorded zero automatic webs over 407 starts. The final runs observed 200 chest zips, 56 reel kicks, 40 double pulls, 13 wrist interrupts, 10 trips, seven twin-line drives and one launch and drag. The 9 m approaches favor zips. Pendulum kicks, orbit strikes and wall restraints were verified separately under controlled conditions. The [web tests](../tools/melee_web_test.gd) exercise all ten techniques, including deliberately staged attacks and obstacles. With stable practice partners the four 100-start tests recorded 80, 75, 80 and 81 attachments respectively for straight Easy, mixed Easy, straight Hard and mixed Hard.
+
+## Variety and links
+
+The [inventory](../tasks/rooftop-animations.md#attack-inventory) contains 84 ordinary moves, 17 with multiple contacts. All 75 body sources belong to exactly one standalone tier. Light, Medium and Heavy own 27, 24 and 24 sources respectively. Mirroring, alternate cuts, suit changes and the two arm patterns add no new body sources. No new clips were imported.
+
+| Route | Body sources | Named cuts | Mirrored starts | Full openers reaching a second attack |
+|---|---:|---:|---:|---:|
+| A Easy | 40 | 45 | 6 | 11 / 14 |
+| A Hard | 52 | 56 | 5 | 9 / 14 |
+| B Easy | 52 | 55 | 8 | 10 / 14 |
+| B Hard | 48 | 52 | 2 | 8 / 12 |
+
+Full starts a route on release. Of 54 Full openers, 38 reached a second attack and 33 of those second attacks registered contact. Interruptions, misses and changes in target position can end a route early. Controlled tests confirmed every contact in three zip routes and two trip routes. The 1,800-draw selector check covered all 84 names with no adjacent source repeat. In the moving encounter two adjacent pairs shared a source, both on B Easy as a mirrored Full opener followed a Light attack. Contextual moves and combos can reuse a source. There is no fixed time before a repeat.
+
+A native window with the production camera, rigs and collision used a plain test floor in place of city art. Reviewed frames showed Straight → Uppercut → Flip kick at two ranges, Rolling chop switching opponents for Side kick, Spring kick → Flip kick and a jump cutting off a Full Cross jab. The review sampled transitions. It did not cover every move on every suit.
+
+## Movement and contacts
+
+- **Opening movement.** At 60 and 120 Hz, hold Q for 450 ms facing out from the marker, raised center and six points near the lip. Start at 0, 2.15 or 8 m/s. Baseline landings on the roof were 5/48. The new result was 48/48. Quick and charged jumps landed at both rates. The second outward release escaped and the next catch used normal propulsion. Higher incoming momentum can still carry the player off.
+- **Vents.** Test grounded and airborne starts at the rooftop outlet and three outside outlets at both rates. The training outlet stayed inactive. The two grounded control vents launched normally. All three outside outlets retained airborne lift. The [vent suite](../tools/roof_vent_test.gd) also checks draft entry and neighboring spillover.
+- **Arms and grapples.** Six kits × two patterns produced 18,924 physics samples with maximum tip error 0. Arm opportunities fell on slots 2, 5, 7, 10 and 12. At 3 m, T–T followed by R held for 180 or 500 ms retained the moving target and landed Reel catch for both weights at both tick rates, eight of eight. A close T tap moved a light opponent 1.001 m and a heavy 0.276 m over 250 ms in the henchman fixture.
+- **Air and ring-outs.** Space followed a launch at 350 ms. With no Space press the player stayed down. The forward redirect connected at both rates. Left and right throws and one 4 m/s floor bounce passed at 120 Hz. The edge replay covered two sides, live and lethal hits, simultaneous falls and a busy player. Both falling enemies were arrested on frame 28 at 60 Hz and frame 56 at 120 Hz. The five-second hang, reset, departure, death and seven-second rematch released the expected actors and lines.
+- **Defense and finishes.** The [rooftop suite](../tools/rooftop_test.gd) checks guard, parry, recovery, steering, interrupted attacks and manual branches. Four packed finisher cases started with earned state seeded at 80 Focus, with armed and unarmed opponents of both weights. Each spent 50 on confirmation, required one or two hits, restored the camera and triggered no swing. Q alone and left mouse still started swings. The packed check covered takedown, disarm and guard break.
+
+## Reproduction and limits
+
+Follow the [build and six Godot commands](../FIGHTING-SYSTEM.md#verification). All six suites exited successfully with zero failures. The build checked both boot packs, 297 region indexes and 88,513 map files. The desktop pack was 23,963,074 bytes with SHA-256 `35716381ad0a2dd54091f547fda23b288154f2559f6bd915abceafa3e4c0773e`. In isolated copies, adding Cross jab to Medium triggered the overlap check and disabling automatic web starts failed all four web thresholds.
+
+To repeat the browser startup check with Playwright and Chrome installed, start the server and run the following in a second terminal.
+
+```sh
+python3 tools/smoke.py http://127.0.0.1:8898 fall
+```
+
+The stock fullscreen session closed before completing. The display reserved 37 px vertically and the script permits 30. A retry with an adjusted viewport check closed while waiting for the locker. A temporary headless Chrome run completed the fall opening, locker, Enter handoff and four seconds of movement with 122 city tiles. The 1512 × 982 viewport at device pixel ratio 2 produced matching 3024 × 1964 canvas, WebGL and world buffers at scale 1. Locker appeared at 20.714 s and gameplay at 21.856 s. Across 251 gameplay callback intervals, the 95th percentile was 24.1 ms and the maximum was 58.3 ms.
+
+These are startup measurements. Sustained browser frame rate, input latency and live browser combat feel remain unmeasured. The packed measurements used temporary local replay tools outside the repository. The checked-in suites reproduce individual mechanics and controlled thresholds. The route descriptions above give the input mix for a manual comparison.
