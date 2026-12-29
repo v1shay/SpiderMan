@@ -57,7 +57,7 @@ func begin(level: int, family: String, who: Node, now: float) -> void:
 
 func _pick(options: Array) -> Array:
 	if options.size() == 1: return options[0].duplicate()
-	var key: String = str(options[0][0][0]) + "/" + str(options.size())
+	var key := str(options)
 	var bag: Array = bags.get(key, [])
 	if bag.is_empty():
 		bag = range(options.size())
@@ -75,8 +75,9 @@ func _divide(route: Array, amount: int) -> void:
 	beats = 0
 	for step in route: beats += Moves.hit_count(step[0])
 
-func full(forced := "", reserved := "") -> String:
-	remaining = _pick(Links.routes(group, ""))
+func full(forced := "", reserved := "", options := []) -> String:
+	if not forced and not reserved:
+		remaining = _pick(options if options else Links.routes(group, ""))
 	if forced:
 		var reaction: String = Moves.TAKES[forced][10]
 		var follow := ["Power hook","stand"]

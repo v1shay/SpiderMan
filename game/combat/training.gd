@@ -1104,6 +1104,27 @@ func _ordinary(group: String, tier: int, direction: int, preferred: Array, previ
 	mirrored = profiles[chosen].mirrored
 	return chosen
 
+func _full_opener(group: String, direction: int, explicit: String, reserved: String, contextual: bool) -> String:
+	var routes := Links.routes(group,"")
+	var names := []
+	for route in routes: names.append(route[0][0])
+	if explicit: names = [explicit]
+	elif contextual: names = Catalog.options(group,2)
+	var fitted := _eligible(names,group,direction)
+	# A reeled target can still be moving toward the wrist. The live sweep
+	# owns the cast-to-kick contact, just as it does for a shorter hold.
+	if explicit and contextual and fitted.is_empty() and _valid_tether():
+		var profile := Catalog.profile(body.hero,explicit,mirrored)
+		if not profile.is_empty(): fitted[explicit] = profile
+	if fitted.is_empty(): return ""
+	var forced := explicit
+	if contextual and not forced:
+		forced = fitted.keys()[rotation_bank.random.randi_range(0,fitted.size()-1)]
+	var legal := routes.filter(func(route): return fitted.has(route[0][0]))
+	var opener := sequence.full(forced,reserved if fitted.has("Cross") else "",legal)
+	mirrored = fitted[opener].mirrored
+	return opener
+
 func _request() -> void:
 	var key := pending
 	pending = 0
@@ -1199,14 +1220,12 @@ func _request() -> void:
 		counter = null
 	if explicit: inputs.clear()
 	if level == 3 and victim and not move:
-		var forced := ""
-		if special or on_line: forced = Catalog.options(group,2)[0]
-		move = sequence.full(explicit if explicit else forced,reserved)
-		rotation_bank.record_external(move)
+		move = _full_opener(group,direction,explicit,reserved,on_line or special != "")
+		if move: rotation_bank.record_external(move)
 	elif explicit:
 		move = explicit
 		rotation_bank.record_external(move)
-	if not move:
+	if not move and (level < 3 or not victim):
 		var turn := Basis(Vector3.UP, forward.signed_angle_to(previous_heading, Vector3.UP))
 		move = _ordinary(group, mini(level,2), direction, preferred, previous, turn)
 	if not move:
@@ -1261,6 +1280,23 @@ func _continue_sequence() -> void:
 		if tether or not ArmStrikes.eligible(here,2,delta.slide(Vector3.UP).length(),harness != null and harness.strike_ready(),body.grounded):
 			next = "Power hook"
 			sequence.current = next
+	if next not in ArmStrikes.PATTERNS:
+		var previous_level := level
+		var previous_aim := queued_aim
+		var previous_mirror := mirrored
+		victim = who
+		level = Catalog.home(next)
+		mirrored = false
+		queued_aim = delta.slide(Vector3.UP).normalized()
+		_aim_strike(delta,false)
+		var fits := not _eligible([next],here,0).is_empty()
+		victim = old
+		if not fits:
+			sequence.clear()
+			level = previous_level
+			queued_aim = previous_aim
+			mirrored = previous_mirror
+			return
 	manual_branch = ""
 	var seen := observed.duplicate()
 	_finish_move()
