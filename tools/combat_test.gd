@@ -231,6 +231,7 @@ class LinkPlayer extends CharacterBody3D:
 	var _coyote := 0.
 	var combat_dodging := false
 	var reeling := false
+	var dazed := 0.
 	var preview_mode := false
 	var ui_pointer := false
 	var dash_age := 2.
@@ -649,7 +650,7 @@ func _link_gates() -> void:
 	for tick in 40:
 		roof._physics_process(.01)
 		if roof._ready_for_next(): break
-	check(roof.move == "Cross" and roof._ready_for_next() and not roof._can_dodge(), "only melee takes the early cancel")
+	check(roof.move == "Cross" and roof._ready_for_next() and roof._can_dodge(), "dodge can interrupt a linked attack")
 	for tick in 5: roof._physics_process(.01)
 	check(roof._can_dodge(), "original dodge window")
 	roof.free()

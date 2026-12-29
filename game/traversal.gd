@@ -37,6 +37,7 @@ var assisted_steps=0
 var _pole_drawn=false
 var _before_pole=Basis.IDENTITY
 signal cue(kind:String,strength:float)
+signal combat_departed(reason: String)
 signal dash_started
 signal dash_discarded
 signal dash_segment(id: int, start: Vector3, end: Vector3, from_age: float, to_age: float)
@@ -1297,6 +1298,7 @@ func _update_jump(dt: float, pressed: bool, held: bool, speed: float) -> void:
 			"rise_tuck": .55, "rise_bound": charge * (1.0 - running) * 1.46,
 		})
 		grounded = false
+		combat_departed.emit("jump")
 		velocity = charge_jump.launch(charge, Hero.CHARACTERS[hero.index], horizontal(velocity), _contact_wish, look, combat_opening.assisted())
 		if charge > .4:
 			_takeoff_clip = "run_jump" if running > .45 else "jump_tuck"
@@ -2286,6 +2288,7 @@ func catch_web(pick: Dictionary, heading_hint: Vector3 = Vector3.ZERO) -> void:
 	clear_flight(true)
 	var ground_entry := grounded
 	var running_entry := grounded and horizontal(velocity).length() > 4.6
+	combat_departed.emit("swing")
 	combat_opening.attach(anchor.type == "pole")
 	var propulsion := combat_opening.line_scale()
 	if anchor.type == "pole":

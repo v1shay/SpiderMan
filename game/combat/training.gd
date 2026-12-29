@@ -4,6 +4,8 @@ const ArmStrikes = preload("res://combat/arm_strikes.gd")
 const AirCombat = preload("res://combat/air_combat.gd")
 const Target = preload("res://combat/target.gd")
 const Links = preload("res://combat/links.gd")
+const Sequence = preload("res://combat/sequence.gd")
+const Intent = preload("res://combat/intent.gd")
 const Rotation = preload("res://combat/rotation.gd")
 const Moves = preload("res://combat/moves.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
@@ -56,6 +58,10 @@ var total := 0
 var combo_left := 0.
 var arm_strikes := ArmStrikes.new()
 var rotation_bank := Rotation.new()
+var sequence := Sequence.new()
+var inputs := Intent.new()
+var combat_time := 0.
+var release_time := 0.
 var last_strike := ""
 var link_target: Target
 var beat := 0
@@ -172,6 +178,7 @@ func setup(game) -> void:
 	body = game.player
 	body.combat_opening.blocked = blocked
 	body.dash_started.connect(_on_dash_started)
+	if body.has_signal("combat_departed"): body.combat_departed.connect(interrupt_sequence)
 	body.dash_segment.connect(_on_dash_segment)
 	body.dash_discarded.connect(_discard_dash)
 	hud = Display.new()
@@ -333,11 +340,12 @@ func handle(event: InputEvent) -> void:
 	if not Dodge.OPTIONS.has(event.keycode): dodge.clear_tap()
 	match event.keycode:
 		KEY_W, KEY_A, KEY_S, KEY_D:
-			if not _can_dodge() or pending or rhythm.charging:
+			if not _can_dodge() or Dodge.OPTIONS.has(pending):
 				dodge.clear_tap()
 			elif dodge.press(event.keycode, now):
 				last_press = -1000
 				direction_target = null
+				interrupt_sequence("evade")
 				_queue(event.keycode, now)
 				host.get_viewport().set_input_as_handled()
 				return
@@ -387,7 +395,9 @@ func _queue(key: int, now: int) -> void:
 	# T can come up during hitstop, before the next unfrozen request.
 	if key == KEY_R and web == Web.LINE and holding: pull_wanted = true
 	pending = key
-	if key == KEY_R: strike_left = BUFFER_MS*.001
+	if key == KEY_R:
+		strike_left = BUFFER_MS*.001
+		release_time = combat_time
 	else: queued_until = now + BUFFER_MS
 
 func _ray(a: Vector3, b: Vector3) -> Dictionary:
@@ -468,7 +478,23 @@ func _break_combo() -> void:
 	total = 0
 	caption = ""
 
+func interrupt_sequence(_reason: String) -> void:
+	if not active or health.busy(): return
+	sequence.clear()
+	inputs.clear()
+	if move in Moves.TAKES and Moves.TAKES[move][6]:
+		_finish_move()
+		_break_combo()
+		if struck: struck.resume()
+		struck = null
+		freeze = 0.
+	pending = 0
+	rhythm.charging = false
+	queued_target = null
+
 func cancel() -> void:
+	sequence.clear()
+	inputs.clear()
 	arm_strikes.clear()
 	_discard_dash()
 	dodge.clear_tap()
@@ -491,8 +517,8 @@ func cancel() -> void:
 
 func _can_dodge() -> bool:
 	return (body.grounded and body.anchor.is_empty() and not health.busy()
-		and freeze <= 0. and not body.combat_dodging and _can_attack()
-		and web not in [Web.FLYING, Web.PULLING] and _ready_for_next(false))
+		and not body.combat_dodging and _can_attack()
+		and web not in [Web.FLYING, Web.PULLING] and move != "Barrage")
 
 func _begin_dodge(key: int) -> void:
 	var look: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
@@ -631,6 +657,7 @@ func _physics_process(dt: float) -> void:
 			struck = null
 		_resolve_dash_segments()
 		return
+	combat_time += dt
 	squad.step(dt)
 	for dummy in targets: dummy.step(dt, body.global_position)
 	_resolve_dash_segments()
@@ -667,7 +694,9 @@ func _physics_process(dt: float) -> void:
 		if strike_left < -1e-9: pending = 0
 		elif _ready_for_next(): _request()
 	elif pending and Time.get_ticks_msec() > queued_until: pending = 0
-	elif pending and _ready_for_next(false): _request()
+	elif pending and (Dodge.OPTIONS.has(pending) or _ready_for_next(false)): _request()
+	elif not pending and not rhythm.charging and not sequence.remaining.is_empty() and _ready_for_next():
+		_continue_sequence()
 	_hold_stance(dt)
 	_arm_visuals(dt)
 
@@ -856,6 +885,9 @@ func _request() -> void:
 	age = 0.
 	contact = false
 	spent_hit = false
+	if key != KEY_R:
+		sequence.clear()
+		if key != KEY_T: inputs.clear()
 	if Dodge.OPTIONS.has(key):
 		_begin_dodge(key)
 		return
@@ -899,11 +931,67 @@ func _request() -> void:
 		var equipped: bool = harness != null and harness.strike_ready()
 		if ArmStrikes.eligible(group, level, delta.slide(Vector3.UP).length(), equipped, body.grounded):
 			move = arm_strikes.choose(rotation_bank)
+	sequence.random = rotation_bank.random
+	sequence.begin(level, group, victim, combat_time)
+	if level == 3 and victim and not move:
+		var forced := ""
+		if special or on_line: forced = Moves.pool(group, level)[0]
+		move = sequence.full(forced)
+		rotation_bank.record_external(move)
 	if not move: move = rotation_bank.pick(group, level, Moves.pool(group, level), preferred)
 	last_strike = move
 	var chosen_direction := direction if special or group in ["up","back","hook"] else 0
 	intent = Rhythm.key(chosen_direction, level, on_line)
-	if victim:
+	sequence.timed = Sequence.on_beat(release_time-sequence.last_hit)
+	sequence.changed = sequence.last_key != "" and intent != sequence.last_key
+	sequence.last_key = intent
+	sequence.current = move
+	_play_strike(delta, linked, on_line)
+
+func _continue_sequence() -> void:
+	var who: Target = sequence.target
+	var aim: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
+	var steer: Vector3 = body._move_intent.slide(Vector3.UP)
+	if steer.length_squared() > .02:
+		queued_target = null
+		queued_direction = 0
+		queued_aim = aim
+		var other := _melee_target()
+		if other and steer.normalized().dot((other.global_position-body.global_position).normalized()) > .55:
+			who = other
+	if not is_instance_valid(who) or who.dead or who not in targets or not _clear_to(who):
+		sequence.clear()
+		return
+	var delta: Vector3 = who.global_position - body.global_position
+	if delta.slide(Vector3.UP).length() > (3.4 if easy else 2.8) or absf(delta.y) > 2.6:
+		sequence.clear()
+		return
+	var old := victim
+	victim = who
+	var here := _place(delta)
+	var next := sequence.next_step(here, who)
+	victim = old
+	if not next:
+		sequence.clear()
+		return
+	var seen := observed.duplicate()
+	_finish_move()
+	observed.assign(seen)
+	victim = who
+	link_target = null
+	move = next
+	place = here
+	age = 0.
+	spent_hit = false
+	mirrored = false
+	level = 1
+	last_strike = move
+	rotation_bank.record_external(move)
+	queued_aim = delta.slide(Vector3.UP).normalized()
+	_play_strike(delta, true, false)
+
+func _play_strike(delta: Vector3, linked: bool, on_line: bool) -> void:
+	if victim and victim not in observed:
 		victim.watch(intent)
 		observed.append(victim)
 	attack_origin = body.global_position
@@ -1002,6 +1090,7 @@ func _advance(dt: float) -> void:
 			if age >= duration:
 				# A swing that met nothing leaves him open for a moment.
 				if not connected: squad.opening = .45
+				if not sequence.confirmed or not contact: sequence.clear()
 				_finish_move()
 
 func _face(dummy: Target) -> void:
@@ -1078,10 +1167,11 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	var scale_hit: float = Henchman.STALE[dummy.level]
 	var base := Rhythm.power(take[6], held_ms)
 	var finisher := beat+1 == Moves.hit_count(move)
-	base = Moves.beat_power(move, base)
+	base = sequence.share(beat) if sequence.budget else Moves.beat_power(move, base)
 	var damage := roundi(Moves.damage(base, speed, dummy.primed, Hitbox.SCALE[zone])*scale_hit)
 	spent_hit = damage == 0
 	if spent_hit:
+		sequence.clear()
 		caption = "VARY YOUR STRIKES"
 		combo_left = .7
 		if dummy == tether:
@@ -1104,6 +1194,9 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 		push = AirCombat.impulse(place, forward, mirrored)
 		reaction = "launch" if push.y > 0. else "down"
 	dummy.hit(damage, push*scale_hit, reaction, zone)
+	if finisher:
+		sequence.hit_at = combat_time
+		sequence.confirm(dummy, scale_hit >= .8, sequence.timed, sequence.changed)
 	if dummy == tether: _let_go()
 	chain += 1
 	total += damage
