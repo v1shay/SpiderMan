@@ -648,7 +648,8 @@ func _swing(dt: float, to_player: Vector3) -> void:
 		var pair := Geometry3D.get_closest_points_between_segments(tip, now, feet+Vector3.UP*squad.BODY_LOW, feet+Vector3.UP*squad.BODY_HIGH)
 		if pair[0].distance_to(pair[1]) < squad.BODY_RADIUS + (.22 if row[1] < 0 else .16) and squad.sight(chest(), pair[1]):
 			struck_player = true
-			squad.arena.hurt(row[4], row[2], global_basis.z, pair[1])
+			squad.arena.hurt(row[4], row[2], global_basis.z, pair[1], self)
+			if not strike: return # A parry has already released this attack.
 	tip = now
 	if strike_age >= TAKES.get_animation(strike).length - .05:
 		last_strike = strike

@@ -151,3 +151,12 @@ func step(dt: float) -> void:
 		"dead":
 			body.dazed = maxf(body.dazed, .1)
 			if clock == 0.: arena.restart()
+
+func try_recovery_counter(target: Node) -> bool:
+	if state != "up" or clock > .200001 or health <= 0. or not target or target.dead: return false
+	var delta: Vector3 = arena.body.global_position-target.global_position
+	if delta.length() > 2.5 or not arena._clear_to(target): return false
+	if target.velocity.dot(delta.normalized()) <= .1 and not target.strike: return false
+	falling = false
+	_free()
+	return true

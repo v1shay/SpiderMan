@@ -95,7 +95,14 @@ func _draw() -> void:
 		var color := Color("ff785e") if tier == 3 else (GOLD if tier == 2 else AQUA)
 		draw_arc(aim,15.*scale_ui,-PI*.5,TAU*minf(1.,held/float(meter.FULL))-PI*.5,48,color,3.*scale_ui,true)
 		_label(aim+Vector2.DOWN*40.*scale_ui,meter.LABEL[tier],color,13)
-	if arena.web == arena.Web.LINE:
+	if arena.guard.locked > 0.:
+		_label(Vector2(center.x,68*scale_ui),"GUARD BROKEN",Color("ff8a94"),16,true)
+	elif arena.guard.counter_target():
+		_label(Vector2(center.x,68*scale_ui),"PARRY     R  Counter",AQUA,16,true)
+	elif arena.guard.active:
+		var weak: bool = arena.guard.blocks > 0 or arena.guard.age > .6
+		_label(Vector2(center.x,68*scale_ui),"GUARD LOW" if weak else "GUARD",GOLD if weak else AQUA,16,true)
+	elif arena.web == arena.Web.LINE:
 		_label(Vector2(center.x,68*scale_ui),"WEB LINE     T  "+("Zip to him" if arena.tether.heavy else "Pull him in")+"     R  Pull and strike",GOLD,16,true)
 	elif arena.can_reconnect() and (not arena.focus or arena.focus == arena.tap_target) and arena._clear_to(arena.tap_target):
 		_label(Vector2(center.x,68*scale_ui),"T  "+("Zip to him" if arena.tap_target.heavy else "Pull him in")+"     R  Web strike",GOLD,16,true)
@@ -113,5 +120,5 @@ func _draw() -> void:
 	var energy := "LOW STAMINA" if meter.exhaustion > 0. else "STAMINA  %d"%int(meter.stamina)
 	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"        U  Barrage  "+ready,GOLD if meter.exhaustion > 0. else AQUA,13)
 	var mode := "EASY" if arena.easy else "HARD"
-	_label(Vector2(center.x,size.y-68*scale_ui),"Double-tap WASD  Dodge     R  Tap or charge     T  Shot     Hold T  Line",Color.WHITE,14)
+	_label(Vector2(center.x,size.y-68*scale_ui),"Double-tap WASD  Dodge     H  Guard · parry     R  Strike     T  Web · reel",Color.WHITE,14)
 	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes + AI      5  Crew of %d      WASD + R  Combo"%[mode,arena.crew],AQUA,13,true)

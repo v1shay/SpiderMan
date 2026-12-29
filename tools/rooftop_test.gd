@@ -8,6 +8,8 @@ func run() -> void:
 	_steer_and_cancel()
 	_two_taps()
 	_manual_branches()
+	_guard_contact()
+	_recovery_counter()
 	print("Rooftop checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -160,3 +162,48 @@ func _manual_branches() -> void:
 		if row[1] >= 500: check(not roof.sequence.remaining.is_empty(), "Full swing kick links")
 		if row[0] == 2: check(roof.rhythm.stamina >= 85., "earned sweep no debit")
 		roof.free()
+
+func _guard_contact() -> void:
+	var roof = _link_roof()
+	var who: Partner = roof.targets[0]
+	var guard = roof.guard
+	_key(roof,KEY_H,true)
+	guard.step(.15)
+	roof.hurt("heavy",10,Vector3.FORWARD,who.chest(),who)
+	check(roof.health.health == 100. and guard.counter_target() == who, "150ms parry identifies attacker")
+	check(guard.resolve("light",who,1.) == "block","parry consumed once")
+	guard.step(.60)
+	check(not guard.counter_target(),"parry expires")
+	guard.reset()
+	guard.press()
+	guard.step(.151)
+	check(guard.resolve("heavy",who,1.) == "block" and guard.resolve("light",who,1.) == "block", "late guard stops two")
+	check(guard.resolve("heavy",who,1.) == "hit", "third hit breaks guard")
+	guard.step(.46)
+	guard.press()
+	check(not guard.active, "release required after exhaustion")
+	guard.release()
+	guard.press()
+	check(guard.resolve("bullet",who,1.) == "hit" and guard.resolve("heavy",who,.49) == "hit","flank and bullets bypass guard")
+	guard.step(.9)
+	check(not guard.active and guard.locked > 0., "guard times out")
+	guard.release()
+	guard.press()
+	check(not guard.active, "cannot guard during punish")
+	roof.free()
+
+func _recovery_counter() -> void:
+	var roof = _link_roof()
+	var who: Partner = roof.targets[0]
+	who.velocity = Vector3.FORWARD*2.
+	roof.health.state = "up"
+	roof.health.clock = .201
+	_press_r(roof)
+	check(not roof.pending and roof.health.busy(),"early recovery cannot attack")
+	roof.health.clock = .2
+	_press_r(roof)
+	roof._physics_process(DT)
+	check(roof.move == "Leg sweep" and not roof.health.busy(),"recovery into a sweep")
+	roof.health.state = "dead"
+	check(not roof.health.try_recovery_counter(who),"a fatal hit cannot unlock recovery")
+	roof.free()

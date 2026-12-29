@@ -4,6 +4,7 @@ const ArmStrikes = preload("res://combat/arm_strikes.gd")
 const AirCombat = preload("res://combat/air_combat.gd")
 const Target = preload("res://combat/target.gd")
 const Links = preload("res://combat/links.gd")
+const Guard = preload("res://combat/guard.gd")
 const Sequence = preload("res://combat/sequence.gd")
 const Intent = preload("res://combat/intent.gd")
 const Rotation = preload("res://combat/rotation.gd")
@@ -58,6 +59,9 @@ var total := 0
 var combo_left := 0.
 var arm_strikes := ArmStrikes.new()
 var rotation_bank := Rotation.new()
+var guard := Guard.new()
+var counter: Target
+var counter_move := ""
 var sequence := Sequence.new()
 var inputs := Intent.new()
 var combat_time := 0.
@@ -216,6 +220,19 @@ func player_open() -> bool:
 
 func hurt(kind: String, amount: int, way: Vector3, at: Vector3, source: Target = null) -> void:
 	if body.combat_dodging and Dodge.evades(age): return
+	if source and health.open() and guard.active:
+		var toward: Vector3 = (source.global_position-body.global_position).slide(Vector3.UP).normalized()
+		var result := guard.resolve(kind,source,body.facing.dot(toward))
+		if result == "parry":
+			source.stun(.60)
+			caption = "PARRY   R  Counter"
+			combo_left = .6
+			_opening_hit(source)
+			return
+		if result == "block":
+			caption = "BLOCK"
+			combo_left = .35
+			return
 	if not health.hurt(kind, amount, way): return
 	_opening_hit(source if kind == "bullet" else squad.brawler)
 	burst.global_position = at
@@ -330,6 +347,7 @@ func handle(event: InputEvent) -> void:
 	var now := Time.get_ticks_msec()
 	if not event.pressed:
 		dodge.release(event.keycode)
+		if event.keycode == KEY_H: guard.release()
 		if event.keycode == KEY_T: _release_web(now)
 		if event.keycode == KEY_R and rhythm.charging:
 			rhythm.charging = false
@@ -390,10 +408,27 @@ func handle(event: InputEvent) -> void:
 				web_released_at = -1
 				_snapshot_web()
 				_queue(KEY_T, now)
+		KEY_H:
+			if not guard.held and health.open() and not body.combat_dodging:
+				guard.press()
+				if guard.active:
+					interrupt_sequence("guard")
+					if move == "Yank" or move == "Twip": _finish_move()
+					_drop_web()
 		KEY_U:
 			if rhythm.ultimate <= 0. and not rhythm.charging: _queue(KEY_U, now)
 		KEY_R:
-			if health.busy() or move == "Barrage" or rhythm.charging: return
+			if move == "Barrage" or rhythm.charging or guard.locked > 0.: return
+			if health.busy():
+				var approaching := _front_target()
+				if not health.try_recovery_counter(approaching): return
+				counter = approaching
+				counter_move = "Leg sweep"
+			elif guard.counter_target():
+				counter = guard.counter_target()
+				counter_move = "Turning palm"
+				guard.attacker = null
+			guard.release()
 			rhythm.charging = true
 			rhythm.pressed_at = now
 			branch = last_direction if now - last_press <= FRESH_MS else 0
@@ -517,6 +552,9 @@ func _break_combo() -> void:
 
 func interrupt_sequence(_reason: String) -> void:
 	if not active or health.busy(): return
+	counter = null
+	counter_move = ""
+	if _reason != "guard": guard.release()
 	sequence.clear()
 	inputs.clear()
 	if move in Moves.TAKES and Moves.TAKES[move][6]:
@@ -530,6 +568,9 @@ func interrupt_sequence(_reason: String) -> void:
 	queued_target = null
 
 func cancel() -> void:
+	guard.reset()
+	counter = null
+	counter_move = ""
 	tap_target = null
 	reel_queued = false
 	sweep_target = null
@@ -698,6 +739,8 @@ func _physics_process(dt: float) -> void:
 			struck = null
 		_resolve_dash_segments()
 		return
+	guard.step(dt)
+	if guard.held and not Input.is_key_pressed(KEY_H): guard.release()
 	combat_time += dt
 	tap_left = maxf(0.,tap_left-dt)
 	if tap_left <= 0.: tap_target = null
@@ -781,8 +824,8 @@ func _brake(dt: float) -> void:
 ## Keep the fists up between hits. Any movement hands the body straight back.
 func _hold_stance(dt: float) -> void:
 	if move != "": return
-	var want: bool = (combo_left > 0. and body.grounded and body._move_intent.length_squared() < .02
-		and body.velocity.slide(Vector3.UP).length() < 1.)
+	var want: bool = (guard.active or (combo_left > 0. and body.grounded and body._move_intent.length_squared() < .02
+		and body.velocity.slide(Vector3.UP).length() < 1.))
 	if want and not stance:
 		Moves.play(body.hero, "Stance", false, forward)
 	elif stance and not want:
@@ -919,7 +962,13 @@ func _request() -> void:
 	var key := pending
 	pending = 0
 	if Dodge.OPTIONS.has(key) and (not _can_dodge() or rhythm.charging): return
-	if key == KEY_R and not rhythm.spend(Rhythm.tier(queued_ms)): return
+	if counter_move and (key != KEY_R or not counter or counter.dead or not _clear_to(counter) or counter.global_position.distance_to(body.global_position) > 2.8):
+		counter = null
+		counter_move = ""
+	if key == KEY_R and not rhythm.spend(Rhythm.tier(queued_ms)):
+		counter = null
+		counter_move = ""
+		return
 	if key == KEY_T and rhythm.shot > 0.: return
 	if key == KEY_U and rhythm.ultimate > 0.: return
 	if key in [KEY_R,KEY_T]: inputs.push(key,queued_ms if key == KEY_R else 0,combat_time)
@@ -957,7 +1006,7 @@ func _request() -> void:
 	held_ms = queued_ms
 	level = Rhythm.tier(held_ms)
 	var on_line := web == Web.PULLING
-	victim = tether if on_line else _melee_target()
+	victim = tether if on_line else (counter if counter else _melee_target())
 	var delta: Vector3 = victim.global_position - body.global_position if victim else body.facing
 	place = _place(delta)
 	# A free-air attack can whiff without a lock. A zip can reach the
@@ -975,7 +1024,7 @@ func _request() -> void:
 	if victim and victim == previous_target and not victim.dead and combo_left > 0. and _clear_to(victim):
 		preferred = Links.preferred(last_strike, group, level)
 	var reserved := ""
-	if victim and not on_line and not queued_airborne and not queued_direction:
+	if victim and not counter and not on_line and not queued_airborne and not queued_direction:
 		var harness = body.get("harness")
 		var equipped: bool = harness != null and harness.strike_ready()
 		if ArmStrikes.eligible(group, level, delta.slide(Vector3.UP).length(), equipped, body.grounded):
@@ -985,6 +1034,11 @@ func _request() -> void:
 	var follow := sequence.remaining.duplicate() if combat_time-sequence.last_hit <= LINK_TIME else []
 	sequence.begin(level, group, victim, combat_time)
 	var explicit: String = {"strike":"Wire drive", "reel_strike":"Reel catch", "uppercut":"Uppercut", "swing_kick":"Swing kick"}.get(manual_branch,"")
+	var countered := counter_move != ""
+	if countered:
+		explicit = counter_move
+		counter_move = ""
+		counter = null
 	if explicit: inputs.clear()
 	if level == 3 and victim and not move:
 		var forced := ""
@@ -998,7 +1052,7 @@ func _request() -> void:
 	last_strike = move
 	var chosen_direction := direction if special or group in ["up","back","hook"] else 0
 	intent = Rhythm.key(chosen_direction, level, on_line)
-	sequence.timed = Sequence.on_beat(release_time-sequence.last_hit)
+	sequence.timed = countered or Sequence.on_beat(release_time-sequence.last_hit)
 	sequence.changed = sequence.last_key != "" and intent != sequence.last_key
 	sequence.last_key = intent
 	sequence.current = move
