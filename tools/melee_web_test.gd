@@ -182,11 +182,17 @@ func _approach() -> void:
 		roof.free()
 
 func _full_web_cycles() -> void:
+	var zips := [
+		["Cross","Body one-two","Power hook"],
+		["Straight","Uppercut","Flip kick"],
+		["Long cross","Side kick","Palm slam"],
+	]
+	var trips := [["Sweep","Palm slam"],["Leg sweep","Palm slam"]]
 	for distant in [true,false]:
 		var bank := Rotation.new(7)
 		var openers := {}
-		var size := 3 if distant else 2
-		for i in size:
+		var expected := zips if distant else trips
+		for i in expected.size():
 			var roof = _link_roof()
 			roof.rotation_bank = bank
 			var who: Partner = roof.targets[0]
@@ -205,11 +211,13 @@ func _full_web_cycles() -> void:
 				if roof.age == 0.: starts.append(roof.move)
 				if roof.melee_web.attached and roof.melee_web.kind == (Webs.ZIP if distant else Webs.TRIP):
 					attached = true
-			check(attached and starts.size() >= 2 and who.hits >= 2, "Full web opener connects and links %s" % [starts])
+			var contacts := 0
+			for name in starts: contacts += Moves.hit_count(name)
+			check(attached and starts in expected and who.hits == contacts, "complete Full web route and all contacts %s" % [starts])
 			check(bank.turn-before == starts.size(), "one rotation entry per web attack")
 			if starts: openers[Moves.source_id(starts[0])] = true
 			roof.free()
-		check(openers.size() == size, "Full web routes rotate compatible openers %s" % [openers])
+		check(openers.size() == expected.size(), "Full web routes rotate compatible openers %s" % [openers])
 
 func _ownership() -> void:
 	for owner in ["T","swing","both"]:
