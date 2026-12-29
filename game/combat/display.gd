@@ -80,6 +80,8 @@ func _draw() -> void:
 			tint = GOLD if dummy.primed else AQUA
 		_label(p,title,tint,13,true)
 		_bar(p+Vector2(-42,18)*scale_ui, Vector2(84,5)*scale_ui, dummy.health/dummy.HEALTH, 1., Color("ff6a4d"))
+		var full := 90. if dummy.heavy else 60.
+		_bar(p+Vector2(-42,26)*scale_ui,Vector2(84,3)*scale_ui,dummy.structure/full,1.,GOLD)
 		if dummy.flash > 0.: _label(p+Vector2.UP*34.*scale_ui,("HEAD  −%d" if dummy.last_zone == 0 else "−%d")%dummy.last_damage,GOLD,17)
 	_draw_health(center)
 	if arena.health.state == "dead": return
@@ -95,7 +97,11 @@ func _draw() -> void:
 		var color := Color("ff785e") if tier == 3 else (GOLD if tier == 2 else AQUA)
 		draw_arc(aim,15.*scale_ui,-PI*.5,TAU*minf(1.,held/float(meter.FULL))-PI*.5,48,color,3.*scale_ui,true)
 		_label(aim+Vector2.DOWN*40.*scale_ui,meter.LABEL[tier],color,13)
-	if arena.guard.locked > 0.:
+	var exposed: Node = arena.finish.candidate()
+	if exposed:
+		var style: String = arena.finish.offer(exposed)
+		_label(Vector2(center.x,68*scale_ui),"H + Q     %s    %.1f"%[style.to_upper(),exposed.broken],GOLD,16,true)
+	elif arena.guard.locked > 0.:
 		_label(Vector2(center.x,68*scale_ui),"GUARD BROKEN",Color("ff8a94"),16,true)
 	elif arena.guard.counter_target():
 		_label(Vector2(center.x,68*scale_ui),"PARRY     R  Counter",AQUA,16,true)
@@ -118,7 +124,7 @@ func _draw() -> void:
 	draw_rect(Rect2(start,fill), GOLD if meter.stamina < meter.COST[2] else AQUA)
 	var ready := "READY" if meter.ultimate <= 0. else "%.1fs"%meter.ultimate
 	var energy := "LOW STAMINA" if meter.exhaustion > 0. else "STAMINA  %d"%int(meter.stamina)
-	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"        U  Barrage  "+ready,GOLD if meter.exhaustion > 0. else AQUA,13)
+	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"     FOCUS  %d     U  Barrage  "%arena.finish.focus+ready,GOLD if meter.exhaustion > 0. else AQUA,13)
 	var mode := "EASY" if arena.easy else "HARD"
 	_label(Vector2(center.x,size.y-68*scale_ui),"Double-tap WASD  Dodge     H  Guard · parry     R  Strike     T  Web · reel",Color.WHITE,14)
 	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes + AI      5  Crew of %d      WASD + R  Combo"%[mode,arena.crew],AQUA,13,true)

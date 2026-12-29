@@ -13,6 +13,7 @@ func run() -> void:
 	_recovery_counter()
 	_air_exchange()
 	_crew_roles()
+	_earned_finish()
 	await _edge_rescue()
 	print("Rooftop checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
@@ -321,3 +322,49 @@ func _edge_rescue() -> void:
 	roof._clear_crew()
 	roof.free()
 	deck.free()
+
+func _earned_finish() -> void:
+	var arena = _link_roof()
+	var who: Partner = arena.targets[0]
+	var finish = arena.finish
+	for input in 11: finish.reward(who,false,false,false,0.,5)
+	check(finish.offer(who) == "" and finish.focus == 0,"repeated untimed R cannot finish")
+	finish.reward(who,false,false,false,0.,5)
+	check(finish.offer(who) == "" and who.broken > 0.,"break alone")
+	finish.step(2.5)
+	finish.reward(who,true,true,false,8.,5)
+	check(finish.focus == 20 and who.structure == 55,"break restores and each earning channel counts")
+	finish.focus = 50
+	check(finish.offer(who) == "","focus alone")
+	_tap(arena,KEY_Q)
+	check(arena.body.claims == 0,"Q alone swings")
+	arena.free()
+	for scenario in ["normal","heavy","lost","hurt","pause","jump","expired"]:
+		var roof = _link_roof()
+		var target: Partner = roof.targets[0]
+		if scenario == "heavy": target.set_heavy(true)
+		target.disarm()
+		for i in 4: roof.finish.reward(target,false,false,true,0.,25)
+		check(roof.finish.focus == 80 and roof.finish.offer(target) != "","earned prompt "+scenario)
+		_key(roof,KEY_H,true)
+		_key(roof,KEY_Q,true)
+		check(roof.body.claims == 1 and roof.finish.target == target,"finisher claims one Q")
+		_key(roof,KEY_Q if scenario == "heavy" else KEY_H,false)
+		_key(roof,KEY_H if scenario == "heavy" else KEY_Q,false)
+		match scenario:
+			"lost": target.position += Vector3.RIGHT*4.
+			"hurt": roof.hurt("light",1,Vector3.RIGHT,target.chest(),target)
+			"pause": roof.body.paused = true
+			"jump": roof.interrupt_sequence("jump")
+			"expired": target.broken = .001
+		var peak := 0.
+		for tick in 85:
+			roof._physics_process(DT)
+			peak = maxf(peak,roof.body.combat_push)
+		if scenario in ["normal","heavy"]:
+			check(target.dead and roof.finish.focus == 30 and target.hits == (2 if scenario == "heavy" else 1),"physical finish and debit "+scenario)
+			check(peak > .14,"camera push "+scenario)
+		else:
+			check(not target.dead and roof.finish.focus == 80 and peak == 0.,"no late finish "+scenario)
+		check(roof.rhythm.ultimate == 0. and roof.body.combat_push == 0.,"Barrage independent and restored camera")
+		roof.free()

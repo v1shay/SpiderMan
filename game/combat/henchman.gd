@@ -87,6 +87,8 @@ var timer := 0.
 var fled := false
 # Rifle in his own space
 var armed := true
+var structure := 60
+var broken := 0.
 var rifle: MeshInstance3D
 var to_self := Transform3D.IDENTITY
 var slung := 0.
@@ -115,8 +117,13 @@ func setup(at: Vector3, weighty: bool) -> void:
 	wait = randf_range(.5, 3.)
 	_play("Watch", .1)
 
+func reset_structure() -> void:
+	structure = 90 if heavy else 60
+	broken = 0.
+
 func set_heavy(on: bool) -> void:
 	super(on)
+	reset_structure()
 	to_self = Transform3D(Basis.from_scale(model.scale), Vector3.ZERO) * (model.get_node("Turn") as Node3D).transform
 
 func disarm() -> void:
@@ -129,6 +136,7 @@ func disarm() -> void:
 	mind = Mind.CHASE
 
 func reset() -> void:
+	reset_structure()
 	armed = true
 	rifle.show()
 	health = HEALTH

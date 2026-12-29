@@ -66,6 +66,9 @@ var environment := CombatEnvironment.new()
 var rescue := preload("res://combat/rescue.gd").new()
 var air := AirCombat.new()
 var guard := Guard.new()
+var finish := preload("res://combat/finish.gd").new()
+var strike_direction := 0
+var precise_link := false
 var counter: Target
 var counter_move := ""
 var sequence := Sequence.new()
@@ -193,6 +196,7 @@ func setup(game) -> void:
 	host = game
 	body = game.player
 	environment.arena = self
+	finish.arena = self
 	rescue.arena = self
 	if body.has_method("combat_follow"): body.combat_pursuit = try_follow_launch
 	body.combat_opening.blocked = blocked
@@ -238,6 +242,7 @@ func hurt(kind: String, amount: int, way: Vector3, at: Vector3, source: Target =
 		var result := guard.resolve(kind,source,body.facing.dot(toward))
 		if result == "parry":
 			source.stun(.60)
+			finish.reward(source,false,false,true,0.,25)
 			caption = "PARRY   R  Counter"
 			combo_left = .6
 			_opening_hit(source)
@@ -282,6 +287,7 @@ func rescue_strand():
 	return line
 
 func _clear_crew() -> void:
+	finish.clear()
 	rescue.clear()
 	environment.clear()
 	body.combat_opening.reset()
@@ -458,8 +464,13 @@ func handle(event: InputEvent) -> void:
 				guard.press()
 				if guard.active:
 					interrupt_sequence("guard")
+					stance = false
+					forward = body.facing
 					if move == "Yank" or move == "Twip": _finish_move()
 					_drop_web()
+		KEY_Q:
+			if not guard.active or not _start_finish(): return
+			body.consume_finisher_q()
 		KEY_U:
 			if rhythm.ultimate <= 0. and not rhythm.charging: _queue(KEY_U, now)
 		KEY_R:
@@ -484,6 +495,26 @@ func handle(event: InputEvent) -> void:
 			last_press = -1000
 		_: return
 	host.get_viewport().set_input_as_handled()
+
+func _start_finish() -> bool:
+	var who := finish.candidate()
+	if not who: return false
+	var style := finish.offer(who)
+	interrupt_sequence("finish")
+	_finish_move()
+	if not finish.commit(who,style): return false
+	victim = who
+	move = finish.move_name()
+	place = "finish"
+	level = 2
+	age = 0.
+	mirrored = false
+	intent = "finish"
+	spent_hit = false
+	var delta: Vector3 = who.global_position-body.global_position
+	queued_aim = delta.slide(Vector3.UP).normalized()
+	_play_strike(delta,true,false)
+	return true
 
 func _queue(key: int, now: int) -> void:
 	# T can come up during hitstop, before the next unfrozen request.
@@ -542,6 +573,7 @@ func leave() -> void:
 	body.camera.v_offset = 0.
 
 func _finish_move() -> void:
+	if finish.target: finish.cancel()
 	air.grip = null
 	if move in ArmStrikes.PATTERNS: arm_strikes.clear()
 	body.combat_dodging = false
@@ -623,6 +655,7 @@ func try_follow_launch() -> bool:
 
 func interrupt_sequence(_reason: String) -> void:
 	if not active or health.busy(): return
+	finish.cancel()
 	counter = null
 	counter_move = ""
 	air.clear()
@@ -651,6 +684,7 @@ func interrupt_sequence(_reason: String) -> void:
 	queued_target = null
 
 func cancel() -> void:
+	finish.cancel()
 	air.clear()
 	if body.has_method("combat_air_hit"): body.combat_float = 0.
 	strike_after_cast = false
@@ -826,6 +860,7 @@ func _physics_process(dt: float) -> void:
 			struck = null
 		_resolve_dash_segments()
 		return
+	finish.step(dt)
 	guard.step(dt)
 	if guard.held and not Input.is_key_pressed(KEY_H): guard.release()
 	combat_time += dt
@@ -868,7 +903,10 @@ func _physics_process(dt: float) -> void:
 			_request()
 	elif pending == KEY_R:
 		strike_left -= dt
-		if strike_left < -1e-9: pending = 0
+		if strike_left < -1e-9:
+			pending = 0
+			counter = null
+			counter_move = ""
 		elif _ready_for_next(): _request()
 	elif pending and Time.get_ticks_msec() > queued_until:
 		pending = 0
@@ -1159,7 +1197,9 @@ func _request() -> void:
 	var key := pending
 	pending = 0
 	if Dodge.OPTIONS.has(key) and (not _can_dodge() or rhythm.charging): return
-	if counter_move and (key != KEY_R or not counter or counter.dead or not _clear_to(counter) or counter.global_position.distance_to(body.global_position) > 2.8):
+	if counter_move and (key != KEY_R or not is_instance_valid(counter) or counter.dead
+			or (counter_move == "Turning palm" and guard.counter_left <= 0.)
+			or not _clear_to(counter) or counter.global_position.distance_to(body.global_position) > 2.8):
 		counter = null
 		counter_move = ""
 	if key == KEY_R and rhythm.stamina < Rhythm.COST[Rhythm.tier(queued_ms)]:
@@ -1268,7 +1308,9 @@ func _request() -> void:
 	last_strike = move
 	var chosen_direction := direction if special or group in ["up","back","hook"] else 0
 	intent = Rhythm.key(chosen_direction, level, on_line)
-	sequence.timed = countered or Sequence.on_beat(release_time-sequence.last_hit)
+	strike_direction = direction
+	precise_link = Sequence.on_beat(release_time-sequence.last_hit)
+	sequence.timed = countered or precise_link
 	sequence.changed = sequence.last_key != "" and intent != sequence.last_key
 	sequence.last_key = intent
 	sequence.current = move
@@ -1403,6 +1445,7 @@ func _joint(label: String) -> Vector3:
 	return rig.to_global(rig.get_bone_global_pose(joint).origin) + body.global_position - body.hero.global_position
 
 func _advance(dt: float) -> void:
+	if place == "finish" and finish.emphasis > .22: dt *= .7
 	age += dt
 	# Sample the same authored limb position for physics and rendering, even
 	# if several physics ticks run during one browser frame.
@@ -1470,6 +1513,7 @@ func _melee(dt: float) -> void:
 		var size := _strike_radius(limb)
 		var root := _joint(from_joint)
 		for dummy in targets:
+			if place == "finish" and dummy != finish.target: continue
 			if place == "intercept" and (dummy != victim or not air.can_catch(dummy,body)): continue
 			if dummy.dead or ((grapple or manual_branch == "sweep") and dummy != victim): continue
 			var skip := Hitbox.intent(tip.y - dummy.global_position.y, age - impact) if not dummy.downed() else 0
@@ -1514,6 +1558,9 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	contact = true
 	var take: Array = Moves.TAKES[move]
 	var zone: int = Hitbox.PARTS[part][3]
+	if place == "finish":
+		finish.contact(dummy,zone,at)
+		return
 	# Fast swings can start outside target selection range. Reward the
 	# approach to the body actually struck, even when no target was selected.
 	var closing := approach.dot((dummy.global_position-attack_origin).normalized())
@@ -1566,6 +1613,8 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 		elif place == "intercept": air.catch_body(self,dummy)
 		elif place == "throw": environment.throw_body(dummy)
 	if finisher:
+		if scale_hit >= .8 and not sequence.automatic and not sequence.confirmed:
+			finish.strike(dummy,strike_direction,level,precise_link,closing)
 		sequence.hit_at = combat_time
 		sequence.confirm(dummy, scale_hit >= .8, sequence.timed, sequence.changed)
 	if dummy == tether: _let_go()

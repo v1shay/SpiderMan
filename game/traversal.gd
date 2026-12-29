@@ -215,6 +215,8 @@ var _swing_consumed := false
 var combat_dodging := false
 var combat_pursuit: Callable
 var combat_float := 0.
+var combat_push := 0.
+var _finish_q := false
 const TrainingRoof = preload("res://combat/training_roof.gd")
 var _combat_floor := -INF
 var _combat_edge := 1.
@@ -673,7 +675,15 @@ func _merge_touch(commands: Dictionary) -> void:
 	if taps & 32: commands.sling_start = true
 	if _held_touch & 32: commands.sling_hold = true
 
+func consume_finisher_q() -> void:
+	_finish_q = true
+
+func swing_cast_down() -> bool:
+	if _finish_q: return not ui_pointer and Input.is_action_just_pressed("mouse_swing")
+	return Input.is_action_just_pressed("swing")
+
 func swing_held() -> bool:
+	if _finish_q: return not ui_pointer and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	# Portrait clicks share the mouse with swing. A held keyboard swing must
 	# survive a trip to the locker, even if the pointer is still over the grid.
 	if not ui_pointer: return Input.is_action_pressed("swing")
@@ -697,7 +707,7 @@ func _physics_process(dt: float) -> void:
 		"dive": Input.is_action_pressed("dive"),
 		"zip": Input.is_action_just_pressed("zip"),
 		"context": false,
-		"cast_down": scheme.enabled and Input.is_action_just_pressed("swing"),
+		"cast_down": scheme.enabled and swing_cast_down(),
 		"shift_down": scheme.enabled and Input.is_action_just_pressed("sprint"),
 		"point_launch": Input.is_action_just_pressed("point_launch"),
 		"grind": Input.is_action_just_pressed("grind"),
@@ -706,6 +716,8 @@ func _physics_process(dt: float) -> void:
 		"thread_gap": Input.is_action_just_pressed("thread_gap"),
 		"corner_tether": Input.is_action_just_pressed("corner_tether"),
 	}
+	# Retain the claim through the release tick, even for a tap shorter than one tick.
+	if _finish_q and not Input.is_key_pressed(KEY_Q): _finish_q = false
 	if _held_touch or _pending_touch or not touch_axis.is_zero_approx():
 		_merge_touch(commands)
 	_resolve_target(commands,right_click or commands.get("target_tap",false),
@@ -3418,6 +3430,7 @@ func _adjust_camera(dt: float, render_position: Vector3) -> void:
 	sling.camera_mix = move_toward(sling.camera_mix, float(sling.active), dt * (3.6 if sling.active else 7.))
 	charge_jump.camera(dt, _jump_charge if not preview_mode else -1.)
 	follow_camera.follow(self, render_position, _camera_velocity, dt)
+	if combat_push > 0.: camera.global_position -= camera.global_basis.z*combat_push
 	if nyc_active and not preview_mode:
 		var focus=render_position+CHEST
 		_frame_wall(focus,dt)

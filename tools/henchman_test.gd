@@ -193,6 +193,7 @@ func _dash_order() -> void:
 			dash.collect(2, start, after, [hit.target], arena._ray).size() == 1, "ordered fraction brackets capsule entry")
 
 class DashPlayer extends CharacterBody3D:
+	var combat_push := 0.
 	signal dash_started
 	signal dash_segment(id: int, start: Vector3, end: Vector3, from_age: float, to_age: float)
 	signal dash_discarded

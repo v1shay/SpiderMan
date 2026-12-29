@@ -4,10 +4,12 @@ extends RefCounted
 var arena
 var throws := {}
 var collisions := {}
+var pins := {}
 var serial := 0
 
 func clear() -> void:
 	throws.clear()
+	pins.clear()
 	collisions.clear()
 
 func wall_at(feet: Vector3, direction: Vector3) -> Dictionary:
@@ -37,12 +39,15 @@ func rebound(motion: Vector3) -> bool:
 	body.combat_rebound(course*minf(10.,best*3.)+Vector3.UP*5.8)
 	return true
 
-func throw_body(who: Node) -> void:
-	serial += 1
-	throws[who] = {"id": -serial, "left": .75}
+func pin_on_impact(who: Node) -> void:
+	pins[who] = .4
 
-func pair_contact(a: Node,b: Node,action_id: int) -> bool:
-	if not a or not b or a == b or a.dead or b.dead or collisions.has(action_id): return false
+func throw_body(who: Node, defeated := false) -> void:
+	serial += 1
+	throws[who] = {"id": -serial, "left": .75, "defeated": defeated}
+
+func pair_contact(a: Node,b: Node,action_id: int, defeated := false) -> bool:
+	if not a or not b or a == b or (a.dead and not defeated) or b.dead or collisions.has(action_id): return false
 	var start: Vector3 = a.previous-b.previous
 	var end: Vector3 = a.global_position-b.global_position
 	var closest := Geometry3D.get_closest_point_to_segment(Vector3.ZERO,start,end)
@@ -57,14 +62,23 @@ func pair_contact(a: Node,b: Node,action_id: int) -> bool:
 	return true
 
 func step(dt: float) -> void:
+	for who in pins.keys():
+		pins[who] -= dt
+		if not is_instance_valid(who) or pins[who] <= 0.:
+			pins.erase(who)
+			continue
+		if who.is_on_wall():
+			who.restrain()
+			pins.erase(who)
 	for who in throws.keys():
-		if not is_instance_valid(who) or who.dead or who not in arena.targets:
+		var defeated: bool = throws[who].defeated
+		if not is_instance_valid(who) or (not defeated and (who.dead or who not in arena.targets)) or arena.rescue.owns(who):
 			throws.erase(who)
 			continue
 		var item: Dictionary = throws[who]
 		item.left -= dt
 		for other in arena.targets:
-			if pair_contact(who,other,item.id):
+			if pair_contact(who,other,item.id,defeated):
 				throws.erase(who)
 				break
 		if item.left <= 0.: throws.erase(who)

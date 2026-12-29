@@ -698,6 +698,7 @@ func install_controls() -> void:
 	bind("camera_down", [KEY_DOWN])
 	bind("sprint", [KEY_SHIFT])
 	bind("swing", [KEY_Q], [MOUSE_BUTTON_LEFT])
+	bind("mouse_swing", [], [MOUSE_BUTTON_LEFT])
 	bind("jump", [KEY_SPACE])
 	bind("swing_trick", [KEY_K])
 	bind("dive", [KEY_E])
