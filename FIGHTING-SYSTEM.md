@@ -1,6 +1,6 @@
 # Rooftop fighting system
 
-This guide covers the playable hero and Henry squad on `feature/web-choreography`. See the [quick guide](COMBAT-MASTERY.md) for a short practice route. To start the game, see [Run locally](README.md#run-locally).
+This guide covers the playable hero and Henry squad on `final-fighting-system-fully-updated`. See the [quick guide](COMBAT-MASTERY.md) for a short practice route. To start the game, see [Run locally](README.md#run-locally).
 
 [Controls](#controls) · [Opening movement](#opening-movement-and-arm-dash) · [R timing](#r-timing-and-damage) · [Combo inputs](#combos-and-position) · [Moving web shots](#t-while-moving) · [Dodges and ultimate](#dodging-and-web-barrage) · [Hero clips](#hero-animation-list) · [Enemy behavior](#how-henry-fights) · [Henry clips](#henry-animation-list) · [Verification](#verification)
 

@@ -2,7 +2,7 @@
 
 You are maintaining the Citywide Godot web game. Start here. Find the row below that matches the task and open only the relevant files. Make changes in the checked-in sources. Rebuild, reproduce the user’s route, measure the result and say what remains uncertain. Keep the existing controls, population, reflection coverage and display resolution unless the user explicitly asks for a change.
 
-For combat work, start on `feature/web-choreography`. Read the [rooftop handoff](#rooftop-combat-handoff) after setup. The earlier combat branch and production are independent.
+For combat work, start on `final-fighting-system-fully-updated`. Read the [rooftop handoff](#rooftop-combat-handoff) after setup. The earlier combat branch and production are independent.
 
 ## First five minutes
 
@@ -22,7 +22,7 @@ For the optional smoke test, install Playwright in a separate Python environment
 
 ## Rooftop combat handoff
 
-For a fresh checkout use `git clone --branch feature/web-choreography https://github.com/v1shay/SpiderMan.git`, then `cd SpiderMan`. For an existing checkout, check `git status -sb` before switching. The comparison build is `feature/nyc-combat-training` at `9b8bcb3`. The new combat system landed in `24260eb`. The follow-up `3e9c8c4` removed the expanding shockwave circles. Keep impact sounds, camera shake, slow motion and the small dodge HUD cue. Earlier footage can still show the removed effect.
+For a fresh checkout use `git clone --branch final-fighting-system-fully-updated https://github.com/v1shay/SpiderMan.git`, then `cd SpiderMan`. For an existing checkout, check `git status -sb` before switching. The comparison build is `feature/nyc-combat-training` at `9b8bcb3`. The new combat system landed in `24260eb`. The follow-up `3e9c8c4` removed the expanding shockwave circles. Keep impact sounds, camera shake, slow motion and the small dodge HUD cue. Earlier footage can still show the removed effect.
 
 ### Reproduce a fight
 

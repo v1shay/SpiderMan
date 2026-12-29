@@ -1,6 +1,6 @@
 # Rooftop combat study and playable goals
 
-Branch `feature/web-choreography` starts at `9b8bcb3` on `feature/nyc-combat-training`. The approved scope below supersedes the first draft. The timings, frequencies and distances below are proposed tuning values. The existing branch stays playable as the comparison build.
+Branch `final-fighting-system-fully-updated` starts at `9b8bcb3` on `feature/nyc-combat-training`. The approved scope below supersedes the first draft. The timings, frequencies and distances below are proposed tuning values. The existing branch stays playable as the comparison build.
 
 ## What makes a web feel like a move?
 

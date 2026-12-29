@@ -12,7 +12,7 @@ The [verification report](../../rooftop-verification.md) records the implemented
 
 ## Global Constraints
 
-- Work on `feature/web-choreography` from `9b8bcb3`. Leave the comparison branch, production and deployment alone.
+- Work on `final-fighting-system-fully-updated` from `9b8bcb3`. Leave the comparison branch, production and deployment alone.
 - Preserve R thresholds of 120/300/500 ms, costs 5/10/18/18, Full routes, 46 m T range, 35% aim boost, T–T, T–R, R–R–T, R–T–R, held T at 220 ms, Space, Q, double-tap dodge, earned finishes and roof safety. No gadget bindings or ultimates.
 - Only play existing project animations. No new keyframes or authored clips. Keep full authored follow-through unless interrupted. Count unique paths separately from mirrors. Do not rebake the banks.
 - Validate at 60 and 120 Hz. Keep animation, movement and reaction on one combat clock. Measure key holds, camera recovery and impact envelopes in real time. Keep city speed, resolution and population unchanged.

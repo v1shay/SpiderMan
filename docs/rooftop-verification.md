@@ -2,7 +2,7 @@
 
 ## Web choreography on December 29, 2026
 
-Tested `feature/web-choreography` with the [current controls](../COMBAT-MASTERY.md). Both boot packs, 297 region indexes and 88,513 map files passed validation. The desktop pack was 24,822,846 bytes with SHA-256 `4f1afdd45345f9f4d8eef89259907212511e37fd55db45a64ab6638857f5ab84`. Its bytes matched the native capture pack.
+Tested `final-fighting-system-fully-updated` with the [current controls](../COMBAT-MASTERY.md). Both boot packs, 297 region indexes and 88,513 map files passed validation. The desktop pack was 24,822,846 bytes with SHA-256 `4f1afdd45345f9f4d8eef89259907212511e37fd55db45a64ab6638857f5ab84`. Its bytes matched the native capture pack.
 
 ### What repeated R does
 
