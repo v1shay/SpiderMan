@@ -2043,7 +2043,7 @@ func _solve_rope(dt: float) -> void:
 			rope_length = move_toward(rope_length, maxf(3.1, clear_length), 17.0 * gain * grip * dt)
 	var n := radial / distance
 	var allowed_stretch := lerpf(.48, .018, grip)
-	if _combat_edge < 1. and n.dot(_combat_out) < 0. and velocity.y >= 0.:
+	if _combat_edge < 1. and n.dot(_combat_out) < 0.:
 		# Pay out the outward part of a taut line before positional correction.
 		rope_length = lerpf(rope_length,maxf(rope_length,distance-allowed_stretch),1.-_combat_edge)
 	if distance > rope_length + allowed_stretch:
