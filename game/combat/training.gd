@@ -223,6 +223,9 @@ func threat() -> float:
 	return squad.threat if active and not health.state == "dead" else 0.
 
 ## False while he is on his back, so nobody shoots or kicks a man who is down.
+func recovering() -> bool:
+	return health.state == "up" and health.clock <= .65
+
 func player_open() -> bool:
 	return health.open()
 
@@ -491,6 +494,9 @@ func enter() -> void:
 		dummy.position = at
 		add_child(dummy)
 		dummy.setup(at, (i == 1) != heavy)
+		if crew == 3 and i < 2:
+			dummy.disarm()
+			dummy.mind = Henchman.Mind.PATROL
 		targets.append(dummy)
 		squad.members.append(dummy)
 	if not squad.nav.ready: squad.nav.setup(homes[0])

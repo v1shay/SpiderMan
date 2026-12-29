@@ -82,6 +82,7 @@ func alert(from, at: Vector3) -> void:
 		if ally != from and ally.global_position.distance_to(from.global_position) < 26.: ally.tell(at)
 
 func ask_trigger(who) -> bool:
+	if not who.armed: return false
 	if shooter == who: return true
 	if shooter != null or trigger_rest > 0. or not arena.player_open(): return false
 	shooter = who

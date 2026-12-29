@@ -12,6 +12,7 @@ func run() -> void:
 	_guard_contact()
 	_recovery_counter()
 	_air_exchange()
+	_crew_roles()
 	print("Rooftop checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -268,3 +269,26 @@ func _air_exchange() -> void:
 			KEY_D: check(push.x > 0.,"redirect right")
 			KEY_S: check(push.y == -10.,"downward redirect")
 			_: check(push.z < 0.,"throw forward")
+
+func _crew_roles() -> void:
+	var roof = _link_roof()
+	check(roof.crew == 2,"default crew")
+	var gunner: Partner = roof.targets[0]
+	gunner.squad = roof.squad
+	gunner.gun = "lock"
+	roof.squad.shooter = gunner
+	gunner.disarm()
+	check(not gunner.armed and not gunner.rifle.visible and not roof.squad.shooter and gunner.gun == "", "disarm cancels lock")
+	for tick in 60:
+		check(gunner._choose(1.75) != "Rifle butt", "disarmed attack")
+		gunner._shoot(DT,8.)
+	check(roof.squad.bullets.is_empty() and gunner.gun == "", "no shots after disarm")
+	_add_partner(roof,gunner.position+Vector3.RIGHT*2.)
+	var other: Partner = roof.targets[1]
+	other.previous = other.position
+	gunner.previous = other.position-Vector3.RIGHT
+	gunner.position = other.position+Vector3.RIGHT
+	gunner.velocity = Vector3.RIGHT*10.
+	check(roof.environment.pair_contact(gunner,other,5),"swept throw collision")
+	check(not roof.environment.pair_contact(gunner,other,5) and other.health == 160. and other.state == "stun", "one physical stagger")
+	roof.free()

@@ -86,6 +86,7 @@ var wait := 0.
 var timer := 0.
 var fled := false
 # Rifle in his own space
+var armed := true
 var rifle: MeshInstance3D
 var to_self := Transform3D.IDENTITY
 var slung := 0.
@@ -118,7 +119,18 @@ func set_heavy(on: bool) -> void:
 	super(on)
 	to_self = Transform3D(Basis.from_scale(model.scale), Vector3.ZERO) * (model.get_node("Turn") as Node3D).transform
 
+func disarm() -> void:
+	if not armed: return
+	armed = false
+	rifle.hide()
+	_drop_everything()
+	rounds = 0
+	cooldown = .45
+	mind = Mind.CHASE
+
 func reset() -> void:
+	armed = true
+	rifle.show()
 	health = HEALTH
 	dead = false
 	mind = Mind.PATROL
@@ -343,6 +355,14 @@ func _free(dt: float, to_player: Vector3, grounded: bool) -> void:
 		_move(dt, grounded)
 		return
 	var gap := to_player.slide(Vector3.UP).length()
+	# Close distance on a rising player without swinging through their get-up.
+	if squad.arena.has_method("recovering") and squad.arena.recovering() and gap < 5. and (squad.members.size() == 1 or squad.nearest(self)):
+		_stop_gun()
+		_think(Mind.CHASE,"Closing on recovery")
+		_face(squad.arena.body.global_position,6.*dt)
+		if gap > 1.05: _travel(squad.arena.body.global_position,2.5,"Advance",dt)
+		_move(dt,grounded)
+		return
 	var fists: bool = absf(to_player.y) < 1.6 and squad.arena.body.grounded and squad.arena.player_open()
 	# He missed and he is close. Take the free hit.
 	if squad.opening > 0. and fists and gap < 2.2 and gun not in ["lock", "fire"] and squad.ask_brawl(self):
@@ -398,7 +418,7 @@ func _fight(dt: float, gap: float, fists: bool) -> void:
 	if unseen > 5.:
 		_think(Mind.SEARCH, "Lost sight of him")
 		return
-	if health < HEALTH*.3 and not fled:
+	if armed and health < HEALTH*.3 and not fled:
 		fled = true
 		_think(Mind.COVER, "Hurt. Getting to cover")
 		return
@@ -413,6 +433,11 @@ func _fight(dt: float, gap: float, fists: bool) -> void:
 			_brawl(dt, gap)
 		return
 	squad.drop_brawl(self)
+	if not armed:
+		_think(Mind.CHASE,"Closing unarmed")
+		if gap > 2.2: _travel(last_seen,4.6,"Charge",dt)
+		else: _sidestep(dt,1.2,-.4)
+		return
 	if gun == "" and (unseen > .5 or gap > 26.):
 		_think(Mind.CHASE, "Finding a clear shot")
 		_travel(last_seen, 4.4, "Charge", dt)
@@ -524,6 +549,7 @@ func _aim_from_here() -> void:
 	else: _play("Raise", .15, 1., true)
 
 func _shoot(dt: float, gap: float) -> void:
+	if not armed: return
 	var chest: Vector3 = squad.player_chest()
 	gun_time += dt
 	if gun in ["raise", "aim", "lock"] and not squad.arena.player_open():
@@ -616,8 +642,9 @@ func _choose(gap: float) -> String:
 		if gap <= row[0]:
 			pool = row[1]
 			break
+	if not armed: pool = pool.filter(func(name): return name != "Rifle butt")
 	var picks := pool.filter(func(name): return name != last_strike and not (last_strike == "Jab" and name == "Headbutt"))
-	return picks[randi() % picks.size()]
+	return picks[randi() % picks.size()] if not picks.is_empty() else pool[0]
 
 func _start_strike(name: String) -> void:
 	strike = name
@@ -664,6 +691,7 @@ func _swing(dt: float, to_player: Vector3) -> void:
 ## Runs after every animation update. The rifle lies along his two hands, so it
 ## fits each take without a hand-placed grip.
 func _hold_rifle() -> void:
+	if not armed: return
 	var want := 0.
 	if gun in ["aim", "lock", "fire"] and squad:
 		var gap := aim - (global_position + Vector3.UP*1.35)
