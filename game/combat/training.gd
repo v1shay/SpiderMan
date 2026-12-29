@@ -460,7 +460,7 @@ func handle(event: InputEvent) -> void:
 				_snapshot_web()
 				_queue(KEY_T, now)
 		KEY_H:
-			if not guard.held and health.open() and not body.combat_dodging:
+			if not guard.held and health.open() and not body.combat_dodging and move != "Barrage" and pending != KEY_U:
 				guard.press()
 				if guard.active:
 					interrupt_sequence("guard")
@@ -472,7 +472,7 @@ func handle(event: InputEvent) -> void:
 			if not guard.active or not _start_finish(): return
 			body.consume_finisher_q()
 		KEY_U:
-			if rhythm.ultimate <= 0. and not rhythm.charging: _queue(KEY_U, now)
+			if rhythm.ultimate <= 0. and not rhythm.charging and not guard.active: _queue(KEY_U, now)
 		KEY_R:
 			if move == "Barrage" or rhythm.charging or guard.locked > 0.: return
 			if health.busy():
@@ -1611,7 +1611,7 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 			air.launch_target = dummy
 			air.expires = combat_time+.55
 		elif place == "intercept": air.catch_body(self,dummy)
-		elif place == "throw": environment.throw_body(dummy)
+		if place == "throw": environment.throw_body(dummy)
 	if finisher:
 		if scale_hit >= .8 and not sequence.automatic and not sequence.confirmed:
 			finish.strike(dummy,strike_direction,level,precise_link,closing)

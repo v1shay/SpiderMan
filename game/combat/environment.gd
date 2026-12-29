@@ -22,13 +22,15 @@ func wall_at(feet: Vector3, direction: Vector3) -> Dictionary:
 func rebound(motion: Vector3) -> bool:
 	if motion.is_zero_approx(): return false
 	var body = arena.body
-	var wall := wall_at(body.global_position,motion)
-	if wall.is_empty() or body.global_position.distance_to(wall.position-Vector3.UP) > .34+motion.length(): return false
+	var wall := KinematicCollision3D.new()
+	if not body.test_move(body.global_transform,motion,wall): return false
+	var normal := wall.get_normal()
+	if absf(normal.y) >= .30 or motion.dot(normal) >= 0.: return false
 	var best := 6.
 	var course := Vector3.ZERO
 	for opponent in arena.targets:
 		var delta: Vector3 = opponent.global_position-body.global_position
-		if opponent.dead or delta.length() > best or delta.normalized().dot(wall.normal) < .25: continue
+		if opponent.dead or delta.length() > best or delta.normalized().dot(normal) < .25: continue
 		if not arena._clear_to(opponent): continue
 		best = delta.length()
 		course = delta.slide(Vector3.UP).normalized()

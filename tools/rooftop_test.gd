@@ -14,6 +14,7 @@ func run() -> void:
 	_air_exchange()
 	_crew_roles()
 	_earned_finish()
+	await _environment_actions()
 	await _edge_rescue()
 	print("Rooftop checks completed with %d failures" % failures)
 	quit(1 if failures else 0)
@@ -368,3 +369,57 @@ func _earned_finish() -> void:
 			check(not target.dead and roof.finish.focus == 80 and peak == 0.,"no late finish "+scenario)
 		check(roof.rhythm.ultimate == 0. and roof.body.combat_push == 0.,"Barrage independent and restored camera")
 		roof.free()
+
+func _environment_actions() -> void:
+	var roof = _link_roof()
+	var who: Partner = roof.targets[0]
+	var floor_body := _box(roof.SITE-Vector3.UP*.5,Vector3(12.,1.,12.))
+	var wall := _box(roof.SITE+Vector3(.45,1.,0.),Vector3(.2,2.,4.))
+	roof.body.add_capsule()
+	await physics_frame
+	var motion := Vector3(.08,0.,.14)
+	who.position = roof.SITE-Vector3.RIGHT*2.
+	check(roof.environment.rebound(motion) and roof.body.velocity.x < 0.,"oblique capsule wall contact rebounds")
+	wall.free()
+	roof.free()
+	roof = _link_roof()
+	who = roof.targets[0]
+	var high := _box(roof.SITE+Vector3(0.,4.29,0.),Vector3(4.,1.,4.))
+	await physics_frame
+	roof.rescue.track(who,roof.SITE+Vector3(0.,4.79,1.9))
+	who.position = roof.SITE+Vector3(0.,3.9,2.5)
+	who.velocity = Vector3.DOWN*3.
+	check(not roof.rescue.catch_fall(who),"lower playable slab prevents false rescue")
+	who.position = roof.SITE+Vector3.BACK*2.5
+	roof.rescue.track(who,who.position)
+	check(absf(roof.rescue.supported[who].y-roof.SITE.y)<.01,"reacquire lower deck")
+	high.free()
+	floor_body.free()
+	roof.free()
+	roof = _link_roof()
+	who = roof.targets[0]
+	_held_line(roof)
+	_press_r(roof,60,KEY_A)
+	for tick in 70:
+		roof._physics_process(DT)
+		if roof.web == roof.Web.PULLING and who.pulled: who.stun(.65)
+		if who.hits > 0: break
+	check(who.hits == 1 and roof.environment.throws.has(who),"ground throw registers for physical collision")
+	_add_partner(roof,who.position+who.velocity.normalized()*1.2)
+	var other: Partner = roof.targets[1]
+	other.previous = other.position
+	who.previous = who.position
+	who.position += who.velocity*.2
+	roof.environment.step(DT)
+	check(other.state == "stun" and roof.environment.throws.is_empty(),"held line throw staggers only at contact")
+	roof.free()
+	roof = _link_roof()
+	_key(roof,KEY_H,true)
+	_tap(roof,KEY_U)
+	check(not roof.pending,"held guard excludes Barrage")
+	_key(roof,KEY_H,false)
+	_tap(roof,KEY_U)
+	roof._physics_process(DT)
+	_key(roof,KEY_H,true)
+	check(roof.move == "Barrage" and not roof.guard.active,"Barrage excludes parry")
+	roof.free()

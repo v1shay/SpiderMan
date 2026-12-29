@@ -315,6 +315,8 @@ func _link_roof():
 	func clear_visual(): pass
 	func prepare_surface(_from, _to): pass
 """).replace("Silk.new()", "WebRig3D.new()")
+	# Simulated input must not cross a charge threshold while the test thread sleeps.
+	training.source_code = training.source_code.replace("Time.get_ticks_msec()", "int(10000+combat_time*1000.)")
 	check(training.reload() == OK, "training compiles for link tests")
 	if not training.can_instantiate(): return null
 	var roof = training.new()

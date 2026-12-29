@@ -1,6 +1,7 @@
 extends RefCounted
 ## Support is sampled on the actual deck. A defeat can occur before the
 ## launch carries a body over the edge, so watch both active and beaten actors.
+const TrainingRoof = preload("res://combat/training_roof.gd")
 const ARREST := .30
 const HANG := 5.
 var arena
@@ -19,7 +20,6 @@ func track(who: Node, feet: Vector3) -> void:
 	if supported.has(who):
 		var last: Vector3 = supported[who]
 		if feet.distance_squared_to(last) < .0025: return
-		if feet.y < last.y-.6: return
 	var hit := _floor_at(feet)
 	if hit: supported[who] = hit.position
 
@@ -30,6 +30,10 @@ func catch_fall(who: Node) -> bool:
 	if at.y > lip.y-.75 or who.velocity.y >= 0.: return false
 	var outside := Vector3(at.x,lip.y,at.z)
 	if outside.distance_to(lip) < .12 or _floor_at(outside) or not _floor_at(lip): return false
+	# The raised deck also has internal edges. Check for a real landing
+	# on the lower slab or in the recess, excluding the exterior shelf.
+	var below: Dictionary = arena._ray(at,Vector3(at.x,50.65,at.z))
+	if below and below.normal.y > .7 and TrainingRoof.over_deck(below.position): return false
 	var out := (outside-lip).normalized()
 	for i in 7:
 		var probe := lip.lerp(outside,.5)
@@ -53,7 +57,6 @@ func catch_fall(who: Node) -> bool:
 	who.collision_mask = 0
 	who._enter("fall","Fall",INF)
 	who.actor.speed_scale = .67
-	arena.squad.leave(who)
 	return true
 
 func step(dt: float) -> void:
