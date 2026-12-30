@@ -69,10 +69,12 @@ func _initialize() -> void:
 				row.source = Moves.source_id("Twip")
 				row.attacker_exit = 1.75
 				row.impact = .16+.25*beat
+			elif move == "Object throw":
+				row.source = "Wield projectile"
 			elif Moves.TAKES.has(move):
 				row.source = Moves.source_id(move)
 				row.attacker_exit = Moves.TAKES[move][3]
-				if move in ["Object throw","Twip"]: row.release = Moves.impact_time(move)
+				if move == "Twip": row.release = Moves.impact_time(move)
 				else:
 					row.impact = Moves.impact_time(move,beat)
 					if not row.joint: row.joint = Moves.limb_of(move,false,beat)

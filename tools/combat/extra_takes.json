@@ -1,8 +1,7 @@
 {
   "models": {
     "spider-gwen-across-the-spider-verse.glb": "e307bfb2fc46834b34606a2d0272acdd33285205875d83aa6d2d0475bf0f385e",
-    "spider-man-homemade-suit-homecoming.glb": "c85e2f934dd4a40fc64555da99921c3f5be6f91305f707eb8e2536281b7f6dd3",
-    "the-spot-across-the-spider-verse.glb": "2b0d5e265ae6e286ce3d9ed89defd96736773829c5f72d90217ab75740912602"
+    "spider-man-homemade-suit-homecoming.glb": "c85e2f934dd4a40fc64555da99921c3f5be6f91305f707eb8e2536281b7f6dd3"
   },
   "takes": [
     {
@@ -202,42 +201,6 @@
       "groups": [["below", 1], ["below", 2], ["juggle", 2], ["up", 2], ["swing", 2]],
       "damage": 28,
       "finish": "launch"
-    },
-    {
-      "motion_id": "N3984",
-      "rig": "the-spot-across-the-spider-verse",
-      "take": "sv_spot01_skill03-02",
-      "duration": 1.64,
-      "row": 4008,
-      "source": "Characters/Other/the-spot-across-the-spider-verse/Spot.fbx/0011 - Armature_Armature_Armature_Armature_sv_spot01_skill03-02_Base Layer.res",
-      "sha256": "16f841948efe71a3520ac4256c79396c4a586a7c6412b6c999c5e370a009f401",
-      "key": "spot_skill03_02",
-      "name": "Anvil",
-      "first": 25,
-      "last": 49,
-      "seconds": 1.542857,
-      "beats": [[26, "RightHand"]],
-      "groups": [["down", 2], ["above", 2], ["catch", 2]],
-      "damage": 30,
-      "finish": "down"
-    },
-    {
-      "motion_id": "N3988",
-      "rig": "the-spot-across-the-spider-verse",
-      "take": "sv_spot01_skill04-03",
-      "duration": 1.04,
-      "row": 4012,
-      "source": "Characters/Other/the-spot-across-the-spider-verse/Spot.fbx/0015 - Armature_Armature_Armature_Armature_sv_spot01_skill04-03_Base Layer.res",
-      "sha256": "7a193f10122f888484fc193e56047c319e6777aef78effc68fcd79e592d38872",
-      "key": "spot_skill04_03",
-      "name": "Body check",
-      "first": 0,
-      "last": 31,
-      "seconds": 0.93,
-      "beats": [[4, "RightHand"]],
-      "groups": [["ground", 0], ["hook", 0], ["behind", 0], ["pull", 0], ["back", 0], ["side", 0], ["catch", 0]],
-      "damage": 16,
-      "finish": "light"
     },
     {
       "motion_id": "N6224",

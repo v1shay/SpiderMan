@@ -1,20 +1,5 @@
 [
   {
-    "id": "N6170",
-    "family": "F6170",
-    "rig": "venom_moves",
-    "take": "WieldThrow",
-    "kind": "Toss",
-    "source": "Rig Clips/Authoring/venom_moves/0193 - WieldThrow.res",
-    "sha256": "f3f17115730332e36793c959505bc90fb55f8161b0b1af841101dd525e1c3e0b",
-    "seconds": 1.21622,
-    "catch_s": 0.12,
-    "release_s": 0.6,
-    "rate": 1.4,
-    "floor_lift": [0.033, 0.033, 0.015, 0.048, 0.048, 0.048, 0.038, 0.03, 0.022, 0.016, 0.013, 0.016, 0.039, 0.042, 0.042, 0.034, 0.0, 0.029, 0.055, 0.068, 0.068, 0.068, 0.063, 0.048, 0.033, 0.02, 0.02, 0.02, 0.007, 0.0, 0.0, 0.0, 0.0, 0.0, 0.009, 0.03, 0.043, 0.043],
-    "airborne": false
-  },
-  {
     "id": "N6167",
     "family": "F0155",
     "rig": "venom_moves",

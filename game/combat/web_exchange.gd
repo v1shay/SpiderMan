@@ -141,12 +141,11 @@ func start() -> void:
 		hero.player.seek(0.,true)
 	else:
 		var entry: String = {PASS:"Duck under",OUTSIDE:"Cartwheel",SHOULDER:"Reel catch",CIRCLE:"Reel catch"}[kind]
-		# Keep the full circular travel time when using the shorter grab.
+		# Stretch Reel catch over the whole throw, including the release.
 		var rate := .86
-		if kind == CIRCLE: rate *= Moves.TAKES[entry][3]/1.75
+		if throwing: rate = Moves.TAKES[entry][3]/(1.79 if kind == SHOULDER else 1.75/.86)
 		Moves.play(hero,entry,_side < 0.,_heading,false,rate)
 	_length = hero.player.current_animation_length/hero.player.speed_scale
-	if kind == SHOULDER: _length += Moves.TAKES["Object throw"][3]/.86
 
 func _catch() -> bool:
 	var wrist: Vector3 = _arena._joint("LeftHand")
@@ -228,13 +227,8 @@ func step(dt: float) -> bool:
 		return true
 	var release := _length-.10
 	if kind == CIRCLE: release = _length*.85
-	if kind == SHOULDER: release = _length-(18.-8.)/30./.86
-	var gather := _length-18./30./.86
-	if kind == SHOULDER and _clock < gather and _clock+dt >= gather:
-		_arena.body.hero.player.advance(gather-_clock)
-		Moves.play(_arena.body.hero,"Object throw",false,_arena.forward,false,.86)
-		_arena.body.hero.player.advance(_clock+dt-gather)
-	else: _arena.body.hero.player.advance(dt)
+	if kind == SHOULDER: release = _length*.78
+	_arena.body.hero.player.advance(dt)
 	_clock += dt
 	_arena._brake(dt)
 	if _clock < TAUT: return true

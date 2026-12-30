@@ -2,7 +2,7 @@ extends "res://../tools/combat_test.gd"
 ## godot --headless --path game --script "$PWD/tools/special_moves_test.gd"
 const JOINTS := ["Hips","Spine2","LeftHand","RightHand","LeftFoot","RightFoot"]
 const COUNTERS := ["Slip counter"]
-const OBJECTS := ["Object pull","Object hold","Object throw"]
+const OBJECTS := ["Object pull","Object hold"]
 var sweeps := 0
 var transitions := 0
 
@@ -38,7 +38,8 @@ func _path(striker: Striker, move: String, mirror: bool) -> PackedVector3Array:
 func _bank(striker: Striker) -> void:
 	var digest := FileAccess.get_sha256("res://../tools/combat/bake_special_keys.gd")
 	var paths := {}
-	check(Moves.SPECIAL.get_animation_list().size() == 7, "four attacks and three gestures")
+	check(Moves.SPECIAL.get_animation_list().size() == 6, "four attacks and two gestures")
+	check(not Moves.TAKES.has("Object throw") and not Moves.SPECIAL.has_animation("Object throw"), "S08 release retired")
 	for move in Moves.TAKES:
 		if Moves.TAKES[move][6] == 0 or move in OBJECTS: continue
 		paths[move] = [_path(striker,move,false),_path(striker,move,true)]
@@ -164,14 +165,8 @@ func _grip(striker: Striker, mirror: bool) -> void:
 		if move == "Object pull":
 			check(is_equal_approx(Moves.impact_time(move),clip.length), "catch after pull")
 			continue
-		var end := clip.length if move == "Object hold" else Moves.impact_time(move)
-		var midpoint := Vector3.ZERO
-		for frame in roundi(end*120.)+1:
+		for frame in roundi(clip.length*120.)+1:
 			var hands := Moves.sample(striker,clip,["LeftHand","RightHand"],frame/120.)
 			var left: Vector3 = hands.LeftHand.origin
 			var right: Vector3 = hands.RightHand.origin
 			check(absf(left.distance_to(right)-.36) < .05, move+" grip width")
-			midpoint = (left+right)*.5
-		if move == "Object throw":
-			check(is_equal_approx(end,8./30.) and midpoint.z > .68 and midpoint.y > 1.35, "release from extended hands")
-			print("Object release ",end," s ",midpoint)

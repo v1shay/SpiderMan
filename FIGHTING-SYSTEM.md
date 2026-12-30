@@ -66,11 +66,11 @@ R, T and automatic follow-ups wait for the fitted attack to finish. A damaging f
 
 ## Combos and position
 
-The ordinary pool contains **73 named moves from 65 body motions**. Eleven moves have two or three contacts. Two equipped patterns reuse existing body motions. Three contextual web strikes and one dodge counter have separate performances. A mirrored strike, another suit, a different cut or a new charge speed can change the look without adding a source.
+The ordinary pool contains **66 named moves from 58 body motions**. Eleven moves have two or three contacts. Two equipped patterns reuse existing body motions. Three contextual web strikes and one dodge counter have separate performances. A mirrored strike, another suit, a different cut or a new charge speed can change the look without adding a source.
 
 ### Choosing a strike
 
-[Catalog](game/combat/catalog.gd) owns 30 Light names from 26 takes, 22 Medium names from 19 takes and 21 Heavy names from 20 takes. Each source belongs to one standalone tier. Full draws a sequence. Explicit airborne and tether actions, counters, linked steps and equipped contacts can cross those boundaries. The [inventory](tasks/rooftop-animations.md#attack-inventory) lists exceptions and measured cycles.
+[Catalog](game/combat/catalog.gd) owns 25 Light names from 21 takes, 21 Medium names from 18 takes and 20 Heavy names from 19 takes. Each source belongs to one standalone tier. Full draws a sequence. Explicit airborne and tether actions, counters, linked steps and equipped contacts can cross those boundaries. The [inventory](tasks/rooftop-animations.md#attack-inventory) lists exceptions and measured cycles.
 
 Each suit caches contact limbs, reach, timing, start and end poses, limb speeds, planted feet, displacement and hip rotation from the existing fitted clips. The first contact must fit the situation. Floor requirements, an occupied swing hand, projected height, approach, lunge clearance and sight can remove a candidate. Among unused compatible sources, linked attacks favor the requested branch, then match the planted foot, direction of travel and limb positions. Recent history breaks ties. It can rotate through alternate cuts. Every actual hit still requires a live sweep.
 
@@ -131,25 +131,25 @@ Ordinary R earns an extension after two clean contacts if the second is timed, v
 
 | Example route | Condition |
 |---|---|
-| Cross → Body one-two → Power hook | Standing, including a chest zip approach |
-| Straight → Uppercut → Flip kick | Standing or after a zip, with a reachable aerial contact |
+| Cross → Body one-two → Haymaker | Standing, including a chest zip approach |
+| Lead snap → Uppercut → Flip kick | Standing or after a zip, with a reachable aerial contact |
 | Long cross → Side kick → Palm slam | Chest zip and knockdown |
 | Body one-two → Side kick → Palm slam | Downed target for the last attack |
 | Cross jab → Double hook → Turning heel | Standing side attack |
-| Sweep or Leg sweep → Palm slam | Moving target caught with a trip |
-| Cross or Straight → Arm cross or Arm smash | Close, neutral Full with the next arm pattern due |
+| Leg sweep → Palm slam | Moving target caught with a trip |
+| Cross or Lead snap → Arm cross or Arm smash | Close, neutral Full with the next arm pattern due |
 
 [Sequence](game/combat/sequence.gd) rechecks state, sight and reach. Steer at a link to select a new opponent. Camera aim and the previous target provide fallbacks. A committed throw keeps its victim. A buffered input takes priority. A jump, a new swing, an evade, an incoming hit or a menu can interrupt. Lost contacts never carry over into the next move.
 
 ## How a combo plays
 
-For example, aim at an opponent 8 m away on level ground. Release Full. With a clear wrist and path, Cross can start on a chest zip. When the hand connects, the next step can be Body one-two. Each impact tracks a separate hand. Steer toward a second standing enemy before the next link to direct Power hook at them, or jump to end the route.
+For example, aim at an opponent 8 m away on level ground. Release Full. With a clear wrist and path, Cross can start on a chest zip. When the hand connects, the next step can be Body one-two. Each impact tracks a separate hand. Steer toward a second standing enemy before the next link to direct Haymaker at them, or jump to end the route.
 
 The [move table](game/combat/moves.gd) stores first contacts in `TAKES` and additional contacts in `FOLLOW_UPS`. The [training controller](game/combat/training.gd) starts strikes, tracks active limbs, tests their sweeps and applies damage.
 
 ## F throws
 
-An aqua F above a visible object identifies the current pick within 12 m. Press F once to pull a rock, crate, loose prop or exposed rifle into the free wrist and throw automatically. The [Wield bank](tools/combat/wield.md) has four ground takes and one air take, each playable on either side. Release follows the wrist at 211–429 ms. Aim assist leads a visible enemy near the reticle within 24 m. Flight still checks the swept object against cover and fighters. Outside a combat throw F retains the city interaction.
+An aqua F above a visible object identifies the current pick within 12 m. Press F once to pull a rock, crate, loose prop or exposed rifle into the free wrist and throw automatically. The [Wield bank](tools/combat/wield.md) has three ground takes and one air take, each playable on either side. Release follows the wrist at 211–263 ms. Aim assist leads a visible enemy near the reticle within 24 m. Flight still checks the swept object against cover and fighters. Outside a combat throw F retains the city interaction.
 
 ## T while moving
 
@@ -198,7 +198,7 @@ U plays **Barrage** for about 2.24 seconds and starts a 30-second cooldown. Six 
 
 ## Hero animation list
 
-The table covers 56 attacks from the original bank and eight other actions. See the [17 additional cuts](tasks/rooftop-animations.md#additional-motion-studio-attacks) and [two equipped patterns](tasks/rooftop-animations.md#equipped-arm-patterns) for the rest. The source keys below match [moves.gd](game/combat/moves.gd). Frames use 30 Hz. Durations are before charge speed changes. The ordered impact column names each active limb at its source frame. RH and LH denote hands, RF and LF feet. The final column gives the usual reaction before zone, enemy memory, falling and death rules. The last eight rows cover casts, stance and reactions. The two suit casts and eight dodges are documented above.
+The table covers 51 attacks from the original bank and eight other actions. See the [15 additional cuts](tasks/rooftop-animations.md#additional-motion-studio-attacks) and [two equipped patterns](tasks/rooftop-animations.md#equipped-arm-patterns) for the rest. The source keys below match [moves.gd](game/combat/moves.gd). Frames use 30 Hz. Durations are before charge speed changes. The ordered impact column names each active limb at its source frame. RH and LH denote hands, RF and LF feet. The final column gives the usual reaction before zone, enemy memory, falling and death rules. The last eight rows cover casts, stance and reactions. The two suit casts and eight dodges are documented above.
 
 | Move | Source key | Frames | Seconds | Contacts or release | Finish |
 | --- | --- | --- | --- | --- | --- |
@@ -221,12 +221,8 @@ The table covers 56 attacks from the original bank and eight other actions. See 
 | Swing kick | `spot_skill05_03` | 4–30 | 0.78 | 9 RF | down |
 | Axe kick | `homemade_atk_03` | 17–30 | 0.46 | 23.8 LF | down |
 | Intercept | `homemade_atk_02` | 7–25 | 0.55 | 10.6 RF | down |
-| Quick lead | `Lead_Jab` | 4–22 | 0.31 | 11 LH | light |
 | Low jab | `Lead_Jab_2` | 6–34 | 0.47 | 15 LH | light |
-| Straight | `Punching` | 2–24 | 0.34 | 11 RH | light |
 | Long cross | `Cross_Punch` | 22–46 | 0.40 | 34 RH | light |
-| Power hook | `Hook_Punch` | 20–50 | 0.46 | 34 RH | heavy |
-| Short hook | `Right_Hook` | 2–33 | 0.52 | 10 RH | light |
 | Leg sweep | `Leg_Sweep` | 10–56 | 0.71 | 31 RF | down |
 | Side kick | `Side_Kick` | 9–51 | 0.66 | 21 RF | down |
 | Leaping uppercut | `Surprise_Uppercut` | 22–61 | 0.81 | 34 RH | launch |
@@ -253,7 +249,6 @@ The table covers 56 attacks from the original bank and eight other actions. See 
 | Power roundhouse | `Mma_Kick_2` | 9–60 | 0.82 | 22 RF | down |
 | Flash punch | `gwen_skill01_01` | 0–26 | 0.73 | 4 RH | light |
 | Split kicks | `homemade_skill07_02` | 0–20 | 0.59 | 4 RF → 8 LF | heavy |
-| Diving fist | `homemade_skill03_04` | 4–16 | 0.36 | 7 LH | heavy |
 | Kick and palm | `spot_skill01` | 9–31 | 0.62 | 15 LF → 28 LH | heavy |
 | Cross jab | `homemade_atk_01` | 0–12 | 0.40 | 3.5 RH → 9 LH | light |
 | Drive hook | `spot_atk01` | 1–19 | 0.50 | 5 RH → 15 LH | heavy |

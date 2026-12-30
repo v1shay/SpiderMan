@@ -3,7 +3,7 @@ extends RefCounted
 ## Indices select the source and its reflection. Keep the aerial pair last.
 const Motion = preload("res://venom_motion.gd")
 const BANK = preload("res://combat/wield.res")
-const IDS := ["N6170", "N6167", "N6168", "N6166", "N6157"]
+const IDS := ["N6167", "N6168", "N6166", "N6157"]
 
 static func count() -> int:
 	return IDS.size() * 2

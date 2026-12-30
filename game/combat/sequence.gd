@@ -86,9 +86,10 @@ func full(forced := "", reserved := "", options := []) -> String:
 		remaining = [[forced,"stand"],[reserved,"stand"]]
 	elif forced:
 		var reaction: String = Moves.TAKES[forced][10]
-		var follow := ["Power hook","stand"]
+		var follow := ["Haymaker","stand"]
 		if group == "air": follow = ["Spring kick" if forced != "Spring kick" else "Intercept","any"]
 		elif reaction == "launch": follow = ["Flip kick","air"]
+		elif forced == "Sweep": follow = ["Floor press","down"]
 		elif reaction == "down" or group in ["throw","slam"]: follow = ["Palm slam","down"]
 		remaining = [[forced,"any"],follow]
 	else:

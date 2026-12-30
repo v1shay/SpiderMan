@@ -54,24 +54,24 @@ dodges.res
   Each animation also stores its archive path and full source SHA-256.
 
 strikes.res
-  24 additional neutral takes, fitted to the selected suit at runtime.
+  23 additional neutral takes, fitted to the selected suit at runtime.
   16 Adobe Mixamo FBXs from the spiderCDN animations-v2 release, in the
   capoeira_pack folder. Archive paths and SHA-256
   digests are stored on the animations. Same release and terms as dodges.res.
   Four Mixamo fight takes from the training library (Body_Jab_Cross,
   Lead_Jab_3, Hook, Mma_Kick_2) also include source hashes.
-  Four clips from the credited Kabiidev models above (CC BY 4.0), retargeted
+  Three clips from the credited Kabiidev models above (CC BY 4.0), retargeted
   and stripped of horizontal travel. See tools/combat/bake_strikes.gd.
   Frame windows, impact limbs and follow-up hits are in moves.gd.
 
 strikes_extra.res
-  17 additional spans selected in SMV2 Motion Studio from the project's
+  15 additional spans selected in SMV2 Motion Studio from the project's
   animations-v2 release. Source IDs, archive paths, SHA-256 digests, original
   frames, retiming, contacts and groups are in tools/combat/extra_takes.json.
   See tools/combat/bake_extra.gd and tasks/rooftop-animations.md.
   https://smv2-motion-studio.v1shay.chatgpt.site/
   https://github.com/v1shay/spiderCDN/releases/tag/animations-v2
-  13 takes from Spider-Gwen, Homemade Suit and The Spot by Kabiidev,
+  11 takes from Spider-Gwen and Homemade Suit by Kabiidev,
   https://sketchfab.com/kabiidev, CC BY 4.0
   https://creativecommons.org/licenses/by/4.0/
   Fitted from the corresponding project GLBs to the shared neutral skeleton.
@@ -102,14 +102,14 @@ special_v1.res
   per named take. Keys begin at frame 0 and play through the final frame.
   The baker fits the keyed joint positions to tools/fixtures/striker.scn,
   solves the elbow and knee planes offline and writes neutral rotations.
-  Only the resulting animation library goes in the boot packs (51,339 bytes).
+  Only the resulting animation library goes in the boot packs (44,299 bytes).
   From the repository root with Godot 4.7
     godot --headless --path game --script "$PWD/tools/combat/bake_special.gd"
     godot --headless --path game --script "$PWD/tools/special_moves_test.gd"
   SHA-256
-    keys    4c31f81dbdf1193f6448b554f9b7d27f68348d8b23abcf49ee36eec1986ebea7
+    keys    c58516a7629c6ebbb4e1113a0b5ba2cc74e596ed2d6208d38b0872c933ba795c
     bind    3d9ae70b40c7e090b6c9126ca66cc8415239c77e789497769b8848068a62af21
-    library ef6de7de09f7765f14ae8b38c7e467608e0fdcba66513166cf7c34bfc27c35f3
+    library 5b1a0bd207513a61b8c8a3eb86989414e509cf6038be43009e55f8148eceb9ad
 
   Events in 30 Hz source frames before combat rate and tier scaling. XYZ
   are measured in metres on the neutral striker, +Z forward. Mirror swaps
@@ -126,13 +126,12 @@ special_v1.res
   live enemy tether. Neither enemy line needs roof geometry overhead.
   Slip counter enters from the planted poses in Moves.COUNTER_EXIT. It blends
   for .10 fitted seconds. Ordinary evasion plays the entire dodge.
-  Legacy shoulder exchange sources. The F throw uses wield.res instead.
-  See tools/combat/wield.md and wield.json for the five verified full
-  takes, including N6170, their timing and per-source digests.
+  Shoulder pull uses Reel catch through release. F throws use wield.res.
+  See tools/combat/wield.md and wield.json for the four verified full
+  takes, their timing and per-source digests.
   Object pull 0-12 casts at f3 and gathers at f12. Object hold 0-24 loops
-  between matching two-hand poses. Object throw 0-18 releases at f8 with
-  the wrist midpoint at (0, 1.410, .706). Follow through to f18. Only an
-  actual projectile collision can earn an object impact.
+  between matching two-hand poses. Only a projectile collision can
+  earn an object impact.
 
   Studio metadata review, https://smv2-motion-studio.v1shay.chatgpt.site/
   Compared routes, slot, micro and rig against animations-v2 Catalog.csv.

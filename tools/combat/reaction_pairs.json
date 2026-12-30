@@ -288,21 +288,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 0.31,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.120555555555556,
-      "joint": "LeftHand",
-      "knockdown": "jab down left",
-      "move": "Quick lead",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "jab",
-      "response": "jab left",
-      "source": "Lead_Jab"
-    },
-    {
-      "attacker": "player",
       "attacker_exit": 0.47,
       "beat": 0,
       "exit": 0.46,
@@ -318,21 +303,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 0.34,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.139090909090909,
-      "joint": "RightHand",
-      "knockdown": "cross down",
-      "move": "Straight",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "cross left",
-      "response": "cross",
-      "source": "Punching"
-    },
-    {
-      "attacker": "player",
       "attacker_exit": 0.4,
       "beat": 0,
       "exit": 0.46,
@@ -345,36 +315,6 @@
       "reflected": "cross left",
       "response": "cross",
       "source": "Cross_Punch"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.46,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.214666666666667,
-      "joint": "RightHand",
-      "knockdown": "hook down",
-      "move": "Power hook",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "hook left",
-      "response": "hook",
-      "source": "Hook_Punch"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.52,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.134193548387097,
-      "joint": "RightHand",
-      "knockdown": "hook down",
-      "move": "Short hook",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "hook left",
-      "response": "hook",
-      "source": "Right_Hook"
     },
     {
       "attacker": "player",
@@ -828,21 +768,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 0.36,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.09,
-      "joint": "LeftHand",
-      "knockdown": "smash down left",
-      "move": "Diving fist",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "smash",
-      "response": "smash left",
-      "source": "homemade_skill03_04"
-    },
-    {
-      "attacker": "player",
       "attacker_exit": 0.62,
       "beat": 0,
       "exit": 0.66,
@@ -1173,36 +1098,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 1.542857,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.0642857083333333,
-      "joint": "RightHand",
-      "knockdown": "smash down",
-      "move": "Anvil",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "smash left",
-      "response": "smash",
-      "source": "N3984"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.93,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.12,
-      "joint": "RightHand",
-      "knockdown": "gut down",
-      "move": "Body check",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "gut left",
-      "response": "gut",
-      "source": "N3988"
-    },
-    {
-      "attacker": "player",
       "attacker_exit": 0.819,
       "beat": 0,
       "exit": 0.46,
@@ -1488,7 +1383,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 0.6,
       "beat": 0,
       "exit": 0.66,
       "impact": "sweep",
@@ -1498,9 +1392,8 @@
       "onset": 0.0,
       "recipient": "henry",
       "reflected": "stock left",
-      "release": 0.266666666666667,
       "response": "stock",
-      "source": "Object throw"
+      "source": "Wield projectile"
     },
     {
       "attacker": "player",
@@ -1634,7 +1527,7 @@
     "Disarm": "Reel catch",
     "Guard break": "Body one-two",
     "Reversal": "Turning palm",
-    "Takedown": "Power hook",
+    "Takedown": "Haymaker",
     "Wall restraint": "Drive"
   },
   "hold": {

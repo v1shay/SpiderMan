@@ -25,15 +25,15 @@ The [special bank](../game/combat/SOURCES.txt) contains four original attacks an
 
 ## Attack inventory
 
-There are **73 ordinary R moves from 65 underlying body motions**. The [first 56 moves](../FIGHTING-SYSTEM.md#hero-animation-list) use 48 takes. The 17 additions below each contribute a distinct take. Eleven of the 73 moves have multiple contacts. Two equipped attacks bring the name count to **75** and reuse body motions. Raising and controlling the arms, kit styles, mirror images, alternate cuts and playback speeds add no body sources. Arm Dash uses traversal movement and a separate body collision test.
+There are **66 ordinary R moves from 58 underlying body motions**. The [first 51 moves](../FIGHTING-SYSTEM.md#hero-animation-list) use 43 takes. The 15 additions below each contribute a distinct take. Eleven of the 66 moves have multiple contacts. Two equipped attacks bring the name count to **68** and reuse body motions. Raising and controlling the arms, kit styles, mirror images, alternate cuts and playback speeds add no body sources. Arm Dash uses traversal movement and a separate body collision test.
 
-[Catalog](../game/combat/catalog.gd) assigns each ordinary body source to one standalone tier. The earlier showcase reel illustrates the previous allocation. The extension adds four contextual attacks and three legacy object-handling clips outside the ordinary rotation. F throws use a separate [Wield bank](../tools/combat/wield.md) with five source motions and two hands per motion.
+[Catalog](../game/combat/catalog.gd) assigns each ordinary body source to one standalone tier. The earlier showcase reel illustrates the previous allocation. The extension adds four contextual attacks and two legacy object-handling clips outside the ordinary rotation. F throws use a separate [Wield bank](../tools/combat/wield.md) with four source motions and two hands per motion.
 
 | Tier | Named moves | Distinct takes | Neutral takes | Examples |
 |---|---:|---:|---:|---|
-| Light | 30 | 26 | 20 | Body one-two, Cross jab, Rolling chop |
-| Medium | 22 | 19 | 13 | Drive hook, Cartwheel kick, Side kick |
-| Heavy | 21 | 20 | 12 | Intercept, Turning heel, Triple wheel |
+| Light | 25 | 21 | 16 | Body one-two, Cross jab, Rolling chop |
+| Medium | 21 | 18 | 12 | Drive hook, Cartwheel kick, Side kick |
+| Heavy | 20 | 19 | 12 | Intercept, Turning heel, Triple wheel |
 
 Cross and Jab rotate as shorter cuts of Cross jab. Drive and Haymaker share Drive hook. Hook and Body hook share Double hook. Rising blow shares Flip kick. Sweep and Windmill share one take. Full draws linked routes. A sequence, explicit air or tether technique, counter, finisher or equipped attack can reuse a source in context. A/D reflect side contact where appropriate.
 
@@ -41,7 +41,7 @@ Cross and Jab rotate as shorter cuts of Cross jab. Drive and Haymaker share Driv
 
 ### Measured rotation
 
-With fixed neutral eligibility the first repeat occurred on draws **21, 14 and 13** for Light, Medium and Heavy. A fixed three-take technique repeats on the fourth draw. The [selector test](../tools/combat_test.gd) with seed 7 reached all 73 names over 1,800 mixed draws. It had no adjacent repeat, first repeated a source on draw 26 and first repeated a four-source sequence at draw 347. There were 1,728 distinct four-source windows out of 1,797. Live fights have different constraints. This exercise gives no guaranteed interval between repeats.
+With fixed neutral eligibility the first repeat occurred on draws **17, 13 and 13** for Light, Medium and Heavy. A fixed three-take technique repeats on the fourth draw. The [selector test](../tools/combat_test.gd) with seed 7 reached all 66 names over 1,800 mixed draws. It had no adjacent repeat, first repeated a source on draw 10 and first repeated a four-source sequence at draw 264. There were 1,735 distinct four-source windows out of 1,797. Live fights have different constraints. This exercise gives no guaranteed interval between repeats.
 
 | Context | Fitted moves |
 |---|---|
@@ -49,8 +49,8 @@ With fixed neutral eligibility the first repeat occurred on draws **21, 14 and 1
 | W in air, target more than 0.65 m below | Sweep, Leg sweep, Floor press |
 | W in air, target more than 0.10 m above | Vaulting fist, Rising blow, Rising kick |
 | S in air | Double palm, Plunge, Floor press |
-| A/D on a light line | Reel catch, Turning palm, Short hook |
-| Light against a downed opponent | Floor press, Falling palm, Diving fist |
+| A/D on a light line | Reel catch, Turning palm, Gut hook |
+| Light against a downed opponent | Floor press, Falling palm, Flash punch |
 | S on a light line | Plunge, Double palm, Palm slam |
 | Neutral R released airborne on a heavy line | Drive, Swing kick, Swinging fist |
 
@@ -71,8 +71,6 @@ With fixed neutral eligibility the first repeat occurred on draws **21, 14 and 1
 | N3934 | Double palm | Homemade `skill03-02` | 0.633 | 3958 | 6–18 | 8 RH | 0.771429 | down |
 | N3939 | Descending cross | Homemade `skill04-03` | 0.767 | 3963 | 11–23 | 13 LH, 15 RH | 0.612 | down |
 | N3945 | Somersault heel | Homemade `skill07-04` | 1.4 | 3969 | 10–41 | 16 RF | 1.306429 | launch |
-| N3984 | Anvil | Spot `sv_spot01_skill03-02` | 1.64 | 4008 | 25–49 | 26 RH | 1.542857 | down |
-| N3988 | Body check | Spot `sv_spot01_skill04-03` | 1.04 | 4012 | 0–31 | 4 RH | 0.93 | light |
 | N6224 | Dive and kick | venom_gameplay `JumpAttackDesc` | 0.867 | 14787 | 0–26 | 3 RH, 14 RF | 0.819 | down |
 | N6244 | Floor press | venom_gameplay `WallAttackEnd` | 1.333 | 14807 | 0–40 | 11 LH | 0.727273 | down |
 | N6253 | Reel catch | venom_gameplay `WirePull` | 1.333 | 14816 | 0–40 | 6 LH | 0.941176 | light |
@@ -80,9 +78,9 @@ With fixed neutral eligibility the first repeat occurred on draws **21, 14 and 1
 
 ### Timing audit and restored spans
 
-Run the [timing fixture](../tools/combat_timing_test.gd) from the repository root using the commands below. Its first table reports each source, saved range, fitted range, fitted seconds and contact time in clip seconds. It covers 73 ordinary attacks, two arm patterns, eight dodges, seven enemy strikes, rifle and movement clips, special moves, web casts, object handling, finishers and reactions. The fixture checks every fitted body key against the saved source and maps the four gameplay clips back to the independently packed traversal library. It also rejects a copy of Cross jab shortened just before the second contact. The earlier direct source comparison on the original 22 Studio spans checked 17,060 saved keys, including the two vertical adjustments below. The repeat bake produced the same digest.
+Run the [timing fixture](../tools/combat_timing_test.gd) from the repository root using the commands below. Its first table reports each source, saved range, fitted range, fitted seconds and contact time in clip seconds. It covers 66 ordinary attacks, two arm patterns, eight dodges, seven enemy strikes, rifle and movement clips, special moves, web casts, object handling, finishers and reactions. The fixture checks every fitted body key against the saved source and maps the four gameplay clips back to the independently packed traversal library. It also rejects a copy of Cross jab shortened just before the second contact. The earlier direct source comparison on the original 22 Studio spans checked 17,060 saved keys, including the two vertical adjustments below. The repeat bake produced the same digest.
 
-Full-take and saved-span lengths answer different questions. For the older whole-take banks the source column measures the neutral animation available to the runtime. Some original authoring files and the upper cast's suit-specific source are unavailable to this fixture. For dodges and Henry’s cut banks the original durations come from the installed FBXs and the Henry GLB. The eight dodge files matched their embedded digests. The enemy FBX bank has no embedded per-source digest. For Studio character rows the catalog length can exceed the normalized GLB by one 30 Hz sample. N3927, N3933, N3934, N3945 and N3984 end at GLB frames 49, 24, 18, 41 and 49 respectively.
+Full-take and saved-span lengths answer different questions. For the older whole-take banks the source column measures the neutral animation available to the runtime. Some original authoring files and the upper cast's suit-specific source are unavailable to this fixture. For dodges and Henry’s cut banks the original durations come from the installed FBXs and the Henry GLB. The eight dodge files matched their embedded digests. The enemy FBX bank has no embedded per-source digest. For Studio character rows the catalog length can exceed the normalized GLB by one 30 Hz sample. N3927, N3933, N3934 and N3945 end at GLB frames 49, 24, 18 and 41 respectively.
 
 | Reviewed action | Old frames | New frames | What changed |
 |---|---:|---:|---|
@@ -97,7 +95,7 @@ The original 26 extended actions kept their source contact frames, limbs and nom
 
 | Bank | Selection and exceptions |
 |---|---|
-| `strikes_extra.res` | Inverted pair begins after a separate flip. Plunge, Double palm, Descending cross and Anvil begin when their drops return to playable height. Each now runs through the end of the normalized take. Body check keeps its exit. |
+| `strikes_extra.res` | Inverted pair begins after a separate flip. Plunge, Double palm and Descending cross begin when their drops return to playable height. Each now runs through the end of the normalized take. |
 | Other Studio sections | Rolling chop and Falling palm stop in the planted hold before a separate attack. Turning palm ends at the next takeoff. Spring kick and Vaulting fist end at the ascent into the next aerial section. High snap already uses its full take. |
 | `moves.res` | Rising kick, Push kick, Cartwheel kick and Intercept now finish their takes. Swing kick excludes the underground start and ends after the plant, before a near-static tail. Cross and Jab, Drive and Haymaker, the two hooks, Rising blow, Sweep and Windmill are independently playable parts of longer combinations. Cross jab already spans 0–12. Hook and Body hook isolate different punches in 90 frames. Extending either across the other attacks would introduce unscored swings. |
 | `strikes.res` | Flash punch now finishes its take. Split kicks extends through the landing at 20 before another strike in the 145-frame sequence. Kick and palm and the remaining wheel variants isolate particular passes or beat groups. The other capoeira cuts exclude preparatory steps, repeated swings or returns to the dance loop. |
@@ -107,7 +105,7 @@ The original 26 extended actions kept their source contact frames, limbs and nom
 
 ### Recovery and playback speed
 
-The follow-up review used the local neutral banks. Ten cuts regain 101 source frames in total. The last column gives fitted seconds before the tier multiplier. High hammer's kicking ankle now ends 14 cm above the test floor, down from 58 cm. Triple wheel ends with both ankles within 16 cm of the floor before the next weight transfer.
+These historical timing measurements predate the current cuts. Ten cuts regain 101 source frames in total. The last column gives fitted seconds before the tier multiplier. High hammer's kicking ankle now ends 14 cm above the test floor, down from 58 cm. Triple wheel ends with both ankles within 16 cm of the floor before the next weight transfer.
 
 | Move | Old final frame | New final frame | Fitted seconds |
 |---|---:|---:|---:|
@@ -134,7 +132,7 @@ The headless fixture steps the actual rooftop controller at 60 and 120 physics t
 |---|---|---|
 | Body one-two alone | Ends at 733 ms | Ends at 717 ms |
 | Buffered R on first contact | Silk hook starts at 733 ms | Silk hook starts at 717 ms |
-| Full, seed 6 | Cross → Body one-two → Power hook. Four contacts, ends at 2.367 s | Same sequence and contacts, ends at 2.342 s |
+| Full, seed 6 | Cross → Body one-two → Haymaker. Four contacts, ends at 2.267 s | Same sequence and contacts, ends at 2.233 s |
 | Light-line throw | Reel catch releases on contact at 167 ms, ends at 1.750 s | Releases at 150 ms, ends at 1.725 s |
 | High hammer | One contact at 233 ms, ends at 983 ms | One contact at 225 ms, ends at 958 ms |
 | Dash after beat one | Interrupts at 118 ms of the clip | Interrupts at 118 ms of the clip |
@@ -169,7 +167,7 @@ A neutral close charge raises the kit between 150 and 300 ms. A grapple can lift
 
 ### Reproduce the additional banks
 
-Use the [animations-v2 release](https://github.com/v1shay/spiderCDN/releases/tag/animations-v2). The catalog SHA-256 is `730ceb82f3d75393b9aaa52f699dbe12adab8cd623fb0a819bc5ecb296fe0046` and the archive SHA-256 is `6a4bbd5a159b2cc6738f7f2ef83e78c1173db18686155a003f0b3b5afd6c44b7`. Extract the manifest's 22 source paths under an external directory. For the arm bake, include `Gameplay/arm_kits/<style>.glb/0001 - Guard.res` and `0002 - Reach.res` for each style. A [local build](../README.md#run-locally) supplies the packed kit scenes in `dist/arm_kits`. Set `ANIMATIONS` to the external source directory containing `Characters`, `Rig Clips` and `Gameplay` and `GODOT` to a Godot 4.7 editor binary. Run from the repository root.
+Use the [animations-v2 release](https://github.com/v1shay/spiderCDN/releases/tag/animations-v2). The catalog SHA-256 is `730ceb82f3d75393b9aaa52f699dbe12adab8cd623fb0a819bc5ecb296fe0046` and the archive SHA-256 is `6a4bbd5a159b2cc6738f7f2ef83e78c1173db18686155a003f0b3b5afd6c44b7`. Extract the manifest's 15 source paths under an external directory. For the arm bake, include `Gameplay/arm_kits/<style>.glb/0001 - Guard.res` and `0002 - Reach.res` for each style. A [local build](../README.md#run-locally) supplies the packed kit scenes in `dist/arm_kits`. Set `ANIMATIONS` to the external source directory containing `Characters`, `Rig Clips` and `Gameplay` and `GODOT` to a Godot 4.7 editor binary. Run from the repository root.
 
 ```sh
 "$GODOT" --headless --path game --script "$PWD/tools/combat/bake_extra.gd" -- "$ANIMATIONS"
@@ -181,11 +179,11 @@ Use the [animations-v2 release](https://github.com/v1shay/spiderCDN/releases/tag
 
 The body baker verifies the CDN files and three [project models](../combat-clips/INDEX.md). The release's Homemade rig has a trailing ` (1)` in its name. The project GLB omits it. Character clips need the GLB's skeleton and bind transforms. The six gameplay clips are already normalized. The compressed bank holds the full six gameplay takes and the reviewed character spans. The suite checks the cut offsets, playback times, limbs and assignments against the manifest. See [source credits and release caveats](../game/combat/SOURCES.txt).
 
-The arm baker checks six packed scene hashes and verifies the twelve supplied sources against the equipped tracks. Repeat bakes matched the checked-in SHA-256 values.
+The arm baker checks six packed scene hashes and verifies the twelve supplied sources against the equipped tracks. The checked-in banks have the following SHA-256 values.
 
 | Bank | SHA-256 |
 |---|---|
-| `strikes_extra.res` | `6fedf776e430a0745c8795ea5fc8713b21847d61baeec0d4f122c9b0a1ece611` |
+| `strikes_extra.res` | `b92492977f9b7aba8c923a0366fbc69036a615e9e45504799abb781793077b63` |
 | `arm_strikes.res` | `400523af4d81c8fd362d77a19cf219a6d293f89d805afd872e91dc1e4c56420c` |
 
 ### Audition notes

@@ -240,7 +240,7 @@ func _approach() -> void:
 			if not roof.move: break
 		if row[0] <= 12.:
 			check(attached and who.hits and roof.body.position.distance_to(who.position) < 1.5, "swept zip %s" % [row])
-			if row[1] == 500: check(starts == ["Cross","Body one-two","Power hook"], "zip route %s" % [starts])
+			if row[1] == 500: check(starts == ["Cross","Body one-two","Haymaker"], "zip route %s" % [starts])
 		else:
 			check(not attached and not who.hits and roof.body.position == roof.SITE, "12.1 m stays out of reach")
 		roof.free()
@@ -274,11 +274,11 @@ func _approach() -> void:
 
 func _full_web_cycles() -> void:
 	var zips := [
-		["Cross","Body one-two","Power hook"],
-		["Straight","Uppercut","Flip kick"],
+		["Cross","Body one-two","Haymaker"],
+		["Lead snap","Uppercut","Flip kick"],
 		["Long cross","Side kick","Palm slam"],
 	]
-	var trips := [["Sweep","Palm slam"],["Leg sweep","Palm slam"]]
+	var trips := [["Leg sweep","Palm slam"]]
 	for distant in [true,false]:
 		var bank := Rotation.new(7)
 		var openers := {}
@@ -397,7 +397,7 @@ func _environment_actions() -> void:
 				box.free()
 				box = null
 				await physics_frame
-				forced = "Straight"
+				forced = "Lead snap"
 			Webs.TWIN:
 				ms = 350
 				forced = "Palm slam"
@@ -460,7 +460,7 @@ func _environment_actions() -> void:
 		match kind:
 			Webs.TWIN: check(who.hits == 1, "one accelerated heavy contact")
 			Webs.KICK: check(moved and who.hits == 1, "one reel kick")
-			Webs.TRIP: check(starts == ["Sweep","Palm slam"], "trip follow-up %s" % [starts])
+			Webs.TRIP: check(starts == ["Leg sweep","Palm slam"], "trip follow-up %s" % [starts])
 			Webs.ORBIT: check(who.hits and roof.body.position.z > who.position.z, "strike from behind")
 			Webs.PENDULUM: check(rises and who.hits and roof.body.anchor.is_empty(), "pendulum arc and physical hit")
 			Webs.PAIR: check(collided and who.hits+roof.targets[1].hits == 2+Moves.hit_count(starts[0]), "one impact per victim plus the authored strike")

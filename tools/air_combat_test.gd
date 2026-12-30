@@ -28,7 +28,7 @@ func _fitted_contacts() -> void:
 				var pose := Moves.sample(hero,clip,Catalog.LIMBS,Moves.impact_time(name,beat))
 				for limb in Catalog.LIMBS:
 					check(pose[limb].origin.y > .24,name+" clears support at impact "+limb)
-		for name in ["Jab","Straight","Uppercut","Reel catch","Drive","Palm slam","Sweep","Floor press","Sling strike"]:
+		for name in ["Jab","Lead snap","Uppercut","Reel catch","Drive","Palm slam","Sweep","Floor press","Sling strike"]:
 			check(not eligible.has(name),"no planted "+name)
 	roof.free()
 
@@ -93,7 +93,7 @@ func _air_links() -> void:
 	roof.body._move_intent = Vector3.RIGHT
 	roof.sequence.begin(0,"close",who,0.)
 	roof.sequence.confirmed = true
-	roof.sequence.remaining = [["Power hook","stand"]]
+	roof.sequence.remaining = [["Haymaker","stand"]]
 	roof._continue_sequence()
 	check(roof.move in Catalog.AIRBORNE and roof.victim == roof.targets[1],"redirect an earned link after takeoff")
 	roof.free()

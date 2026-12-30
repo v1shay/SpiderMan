@@ -23,13 +23,14 @@ func run() -> void:
 
 func _bank(base: String) -> void:
 	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(base.path_join("combat/wield.json")))
-	check(Wield.count() == 10 and Wield.ground_count() == 8, "four grounded takes and one aerial, both hands")
+	check(Wield.count() == 8 and Wield.ground_count() == 6, "three grounded takes and one aerial, both hands")
 	check(ResourceLoader.get_dependencies("res://combat/wield.res").is_empty(), "self-contained Wield bank")
+	check(not Wield.BANK.has_animation("N6170"), "retired both WieldThrow grips")
 	check(Wield.BANK.get_animation_list().size() == rows.size(), "every source listed")
 	var seen := {}
 	for row in rows:
 		var clip := Wield.BANK.get_animation(row.id)
-		check(row.take in ["WieldThrow", "WieldSwing", "WieldSwing2", "WieldStomp", "WieldFlySwing"], "Wield only")
+		check(row.take in ["WieldSwing", "WieldSwing2", "WieldStomp", "WieldFlySwing"], "Wield only")
 		check(row.rig == "venom_moves" and row.sha256.length() == 64, row.id + " verified neutral rig")
 		check(not seen.has(row.family) and not seen.has(row.sha256), row.id + " distinct source")
 		seen[row.family] = true

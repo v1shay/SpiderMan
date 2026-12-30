@@ -2,7 +2,7 @@ extends SceneTree
 ## Godot 4.7 --headless --path game --script "$PWD/tools/combat/bake_wield.gd" -- /path/to/Animations
 ## Use the project's animations-v2 archive. Only already-neutral Wield tracks
 ## are accepted. Keep every source key, including fingers and full recovery.
-const TAKES := ["WieldThrow", "WieldSwing", "WieldSwing2", "WieldStomp", "WieldFlySwing"]
+const TAKES := ["WieldSwing", "WieldSwing2", "WieldStomp", "WieldFlySwing"]
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()

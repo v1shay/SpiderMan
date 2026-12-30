@@ -14,7 +14,7 @@ const CDN = [
 ]
 const FIGHT = ["Body_Jab_Cross", "Lead_Jab_3", "Hook", "Mma_Kick_2"]
 const HERO = ["gwen_skill01_01",
-	"homemade_skill07_02", "homemade_skill03_04", "spot_skill01"]
+	"homemade_skill07_02", "spot_skill01"]
 func _initialize() -> void:
 	call_deferred("bake")
 

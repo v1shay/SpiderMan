@@ -5,7 +5,7 @@ const PRESSURE := [12,18,28,28]
 const MOVES := {
 	"Wall restraint":"Drive", "Disarm":"Reel catch",
 	"Collision":"Swing kick", "Reversal":"Turning palm", "Guard break":"Body one-two",
-	"Takedown":"Power hook",
+	"Takedown":"Haymaker",
 }
 var arena
 var focus := 0

@@ -672,11 +672,12 @@ func _grapples() -> void:
 	floor_body.free()
 
 func _links() -> void:
+	check(Links.TRIP_ROUTES == [[["Leg sweep","stand"],["Palm slam","down"]]], "retain C13 without C12")
 	check(not Links.ready(.39,.40,true,true,false) and Links.ready(.40,.40,true,true,false), "link waits for the authored exit")
 	check(not Links.ready(.4,.40,false,true,false) and not Links.ready(.4,.40,true,false,false), "respect remaining beats and misses")
 	check(not Links.ready(.4,.40,true,true,true), "stale hit")
-	for row in [["Cross","mid",0,"Body one-two"], ["Body one-two","close",1,"Power hook"],
-			["Straight","up",0,"Uppercut"], ["Uppercut","juggle",1,"Flip kick"],
+	for row in [["Cross","mid",0,"Body one-two"], ["Body one-two","close",1,"Haymaker"],
+			["Lead snap","up",0,"Uppercut"], ["Uppercut","juggle",1,"Flip kick"],
 			["Body one-two","back",1,"Side kick"], ["Side kick","down",2,"Palm slam"],
 			["Cross jab","hook",0,"Double hook"], ["Double hook","far",2,"Turning heel"]]:
 		check(row[3] in Links.preferred(row[0],row[1],row[2]), "route "+row[3])
@@ -798,14 +799,14 @@ func _link_routes(hz: int) -> void:
 	for scenario in ["neutral", "direction", "interrupted", "expired", "different", "intercepted"]:
 		var roof = _link_roof()
 		if not roof: return
-		# Start on Straight. Its W link favors Uppercut over the default
+		# Start on Lead snap. Its W link favors Uppercut over the default
 		# directional opener only for the opponent that took the hit.
 		for i in 3:
 			roof.rotation_bank.pick("close", 0, Catalog.options("close", 0), [])
 		# Bring Uppercut outside the eight-strike recency window. It is
 		# available, but newer than the unused directional alternatives.
-		for prior in ["Uppercut","Low jab","Short hook","Toe strike","Quick lead",
-				"Lead snap","Drive","Hook","Snap kick"]:
+		for prior in ["Uppercut","Low jab","Gut hook","Toe strike","Turning palm",
+				"Long cross","Drive","Hook","Snap kick"]:
 			roof.rotation_bank.record_external(prior)
 		_press_r(roof)
 		roof._physics_process(dt)
@@ -815,7 +816,7 @@ func _link_routes(hz: int) -> void:
 		for tick in ceili(.2*hz):
 			roof._physics_process(dt)
 			if roof.freeze > 0.: break
-		check(roof.move == "Straight" and roof.chain == 1, "real opener contact")
+		check(roof.move == "Lead snap" and roof.chain == 1, "real opener contact")
 		if scenario == "intercepted":
 			check(roof.victim == roof.targets[1] and roof.targets[0].hits == 1, "second body intercepts opener")
 			roof.targets[1].position += Vector3.RIGHT*6.
@@ -829,7 +830,7 @@ func _link_routes(hz: int) -> void:
 		roof.last_direction = KEY_S
 		for tick in ceili(.4*hz):
 			roof._physics_process(dt)
-			if roof.move != "Straight": break
+			if roof.move != "Lead snap": break
 		if scenario == "neutral":
 			check(roof.move == "Uppercut" and roof.rhythm.stamina == 90., "confirmed preference before older cuts")
 			var started_at: float = roof.combat_time
@@ -962,24 +963,26 @@ func _tier_ownership() -> void:
 			if sources[source] != level: overlap[source] = true
 	var home_cross_jab := Catalog.home("Cross jab")
 	var home_turning_heel := Catalog.home("Turning heel")
-	check(names.size() == 73 and sources.size() == 65 and multi == 11, "ordinary inventory")
-	for id in ["N3989","N3926","N6241","N3886","N6251"]:
+	check(names.size() == 66 and sources.size() == 58 and multi == 11, "ordinary inventory")
+	for id in ["N3984","N3988","N3989","N3926","N6241","N3886","N6251"]:
 		check(not Moves.STUDIO.has_animation(id) and not sources.has(id), "retired Studio take "+id)
-	for id in ["scissor_kick_72b7b7f3","goalkeeper_drop_kick_df1bb868","Kicking","spot_skill03_03","gwen_skill05_01"]:
+	for id in ["homemade_skill03_04","scissor_kick_72b7b7f3","goalkeeper_drop_kick_df1bb868","Kicking","spot_skill03_03","gwen_skill05_01"]:
 		check(not Moves.STRIKES.has_animation(id) and not sources.has(id), "retired player strike "+id)
+	for id in ["Lead_Jab","Punching","Right_Hook","Hook_Punch"]:
+		check(not Moves.TECHNIQUE.has_animation(id) and not sources.has(id), "retired player technique "+id)
 	check(not Moves.SPECIAL.has_animation("Pivot counter") and not Moves.TECHNIQUE.has_animation("Spin_In_Place"), "retired special takes")
 	check(Moves.STRIKES.has_animation("gwen_skill03_02") or Moves.EXTRA.has_animation("gwen_skill03_02") or Moves.BANK.has_animation("gwen_skill03_02"), "shared sweep and windmill source")
 	for take in Moves.TAKES.values():
 		check(take.slice(0,3) != ["gwen_skill03_02",19,50], "retired wheel pair edit")
 	check(overlap.is_empty(), "%d sources overlap standalone tiers" % overlap.size())
 	check(home_cross_jab == 0 and home_turning_heel == 2, "Cross jab Light, Turning heel Heavy")
-	check(neutral_counts == [20,13,12], "standing cycles %s" % [neutral_counts])
-	check(Catalog.options("down",0) == ["Floor press","Falling palm","Diving fist"], "distinct Light contacts against a downed opponent")
+	check(neutral_counts == [16,12,12], "standing cycles %s" % [neutral_counts])
+	check(Catalog.options("down",0) == ["Floor press","Falling palm","Flash punch"], "distinct Light contacts against a downed opponent")
 	check(full_singles.is_empty(), "Full has no singles")
 	for group in Catalog.CONTEXT.keys() + Catalog.TECHNIQUES.keys():
 		check(Catalog.options(group, 3).is_empty(), "no fourth pool for "+group)
 	for level in 3:
-		check(names.values().count(level) == [30,22,21][level] and sources.values().count(level) == [26,19,20][level], "name and source allocation %d" % level)
+		check(names.values().count(level) == [25,21,20][level] and sources.values().count(level) == [21,18,19][level], "name and source allocation %d" % level)
 
 func _motion_cycle() -> void:
 	var selector := Rotation.new(7)
@@ -1039,28 +1042,28 @@ func _motion_cycle() -> void:
 			obstacle.free()
 			await physics_frame
 	check(starts == ["Cross jab", "Floor press", "Silk hook", "Body one-two"], "physical cycle %s" % [starts])
-	# Quick lead is closer, but starts on the wrong planted foot. Between
-	# compatible plants, Body one-two is a closer join than Snap kick.
+	# Long cross is closer, but starts on the wrong planted foot. Between
+	# compatible plants, Snap kick is a closer join than High snap.
 	var striker: Striker = arena.body.hero
-	var previous := Catalog.profile(striker, "Straight", false)
+	var previous := Catalog.profile(striker, "Lead snap", false)
 	var profiles := {}
-	for name in ["Quick lead", "Snap kick", "Body one-two"]:
+	for name in ["Long cross", "High snap", "Snap kick"]:
 		profiles[name] = Catalog.profile(striker, name, false)
 	var matched := Rotation.new(7)
 	matched.match_pose(previous, profiles, Basis.IDENTITY)
-	check(matched.pick("close", 0, profiles.keys(), []) == "Body one-two", "fitted plant then limb distance")
+	check(matched.pick("close", 0, profiles.keys(), []) == "Snap kick", "fitted plant then limb distance")
 	var linked := Rotation.new(7)
-	linked.record_external("Body one-two")
-	linked.record_external("Straight")
+	linked.record_external("Snap kick")
+	linked.record_external("Lead snap")
 	linked.match_pose(previous, profiles, Basis.IDENTITY)
-	check(linked.pick("close", 0, profiles.keys(), []) == "Body one-two", "best fitted transition before recent history from other contexts")
+	check(linked.pick("close", 0, profiles.keys(), []) == "Snap kick", "best fitted transition before recent history from other contexts")
 	arena.body.anchor = {"point": Vector3.UP*4.}
 	striker.web_left = true
 	var free: Dictionary = arena._eligible(["Falling palm","High snap"], "swing", 0)
 	check(free.keys() == ["High snap"], "a held swing wrist stays occupied")
 	var rig := striker.rig
 	rig.set_bone_name(striker.bone("LeftHand"), "Unavailable")
-	check(Catalog.profile(striker, "Straight", true).is_empty(), "missing fitted limb is ineligible")
+	check(Catalog.profile(striker, "Lead snap", true).is_empty(), "missing fitted limb is ineligible")
 	arena.free()
 
 func _pools() -> void:
@@ -1090,7 +1093,7 @@ func _pools() -> void:
 					additions[id] = true
 					check(Moves.impact_time(name) > .035 and Moves.impact_time(name, Moves.hit_count(name)-1) < Moves.TAKES[name][3], name+" contacts in fitted span")
 			var floor_count := 3 if place in Moves.DIRECTIONS.values() or place in Catalog.TECHNIQUES else 1
-			if place in ["close","mid","far"]: floor_count = [20,13,12][level]
+			if place in ["close","mid","far"]: floor_count = [16,12,12][level]
 			check(unique.size() >= floor_count, "%s level %d has %d sources" % [place,level,unique.size()])
 			var rotation := Rotation.new(7)
 			var seen := {}
@@ -1115,8 +1118,8 @@ func _pools() -> void:
 			check(seen.size() == pool.size(), place+" has no starved cuts")
 		print("First repeated source (1-based) ", place, " ", repeats)
 	print("Playable ", playable.size(), " moves, ", sources.size(), " sources, ", additions.size(), " new")
-	check(sources.size()-additions.size() == 48 and playable.size()-additions.size() == 56, "original sources and edits")
-	check(additions.size() == 17 and sources.size() == 65 and Moves.FOLLOW_UPS.size() == 11, "playable expansion")
+	check(sources.size()-additions.size() == 43 and playable.size()-additions.size() == 51, "original sources and edits")
+	check(additions.size() == 15 and sources.size() == 58 and Moves.FOLLOW_UPS.size() == 11, "playable expansion")
 	check(Moves.source_id("Cross") == Moves.source_id("Cross jab"), "one take")
 	var arms := ArmStrikes.new()
 	var bank := Rotation.new(7)

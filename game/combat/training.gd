@@ -384,7 +384,7 @@ func _warm_takes() -> void:
 	# variants still bind on demand to the current suit.
 	var count := 0
 	for take in Moves.TAKES:
-		if Moves.TAKES[take][6] or take in ["Object pull","Object hold","Object throw","Yank","Stance","Hurt 1","Hurt 2","Hurt heavy","Shot","Kip up"]:
+		if Moves.TAKES[take][6] or take in ["Object pull","Object hold","Yank","Stance","Hurt 1","Hurt 2","Hurt heavy","Shot","Kip up"]:
 			if Catalog.home(take) >= 0: Catalog.profile(body.hero, take, false)
 			else: Moves.prepare(body.hero, take, false)
 			count += 1
@@ -1459,8 +1459,8 @@ func _full_opener(group: String, direction: int, explicit: String, reserved: Str
 		# A canceled kit route stays due. Give the retry a different lead
 		# hand motion if another short punch fits the same opening.
 		var just_crossed := not rotation_bank.recent.is_empty() and rotation_bank.recent[-1] == Moves.source_id("Cross")
-		if fitted.has("Straight") and (just_crossed or not fitted.has("Cross")):
-			forced = "Straight"
+		if fitted.has("Lead snap") and (just_crossed or not fitted.has("Cross")):
+			forced = "Lead snap"
 		elif fitted.has("Cross"):
 			forced = "Cross"
 		else:
@@ -1721,7 +1721,7 @@ func _continue_sequence() -> void:
 	if next in ArmStrikes.PATTERNS:
 		var harness = body.get("harness")
 		if tether or not ArmStrikes.eligible(here,2,delta.slide(Vector3.UP).length(),harness != null and harness.strike_ready(),body.grounded):
-			next = "Power hook"
+			next = "Haymaker"
 			sequence.current = next
 	if next not in ArmStrikes.PATTERNS and not transfer:
 		var previous_level := level
