@@ -29,7 +29,11 @@ Hold W or press a direction within 250 ms before R. W requests a ground launcher
 
 ## Web shots and grapples
 
-**Throw a prop.** Look for the aqua **F** above a rock, crate or exposed rifle within 12 m. Tap **F** once to pull, catch and throw. Keep the opponent you want to hit near the reticle. The throw leads visible enemies within 24 m. Cover or a late dodge can still stop the hit.
+**Airborne F.** Jump near a crate or rock and tap **F** once. Aim at the enemy. Two webs grab nearby debris automatically, even behind you, and throw it overhead. Both wrists need a clear path within 12 m. You get one lift per jump.
+
+**Jump attacks.** Release movement and tap **R** as you rise for a snap kick, or use Medium for a double kick. Near the apex, face a grounded enemy and release **R** for a four-hit web dive. Heavy or Full selects the longer windup. See [all reviewed moves](tasks/gwen-review.md).
+
+**Quick throw.** Look for the aqua **F** above a rock, crate or exposed rifle within 12 m. Tap **F** once to pull, catch and throw. Keep the opponent you want to hit near the reticle. The throw leads visible enemies within 24 m. Cover or a late dodge can still stop the hit.
 
 Aim until the dot turns aqua. Tap T for a web shot up to 46 m. Within 3 m a tap pushes a light target roughly a metre. A heavy moves less. A gold WEBBED mark adds 18 to the next damaging R or Arm Dash hit before repeat penalties. Automatic R webs leave the manual T cooldown and mark system alone.
 

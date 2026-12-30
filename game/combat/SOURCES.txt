@@ -80,6 +80,20 @@ strikes_extra.res
   inferred from the catalog. Confirm redistribution terms before public release.
   All spans are trimmed, stripped of horizontal movement and retimed in play.
 
+gwen.res
+  Spider-Gwen - Across the Spider-Verse by Kabiidev
+  https://sketchfab.com/3d-models/spider-gwen-across-the-spider-verse-297c91b697f7428ea634ab454a598219
+  CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+  combat-clips/spider-gwen-across-the-spider-verse.glb matches the reviewed
+  Sketchfab GLB. SHA-256 for both files
+  e307bfb2fc46834b34606a2d0272acdd33285205875d83aa6d2d0475bf0f385e
+  tools/combat/bake_gwen.gd maps the review IDs to the original takes and
+  SMV2 Motion Studio IDs. The 18 full-length clips retain the shared combat
+  exporter's rotations at 30 Hz. G13 and G14 have identical motion with
+  separate source names. Horizontal travel is removed and hip height is
+  fitted to the striker rig for roof clearance and short airborne contacts.
+  Camera variants G20, G22 and G24 contain only the actor's motion.
+
 arm_strikes.res
   Original Raise, Control, Arm cross and Arm smash tracks fitted to the
   equipped project rigs. SMV2 Motion Studio Guard (3.0 s) and Reach (1.5 s)

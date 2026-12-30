@@ -27,7 +27,7 @@ func run():
 
 # The Motion Studio baker uses the same skin bind transforms as the original
 # hero banks, directly from the source models in combat-clips.
-func export_glbs(folder: String, lib: AnimationLibrary, out: Dictionary, models := {}):
+func export_glbs(folder: String, lib: AnimationLibrary, out: Dictionary, models := {}, include_cameras := false):
 	for path in DirAccess.get_files_at(folder):
 		if not models.is_empty() and not models.has(path): continue
 		var pack={"spider-gwen-across-the-spider-verse.glb":"gwen","spider-man-homemade-suit-homecoming.glb":"homemade","spider-man-pavitr-prabhakar.glb":"pavitr","the-spot-across-the-spider-verse.glb":"spot"}[path]
@@ -66,7 +66,7 @@ func export_glbs(folder: String, lib: AnimationLibrary, out: Dictionary, models 
 			var nm=full.trim_suffix("|Base Layer").split("|")[-1]
 			for cut in ["_S03_","_S04_","sv_spot01_","Pavitr_"]:
 				if cut in nm:nm=nm.split(cut)[-1]
-			if nm.ends_with("cam") or "cam0" in nm or nm=="collection":continue
+			if nm=="collection" or (not include_cameras and (nm.ends_with("cam") or "cam0" in nm)):continue
 			var src=player.get_animation(full)
 			if src.length<.05:continue
 			var n=maxi(2,roundi(src.length*30.)+1)

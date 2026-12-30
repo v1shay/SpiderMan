@@ -943,7 +943,7 @@ func _tier_ownership() -> void:
 	var multi := 0
 	var overlap := {}
 	for move in Moves.TAKES:
-		if not Moves.TAKES[move][6] or move == "Twip" or move in ArmStrikes.PATTERNS or move in Moves.SPECIAL_ATTACKS: continue
+		if not Moves.TAKES[move][6] or move == "Twip" or move in ArmStrikes.PATTERNS or move in Moves.SPECIAL_ATTACKS or move in Moves.REVIEW_ACTIONS: continue
 		var level := Catalog.home(move)
 		check(level in [0,1,2], move+" has a standalone home")
 		var source := Moves.source_id(move)
@@ -963,7 +963,7 @@ func _tier_ownership() -> void:
 			if sources[source] != level: overlap[source] = true
 	var home_cross_jab := Catalog.home("Cross jab")
 	var home_turning_heel := Catalog.home("Turning heel")
-	check(names.size() == 66 and sources.size() == 58 and multi == 11, "ordinary inventory")
+	check(names.size() == 65 and sources.size() == 57 and multi == 11, "ordinary inventory")
 	for id in ["N3984","N3988","N3989","N3926","N6241","N3886","N6251"]:
 		check(not Moves.STUDIO.has_animation(id) and not sources.has(id), "retired Studio take "+id)
 	for id in ["homemade_skill03_04","scissor_kick_72b7b7f3","goalkeeper_drop_kick_df1bb868","Kicking","spot_skill03_03","gwen_skill05_01"]:
@@ -976,13 +976,13 @@ func _tier_ownership() -> void:
 		check(take.slice(0,3) != ["gwen_skill03_02",19,50], "retired wheel pair edit")
 	check(overlap.is_empty(), "%d sources overlap standalone tiers" % overlap.size())
 	check(home_cross_jab == 0 and home_turning_heel == 2, "Cross jab Light, Turning heel Heavy")
-	check(neutral_counts == [16,12,12], "standing cycles %s" % [neutral_counts])
-	check(Catalog.options("down",0) == ["Floor press","Falling palm","Flash punch"], "distinct Light contacts against a downed opponent")
+	check(neutral_counts == [15,13,13], "standing cycles %s" % [neutral_counts])
+	check(Catalog.options("down",0) == ["Floor press","Falling palm"], "distinct Light contacts against a downed opponent")
 	check(full_singles.is_empty(), "Full has no singles")
 	for group in Catalog.CONTEXT.keys() + Catalog.TECHNIQUES.keys():
 		check(Catalog.options(group, 3).is_empty(), "no fourth pool for "+group)
 	for level in 3:
-		check(names.values().count(level) == [25,21,20][level] and sources.values().count(level) == [21,18,19][level], "name and source allocation %d" % level)
+		check(names.values().count(level) == [23,22,20][level] and sources.values().count(level) == [19,19,19][level], "name and source allocation %d" % level)
 
 func _motion_cycle() -> void:
 	var selector := Rotation.new(7)
@@ -1093,7 +1093,7 @@ func _pools() -> void:
 					additions[id] = true
 					check(Moves.impact_time(name) > .035 and Moves.impact_time(name, Moves.hit_count(name)-1) < Moves.TAKES[name][3], name+" contacts in fitted span")
 			var floor_count := 3 if place in Moves.DIRECTIONS.values() or place in Catalog.TECHNIQUES else 1
-			if place in ["close","mid","far"]: floor_count = [16,12,12][level]
+			if place in ["close","mid","far"]: floor_count = [15,13,13][level]
 			check(unique.size() >= floor_count, "%s level %d has %d sources" % [place,level,unique.size()])
 			var rotation := Rotation.new(7)
 			var seen := {}
@@ -1118,8 +1118,8 @@ func _pools() -> void:
 			check(seen.size() == pool.size(), place+" has no starved cuts")
 		print("First repeated source (1-based) ", place, " ", repeats)
 	print("Playable ", playable.size(), " moves, ", sources.size(), " sources, ", additions.size(), " new")
-	check(sources.size()-additions.size() == 43 and playable.size()-additions.size() == 51, "original sources and edits")
-	check(additions.size() == 15 and sources.size() == 58 and Moves.FOLLOW_UPS.size() == 11, "playable expansion")
+	check(sources.size()-additions.size() == 42 and playable.size()-additions.size() == 50, "original sources and edits")
+	check(additions.size() == 15 and sources.size() == 57 and Moves.FOLLOW_UPS.size() == 17, "playable expansion")
 	check(Moves.source_id("Cross") == Moves.source_id("Cross jab"), "one take")
 	var arms := ArmStrikes.new()
 	var bank := Rotation.new(7)
@@ -1130,7 +1130,7 @@ func _pools() -> void:
 			playable[special] = true
 	for name in Moves.TAKES:
 		if Moves.TAKES[name][6] and name != "Twip":
-			check(playable.has(name) or (name in Moves.SPECIAL_ATTACKS and Moves.SPECIAL.has_animation(name)), name+" can be selected in play")
+			check(playable.has(name) or (name in Moves.REVIEW_ACTIONS and Moves.GWEN.has_animation(Moves.TAKES[name][0])) or (name in Moves.SPECIAL_ATTACKS and Moves.SPECIAL.has_animation(name)), name+" can be selected in play")
 	for name in Moves.FOLLOW_UPS:
 		var count := Moves.hit_count(name)
 		check(absf(Moves.beat_power(name, 32)*count-40.) <= count*.5, name+" shares one damage budget")

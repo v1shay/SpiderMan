@@ -1,13 +1,16 @@
 extends RefCounted
-## One F acquires the highlighted object. The Wield take owns the hand
-## until recovery ends, independently of the projectile's swept flight.
+## One F acquires a real prop. Wield and the two-handed airborne heave
+## keep their recovery independently of the projectile's swept flight.
 const Wield = preload("res://combat/wield.gd")
+const Moves = preload("res://combat/moves.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
 const Roof = preload("res://combat/training_roof.gd")
 const MeleeWeb = preload("res://combat/melee_web.gd")
 const REACH := 12.
 const INSPECT := 8
 const GRAVITY := Vector3.DOWN*17.
+const HEAVE := -1 # Outside Wield's handed rotation.
+const HEAVE_MOVE := "Web heave"
 enum Phase { IDLE, CAST, REEL, WINDUP, FLIGHT, FOLLOW }
 
 class Item:
@@ -53,6 +56,10 @@ var _sweep := PhysicsShapeQueryParameters3D.new()
 var _samples := PackedVector3Array()
 var _suit := -1
 var _reach := 0.
+var heave_only := false
+var _heaving := false
+var _heave_spent := false
+var _spread := Vector3.ZERO
 
 func setup(owner) -> void:
 	arena = owner
@@ -170,12 +177,18 @@ func _clear_pose() -> void:
 		_posing = false
 		arena.object_pose("")
 
+func _clear_lines() -> void:
+	arena.strand.clear_visual()
+	if _heaving:
+		arena._auto_strand(0).clear_visual()
+		arena.body.combat_float = 0.
+
 func cancel() -> void:
 	_hover = null
 	_displayed = null
 	_glow.hide()
 	if phase == Phase.IDLE: return
-	if phase in [Phase.CAST,Phase.REEL,Phase.WINDUP]: arena.strand.clear_visual()
+	if phase in [Phase.CAST,Phase.REEL,Phase.WINDUP]: _clear_lines()
 	if phase in [Phase.REEL,Phase.WINDUP,Phase.FLIGHT]: _restore()
 	phase = Phase.IDLE
 	_item = null
@@ -275,7 +288,7 @@ func _visible_point(eye: Vector3, to: Vector3, item: Item) -> bool:
 		if not who.dead and Hitbox.sweep(who.rig,eye,to,.005) >= 0: return false
 	return true
 
-func _linked(item: Item, hand := left) -> bool:
+func _linked(item: Item, hand := left, paired := false) -> bool:
 	if not _visible(item): return false
 	if not item.body:
 		if not is_instance_valid(item.gunner) or item.gunner not in arena.targets or item.gunner.dead \
@@ -284,7 +297,16 @@ func _linked(item: Item, hand := left) -> bool:
 	elif item not in loose:
 		var current := _prop(item.body)
 		if not current or current.mesh != item.mesh or current.kind != item.kind: return false
-	if not MeleeWeb._available(arena,hand): return false
+	if paired:
+		# The fitted crouch takes both hands below the standing wrist
+		# cutoff. Check actual ownership, reach and cover for each line.
+		if not arena.body.anchor.is_empty() or arena.body.hero.bone("LeftHand") < 0 \
+				or arena.body.hero.bone("RightHand") < 0: return false
+		var other := _wrist(not hand)
+		if other.distance_squared_to(item.center()) > REACH*REACH: return false
+		var obstruction := _ray_end(other,item.center()-other,1.)
+		if obstruction and obstruction.collider != item.body: return false
+	elif not MeleeWeb._available(arena,hand): return false
 	var wrist := _wrist(hand)
 	var delta := item.center()-wrist
 	if delta.length_squared() > REACH*REACH: return false
@@ -319,6 +341,7 @@ func refresh_choice() -> void:
 	_hover = null
 	if phase != Phase.IDLE or not _ready() or not Wield.count(): return
 	var airborne: bool = not arena.body.grounded
+	if heave_only and (not airborne or _heave_spent): return
 	var first := Wield.ground_count() if airborne else 0
 	var count := Wield.count()-first if airborne else Wield.ground_count()
 	if not count: return
@@ -328,6 +351,17 @@ func refresh_choice() -> void:
 		if not _visible(item) or seen.has(item.mesh): continue
 		seen[item.mesh] = true
 		var score := _screen_distance(item.center())
+		if airborne and not _heave_spent and item.kind in ["Crate","Rock"] and arena.body.anchor.is_empty():
+			# Air F prioritizes debris even when aiming at an armed enemy.
+			# Score the load separately from the eventual assisted throw.
+			score = -1. + minf(score,.65)*.24 + .1*item.center().distance_to(arena.body.global_position)/REACH
+			if previous and previous.mesh == item.mesh: score -= .015
+			if score < best and _linked(item,false,true):
+				best = score
+				_hover = item
+				_choice = HEAVE
+			continue
+		if heave_only: continue
 		if previous and previous.mesh == item.mesh: score -= .04
 		if score >= best or not _exposed(item): continue
 		var hands := 0
@@ -356,6 +390,10 @@ func badge_position() -> Vector3:
 
 func quick_throw() -> bool:
 	if phase != Phase.IDLE: return true
+	# A jump can precede the first airborne physics selection or draw.
+	if not arena.body.grounded and (not _displayed or (_displayed_choice != HEAVE and not Wield.is_airborne(_displayed_choice))):
+		_displayed = null
+		refresh_choice()
 	# Physics may have chosen a new candidate since the last rendered
 	# frame. The displayed mesh and wrist still own this press.
 	var candidate := _displayed if _displayed else _hover
@@ -364,21 +402,33 @@ func quick_throw() -> bool:
 	_displayed = null
 	_hover = null
 	_glow.hide()
-	var airborne := Wield.is_airborne(index)
-	left = Wield.is_left(index)
-	if not _ready() or airborne == arena.body.grounded or not _linked(candidate) \
-			or not is_finite(_screen_distance(candidate.center())) or not _exposed(candidate):
-		return true
+	_heaving = index == HEAVE
+	var airborne := _heaving or Wield.is_airborne(index)
+	left = not _heaving and Wield.is_left(index)
+	if not _ready() or airborne == arena.body.grounded or not _linked(candidate,left,_heaving): return true
+	if not _heaving and (not is_finite(_screen_distance(candidate.center())) or not _exposed(candidate)): return true
 	var heading: Vector3 = (-arena.body.camera.global_basis.z).slide(Vector3.UP).normalized()
 	if heading.is_zero_approx(): heading = arena.body.facing
-	_take = Wield.play(arena.body.hero,index,heading)
-	if _take.is_empty(): return true
-	_next[int(airborne)] = index+1-(Wield.ground_count() if airborne else 0)
+	if _heaving:
+		Moves.play(arena.body.hero,HEAVE_MOVE,false,heading)
+		_take = {"name":HEAVE_MOVE,"catch":36./30.,"release":Moves.impact_time(HEAVE_MOVE),"end":Moves.TAKES[HEAVE_MOVE][3]}
+		# One bounded arc per jump. Traversal integrates gravity and
+		# collisions throughout, including the descent after frame 48.
+		_heave_spent = true
+		arena.body.combat_float = _take.release
+		arena.body.velocity.y = 8.3
+		var side := Vector3.UP.cross(heading)
+		_spread = side*minf(candidate.size().x,candidate.size().z)*.28
+		_reach = 4./30.
+	else:
+		_take = Wield.play(arena.body.hero,index,heading)
+		if _take.is_empty(): return true
+		_next[int(airborne)] = index+1-(Wield.ground_count() if airborne else 0)
+		_reach = minf(_take.catch*.45,_wrist().distance_to(candidate.center())/arena.WEB_SPEED)
 	_item = candidate
 	_suit = arena.body.hero.index
 	phase = Phase.CAST
 	_age = 0.
-	_reach = minf(_take.catch*.45,_wrist().distance_to(_item.center())/arena.WEB_SPEED)
 	_posing = true
 	arena.object_pose(_take.name)
 	draw()
@@ -480,9 +530,34 @@ func assisted_aim(origin: Vector3, speed: float) -> Vector3:
 		point = core+lead.limit_length(2.5)
 	return point
 
+func _heave_step() -> void:
+	var body = arena.body
+	var forward: Vector3 = body.hero.training_heading
+	var side := Vector3.UP.cross(forward)
+	var shoulder: Vector3 = body.global_position+side*1.5-forward*.75+Vector3.UP*.9
+	var from := _item.center()
+	var end: Vector3
+	if _age < _take.catch:
+		# Take up slack on the crouch, then haul the object outside
+		# the turning body. Never snap it into a one-handed grip.
+		var start := _item.home*_item.mesh.get_aabb().get_center()
+		end = start.lerp(shoulder,smoothstep(10./30.,_take.catch,_age))
+	else:
+		phase = Phase.WINDUP
+		var t := clampf(inverse_lerp(_take.catch,_take.release,_age),0.,1.)
+		end = shoulder.bezier_interpolate(shoulder+Vector3.UP*2.,
+			body.global_position+Vector3.UP*3.2-forward*1.25,
+			body.global_position+Vector3.UP*2.15+forward*.95,t)
+	if body.grounded or not body.anchor.is_empty() or arena._ray(_wrist(false),end-_spread) \
+			or arena._ray(_wrist(true),end+_spread) or _blocked(from,end) < 1.:
+		cancel()
+		return
+	_item.mesh.global_position += end-from
+	if _age+1e-6 >= _take.release: _throw()
+
 func _throw() -> void:
-	arena.strand.clear_visual()
-	var speed := 21. if _item.kind in ["Crate","Planter"] else 29.
+	_clear_lines()
+	var speed := 21. if _heaving or _item.kind in ["Crate","Planter"] else 29.
 	_aim = assisted_aim(_item.center(),speed)
 	var delta := _aim-_item.center()
 	var travel := clampf(delta.length()/speed,.025,1.65)
@@ -525,11 +600,12 @@ func _flight(dt: float) -> void:
 			zone = Hitbox.PARTS[part][3]
 	if victim:
 		var power := 12. if bulky else (7. if _item.kind == "Rifle" else 9.)
+		if _heaving: power = Moves.TAKES[HEAVE_MOVE][6]*.5
 		var impulse := _velocity.normalized()*power+Vector3.UP*(power*.24)
 		_finish_at(from.lerp(end,best))
 		arena.object_impact(victim,at,impulse,roundi(power*2.),zone)
 	elif limit < 1.: _finish_at(end)
-	elif _age > 2.25 or end.y < arena.SITE.y-5.: cancel()
+	elif _age > 2.25+(_take.release if _heaving else 0.) or end.y < arena.SITE.y-5.: cancel()
 	else: _item.mesh.global_position += end-from
 
 func _land(at: Vector3) -> bool:
@@ -551,6 +627,7 @@ func _finish_at(at: Vector3) -> void:
 
 func step(dt: float) -> void:
 	if dt <= 0.: return
+	if arena.body.grounded: _heave_spent = false
 	_step_seconds = dt
 	for i in range(loose.size()-1,-1,-1):
 		var entry := loose[i]
@@ -571,12 +648,15 @@ func step(dt: float) -> void:
 		if not _posing: phase = Phase.IDLE
 		return
 	if phase == Phase.CAST:
-		if not _linked(_item):
+		if not _linked(_item,left,_heaving):
 			cancel()
 			return
 		if _age < _reach: return
 		_catch()
 	if phase in [Phase.REEL,Phase.WINDUP]:
+		if _heaving:
+			_heave_step()
+			return
 		var from := _item.center()
 		var grip := _wrist()
 		var end := from.lerp(grip,dt/maxf(dt,_take.catch-_age+dt))
@@ -598,11 +678,19 @@ func draw() -> void:
 	if _glow.visible:
 		_glow.mesh = _hover.mesh.mesh
 		_glow.global_transform = _hover.mesh.global_transform
-	if phase in [Phase.CAST,Phase.REEL] and is_instance_valid(_item.mesh):
-		var wrist: Vector3 = arena.body.hero.wrist_position(left)
+	if phase in [Phase.CAST,Phase.REEL] or (_heaving and phase == Phase.WINDUP):
+		if not is_instance_valid(_item.mesh): return
 		var tip := _item.center()
-		if phase == Phase.CAST: tip = wrist.lerp(tip,clampf(_age/maxf(_reach,.001),.02,1.))
-		arena.strand.prepare_surface(wrist,tip)
+		if _heaving:
+			_draw_line(arena._auto_strand(0),true,tip+_spread)
+			tip -= _spread
+		_draw_line(arena.strand,left,tip)
+
+func _draw_line(strand, hand: bool, tip: Vector3) -> void:
+	var wrist: Vector3 = arena.body.hero.wrist_position(hand)
+	if phase == Phase.CAST: tip = wrist.lerp(tip,clampf(_age/maxf(_reach,.001),.02,1.))
+	strand.prepare_surface(wrist,tip)
 
 func prompt() -> String:
-	return "F  Throw" if chosen_mesh() else ""
+	if not chosen_mesh(): return ""
+	return "F  Web heave" if _choice == HEAVE else "F  Throw"

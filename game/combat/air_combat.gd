@@ -48,7 +48,7 @@ static func approach_move(route: String, height: float) -> String:
 	if route in ["air_slam","air_switch"]: return "Intercept"
 	return "Swinging fist" if height > 1.5 else "Spring kick"
 
-const WEB_ROUTES := ["air_switch","air_reel","air_slam"]
+const WEB_ROUTES := ["air_switch","air_reel","air_slam","web_dive"]
 var closing := false
 var bounce_used := false
 var falling: Node
@@ -137,6 +137,28 @@ func switch_target(arena: Node) -> Node:
 			selected = who
 	return selected
 
+# A free jump can address a standing opponent below the normal melee cone.
+# Keep directed attacks, launch pursuit, manual tethers and swings independent.
+func descent_target(arena: Node) -> Node:
+	var body = arena.body
+	if body.grounded or partner or not body.anchor.is_empty() or arena.queued_direction: return null
+	if body.velocity.y > 1.: return null
+	var best := INF
+	var result: Node
+	for who in arena.targets:
+		if who.dead or who.downed() or who.pulled or who.gripping or who.bound > 0.: continue
+		var delta: Vector3 = who.global_position-body.global_position
+		if delta.y > -.85 or delta.length_squared() > 121.: continue
+		var flat := delta.slide(Vector3.UP)
+		var facing := flat.normalized().dot(arena.queued_aim)
+		if facing < .55 and flat.length() > .65: continue
+		var score := flat.length()-facing*3.-(2. if who == arena.focus else 0.)
+		if score >= best or not arena._clear_to(who): continue
+		if not arena._ray(who.global_position+Vector3.UP*.3,who.global_position-Vector3.UP*.5): continue
+		best = score
+		result = who
+	return result
+
 func air_route(who: Node, body: Node, direction_key: int, tier: int) -> String:
 	if tier or not chasing(who,body): return ""
 	if direction_key == KEY_S: return "air_slam"
@@ -156,6 +178,18 @@ func close_gap(arena: Node, dt: float) -> bool:
 	var flat := delta.slide(Vector3.UP)
 	if switching and body.grounded and delta.y > .65:
 		if not body.combat_follow(who.global_position): return false
+	if arena.place == "web_dive":
+		# Approach on the real attached line. Arrive just before the strike.
+		# Stop above the deck and let traversal resolve the landing.
+		var gap := flat.normalized()*maxf(0.,flat.length()-.89)
+		gap.y = minf(0.,delta.y+.12)
+		var left: float = maxf(dt,arena.impact-arena.age-.10)
+		var step: Vector3 = (gap*dt/left).limit_length(arena.REEL_SPEED*dt)
+		body.velocity = Vector3.ZERO
+		if body.move_and_collide(step): return false
+		arena._face(who)
+		closing = (gap-step).length() > .04 or arena.age < arena.impact-.11
+		return true
 	var travel := flat.normalized()*maxf(0.,flat.length()-1.06)
 	if switching:
 		travel.y = delta.y+.09

@@ -5,7 +5,7 @@ const PRESSURE := [12,18,28,28]
 const MOVES := {
 	"Wall restraint":"Drive", "Disarm":"Reel catch",
 	"Collision":"Swing kick", "Reversal":"Turning palm", "Guard break":"Body one-two",
-	"Takedown":"Haymaker",
+	"Takedown":"Inverted finish",
 }
 var arena
 var focus := 0
@@ -124,12 +124,12 @@ func contact(who: Node, part: int, at: Vector3) -> void:
 	if kind == "Disarm" and not who.armed: return
 	if kind == "Collision" and (not is_instance_valid(second) or second.dead or
 			second.global_position.distance_to(who.global_position) > 2.5 or not arena.squad.sight(who.chest(),second.chest())): return
-	if who.heavy and arena.beat == 0:
+	if (who.heavy or arena.move == "Inverted finish") and arena.beat == 0:
 		who.hit(0,Vector3.ZERO,"light",part,arena.move,arena.beat,arena.mirrored,at)
 		first_hit = true
 		arena._impact(who,at,.045,.65)
 		return
-	if who.heavy and not first_hit: return
+	if (who.heavy or arena.move == "Inverted finish") and not first_hit: return
 	var push: Vector3 = arena.forward*5.
 	match kind:
 		"Wall restraint": push = arena.forward*11.

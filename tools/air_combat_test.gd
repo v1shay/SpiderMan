@@ -18,13 +18,15 @@ func _fitted_contacts() -> void:
 		roof.mirrored = mirror
 		var attacks := []
 		for name in Moves.TAKES:
-			if Catalog.home(name) >= 0 or name in Moves.SPECIAL_ATTACKS: attacks.append(name)
+			if Catalog.home(name) >= 0 or name in Moves.SPECIAL_ATTACKS or name in Moves.REVIEW_ACTIONS: attacks.append(name)
 		var eligible: Dictionary = roof._eligible(attacks,"swing",0)
 		check(eligible.size() == Catalog.AIRBORNE.size(),"only audited cuts in air")
 		for name in Catalog.AIRBORNE:
 			check(eligible.has(name),name+" available in air")
 			var clip := hero.prepared.get_animation(Moves.prepare(hero,name,mirror))
-			for beat in Moves.hit_count(name):
+			# Both web descents land before beat two. Ground contacts are
+			# checked against the deck by gwen_actions_test.
+			for beat in (1 if name in ["Web descent","Silk spiral"] else Moves.hit_count(name)):
 				var pose := Moves.sample(hero,clip,Catalog.LIMBS,Moves.impact_time(name,beat))
 				for limb in Catalog.LIMBS:
 					check(pose[limb].origin.y > .24,name+" clears support at impact "+limb)

@@ -18,7 +18,7 @@
       "last": 9,
       "seconds": 0.32,
       "beats": [[5, "LeftFoot"]],
-      "groups": [["ground", 0], ["up", 0], ["below", 0], ["swing", 0], ["juggle", 0]],
+      "groups": [["up", 0], ["below", 0], ["swing", 0], ["juggle", 0]],
       "damage": 17,
       "finish": "light"
     },
@@ -72,7 +72,7 @@
       "last": 42,
       "seconds": 0.36,
       "beats": [[38, "RightHand"]],
-      "groups": [["ground", 1], ["side", 1], ["hook", 1], ["pull", 0], ["zip", 0], ["behind", 0]],
+      "groups": [["ground", 2], ["side", 2], ["hook", 2], ["pull", 2], ["zip", 0], ["behind", 2]],
       "damage": 21,
       "finish": "heavy"
     },
@@ -90,7 +90,7 @@
       "last": 36,
       "seconds": 0.39,
       "beats": [[29, "LeftHand"]],
-      "groups": [["above", 0], ["swing", 0], ["catch", 0], ["back", 0], ["behind", 0]],
+      "groups": [["ground", 0], ["above", 0], ["swing", 0], ["catch", 0], ["back", 0], ["behind", 0]],
       "damage": 19,
       "finish": "light"
     },

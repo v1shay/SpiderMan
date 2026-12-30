@@ -10,6 +10,10 @@ const INCOMING := {
 	"Jab":"jab", "Gut hook":"gut", "Elbow":"elbow", "Headbutt":"butt", "Bullet":"shot",
 }
 const OUTGOING := {
+	"Jump snap":["heel"], "Air scissors":["jab","heel"], "Inverted finish":["jab","smash"],
+	"Wheel rush":["smash","elbow","knee","heel","boot"], "Web heave":["catch"],
+	"Vault kick":["knee","boot"], "Web descent":["smash","hook","boot","heel"],
+	"Silk spiral":["boot","heel","heel","boot"],
 	"Cross":["cross"], "Jab":["jab"], "Drive":["cross"], "Haymaker":["hook"],
 	"Hook":["hook"], "Body hook":["gut"], "Uppercut":["rise"], "Rising kick":["rise"],
 	"Rising blow":["rise"], "Flip kick":["heel"], "Push kick":["boot"], "Palm slam":["smash"],
@@ -24,7 +28,7 @@ const OUTGOING := {
 	"Outside crescent":["heel"], "Turning crescent":["heel"], "Triple wheel":["heel","knee","heel"],
 	"Body one-two":["gut","cross"],
 	"Lead snap":["jab"], "Gut hook":["gut"], "Power roundhouse":["heel"],
-	"Flash punch":["jab"], "Split kicks":["boot","heel"],
+	"Split kicks":["boot","heel"],
 	"Kick and palm":["boot","cross"], "Cross jab":["cross","jab"], "Drive hook":["cross","hook"],
 	"Double hook":["hook","gut"], "High snap":["heel"],
 	"Inverted pair":["jab","rise"], "Rolling chop":["smash","elbow"],

@@ -29,6 +29,7 @@ var _length := 0.
 var _intro := false
 var _hits := 0
 var _silk: Node
+var _second: Node
 var _struck := {}
 var _last_wrist := Vector3.ZERO
 var _last_end := Vector3.ZERO
@@ -36,6 +37,8 @@ var impulse := Vector3.ZERO
 
 func clear(reset_link := false) -> void:
 	if is_instance_valid(_silk): _silk.clear_visual()
+	if is_instance_valid(_second): _second.clear_visual()
+	_second = null
 	if is_instance_valid(_who) and attached and _who.hits == _hits:
 		_who.gripping = false
 		_who.clock = minf(_who.clock,.15)
@@ -59,7 +62,7 @@ func rear_target(arena: Node) -> Node:
 	if behind.position.distance_to(arena.body.position) > 2.65 or not arena._clear_to(behind): return null
 	return behind
 
-func select(arena: Node, who: Node) -> String:
+func select(arena: Node, who: Node, heave := false) -> String:
 	var rear := rear_target(arena) == who
 	behind = null
 	if not who or who.dead or who.bound > 0. or who.pulled or who.downed() or who.gripping: return ""
@@ -77,7 +80,8 @@ func select(arena: Node, who: Node) -> String:
 			break
 	# Use every safe linked opening. Save the outside path for a heavy
 	# opponent so a light can always lead into a rear shoulder pull.
-	if who.heavy: kind = OUTSIDE
+	if heave: kind = SHOULDER
+	elif who.heavy: kind = OUTSIDE
 	elif rear: kind = SHOULDER
 	elif crowd: kind = CIRCLE
 	else: kind = PASS
@@ -92,6 +96,7 @@ func select(arena: Node, who: Node) -> String:
 	_hits = who.hits
 	_clock = 0.
 	_intro = true
+	if heave: return "Web heave"
 	return "Reel catch" if throwing else ("Intercept" if kind == OUTSIDE else "Turning palm")
 
 func _point(t: float) -> Vector3:
@@ -132,7 +137,10 @@ func start() -> void:
 	_arena.approach = Vector3.ZERO
 	# Use the suit's existing running slide. Some compact rigs only supply
 	# the fitted evasive roll, which has its own complete contact span.
-	if kind == PASS and hero.has_method("prepare_motion") and hero.prepare_motion("duck_slide"):
+	if _arena.move == "Web heave":
+		_second = _arena._auto_strand(1)
+		hero.player.speed_scale = 1.
+	elif kind == PASS and hero.has_method("prepare_motion") and hero.prepare_motion("duck_slide"):
 		hero.training_heading = _heading
 		hero.current = "duck_slide"
 		hero.current_venom = ""
@@ -227,7 +235,7 @@ func step(dt: float) -> bool:
 		return true
 	var release := _length-.10
 	if kind == CIRCLE: release = _length*.85
-	if kind == SHOULDER: release = _length*.78
+	if kind == SHOULDER: release = _length*(48./72. if _second else .78)
 	_arena.body.hero.player.advance(dt)
 	_clock += dt
 	_arena._brake(dt)
@@ -235,9 +243,9 @@ func step(dt: float) -> bool:
 	if not attached and not _catch():
 		_arena.interrupt_sequence("missed web")
 		return true
-	var t := smoothstep(TAUT,release,_clock)
+	var t := smoothstep(.82 if _second else TAUT,release,_clock)
 	if _who.gripping: _who.actor.advance(dt)
-	if not _travel(t) or _arena._ray(_arena._joint("LeftHand"),_who.chest()):
+	if not _travel(t) or _arena._ray(_arena._joint("LeftHand"),_who.chest()) or (_second and _arena._ray(_arena._joint("RightHand"),_who.chest())):
 		_arena.interrupt_sequence("blocked web")
 		return true
 	if throwing and _clock >= release:
@@ -265,18 +273,23 @@ func contact(who: Node) -> void:
 		_expires = _arena.combat_time+1.15
 	attached = false
 	if _silk: _silk.clear_visual()
+	if _second: _second.clear_visual()
 
 func draw() -> void:
 	if not _silk or not is_instance_valid(_who) or not _intro and not attached: return
-	var wrist: Vector3 = _arena.body.hero.wrist_position(true)
+	_draw_line(_silk,true)
+	if _second: _draw_line(_second,false)
+
+func _draw_line(silk: Node,left: bool) -> void:
+	var wrist: Vector3 = _arena.body.hero.wrist_position(left)
 	var end: Vector3 = _who.chest()
 	var tip := wrist.lerp(end,smoothstep(0.,.08,_clock))
 	var slack := (1.-smoothstep(.06,TAUT,_clock))*minf(.44,wrist.distance_to(tip)*.35)
 	if slack <= .001:
-		_silk.prepare_surface(wrist,tip)
+		silk.prepare_surface(wrist,tip)
 		return
 	var points := PackedVector3Array()
-	for i in _silk.PARTICLE_COUNT:
-		var t: float = i/float(_silk.PARTICLE_COUNT-1)
+	for i in silk.PARTICLE_COUNT:
+		var t: float = i/float(silk.PARTICLE_COUNT-1)
 		points.append(wrist.lerp(tip,t)+Vector3.DOWN*slack*4.*t*(1.-t))
-	_silk.draw_curve(points)
+	silk.draw_curve(points)

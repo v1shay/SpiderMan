@@ -694,11 +694,11 @@ func _earned_finish() -> void:
 			"jump": roof.interrupt_sequence("jump")
 			"expired": target.broken = .001
 		var peak := 0.
-		for tick in 125:
+		for tick in 245:
 			roof._physics_process(DT)
 			peak = maxf(peak,roof.body.combat_push)
 		if scenario in ["normal","heavy"]:
-			check(target.dead and roof.finish.focus == 30 and target.hits == (2 if scenario == "heavy" else 1),"physical finish and debit "+scenario)
+			check(target.dead and roof.finish.focus == 30 and target.hits == 2,"physical finish and debit "+scenario)
 			check(peak > .14,"camera push "+scenario)
 		else:
 			check(not target.dead and roof.finish.focus == 80 and peak == 0.,"no late finish "+scenario)

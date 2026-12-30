@@ -3,23 +3,22 @@ extends RefCounted
 ## The fitted clip and its measurements live and die with the suit library.
 const Moves = preload("res://combat/moves.gd")
 const STANDING := [
-	["Body one-two", "Cross jab", "Front thrust", "Lead snap", "Snap kick", "High snap",
-		"Long cross", "Rolling chop", "Turning palm", "Inside crescent", "Flash punch", "Gut hook",
+	["Body one-two", "Cross jab", "Front thrust", "Lead snap", "Snap kick", "Falling palm",
+		"Long cross", "Rolling chop", "Hook", "Inside crescent", "Gut hook",
 		"Low jab", "Toe strike", "Outside crescent",
 		"Reel catch"],
-	["Drive hook", "Armada", "Side kick", "Roundhouse", "High hammer", "Split kicks",
+	["Drive hook", "Rising kick", "Armada", "Side kick", "Roundhouse", "High hammer", "Split kicks",
 		"Turning crescent", "Cartwheel kick", "Compass kick", "Heel thrust",
 		"Kick and palm", "Push kick"],
 	["Turning heel", "Triple wheel", "Palm slam", "Overhead heel",
 		"Drop hammer", "Ground hammer", "Reverse compass", "Power roundhouse",
-		"Intercept", "Flying kick", "Descending cross", "Inverted pair"],
+		"Intercept", "Flying kick", "Descending cross", "Inverted pair", "Turning palm"],
 ]
 const ADDITIONAL := [
-	["Cross", "Jab", "Hook", "Body hook", "Double hook", "Uppercut", "Falling palm", "Floor press",
-		"Vaulting fist"],
+	["Cross", "Jab", "High snap", "Body hook", "Double hook", "Uppercut", "Vaulting fist", "Floor press"],
 	["Drive", "Haymaker", "Rising blow", "Flip kick", "Leg sweep", "Plunge", "Spring kick",
 		"Swing kick", "Swinging fist"],
-	["Sweep", "Windmill", "Rising kick", "Leaping uppercut", "Axe kick", "Double palm",
+	["Sweep", "Windmill", "Leaping uppercut", "Axe kick", "Double palm",
 		"Somersault heel", "Dive and kick"],
 ]
 # Offer the short cuts alongside their source in the standing rotation.
@@ -31,7 +30,7 @@ const CONTEXT := {
 	"side": ["Cross jab", "Hook", "Rolling chop", "Roundhouse",
 		"Body hook", "Side kick", "Turning palm", "Cartwheel kick", "Split kicks", "Armada",
 		"Power roundhouse", "Intercept", "Windmill", "Turning heel", "Outside crescent", "Turning crescent"],
-	"above": ["Axe kick", "Falling palm", "Floor press", "Flash punch", "Dive and kick", "Swing kick", "Plunge", "Double palm", "Palm slam",
+	"above": ["Axe kick", "Falling palm", "Floor press", "Dive and kick", "Swing kick", "Plunge", "Double palm", "Palm slam",
 		"Descending cross"],
 	"below": ["Rising blow", "High snap", "Vaulting fist", "Rising kick", "Uppercut", "Spring kick",
 		"Somersault heel", "Leaping uppercut", "Inverted pair"],
@@ -42,7 +41,7 @@ const CONTEXT := {
 	"catch": ["Cross jab", "Jab", "Falling palm", "Reel catch", "Body one-two",
 		"Drive", "Push kick", "Rolling chop", "Plunge", "Drive hook", "Haymaker",
 		"Double palm", "Intercept", "Descending cross", "Side kick"],
-	"down": ["Sweep", "Double palm", "Floor press", "Falling palm", "Flash punch",
+	"down": ["Sweep", "Double palm", "Floor press", "Falling palm",
 		"Leg sweep", "Plunge", "Palm slam"],
 	"pull": ["Cross jab", "Low jab", "Turning palm", "Reel catch", "Body one-two", "Drive",
 		"Body hook", "Rolling chop", "Haymaker", "Kick and palm", "Push kick", "Side kick", "Drive hook", "Heel thrust",
@@ -117,7 +116,8 @@ const LIMBS := ["LeftHand", "RightHand", "LeftFoot", "RightFoot"]
 const STEP := 1./30.
 # Positive list by fitted cut, not source or reaction. The attack must
 # actually leave support at contact, including its non-striking foot.
-const AIRBORNE := ["Spring kick", "Intercept", "Vaulting fist", "Rising blow",
+const AIRBORNE := ["Jump snap", "Air scissors", "Vault kick", "Web descent", "Silk spiral",
+	"Spring kick", "Intercept", "Vaulting fist", "Rising blow",
 	"Flip kick", "Swinging fist", "Web vault"]
 
 static func air_options(group: String, tier: int) -> Array:
@@ -150,7 +150,7 @@ static func _endpoint(hero: Node, clip: Animation, at: float, inward: float) -> 
 		"angular_velocity": facing.signed_angle_to(next, Vector3.UP)/inward}
 
 static func profile(hero: Node, move: String, mirrored: bool) -> Dictionary:
-	if home(move) < 0 and move not in Moves.SPECIAL_ATTACKS: return {}
+	if home(move) < 0 and move not in Moves.SPECIAL_ATTACKS and move not in Moves.REVIEW_ACTIONS: return {}
 	var clip: Animation = hero.prepared.get_animation(Moves.prepare(hero, move, mirrored))
 	if clip.has_meta("strike_profile"): return clip.get_meta("strike_profile")
 	for label in LIMBS + ["Hips", "LeftForeArm", "RightForeArm", "LeftLeg", "RightLeg"]:

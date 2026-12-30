@@ -26,11 +26,13 @@ For a fresh checkout use `git clone --branch final-fighting-system-fully-updated
 
 ### Reproduce a fight
 
+Use the [Gwen playtest checklist](tasks/gwen-playtest.md) for the opt-in `combat=gwen` route. Omit that parameter to test the mixed combat bank.
+
 Follow the aqua **Combat Training** marker after the locker. Press **5** to cycle crew size, **2** to swap weights, **1** to change difficulty and **3** to restart. See the [quick guide](COMBAT-MASTERY.md) for the charge thresholds and [fighting system](FIGHTING-SYSTEM.md) for contact rules.
 
 - On open ground, tap **R** repeatedly without steering. Look for a slide through a light opponent, rear strike and shoulder pull. A heavy stays planted while the player moves around them. Try a neutral 500 ms Full R in a group and watch each linked strike switch to another reachable opponent. With a group, look for a double pull or a circular throw. These moves rotate and require room. Each swept bystander should take damage once. Interrupting a throw must stop its release.
 - Try **W + R** or **W, W + R** at close range. A clean launcher with overhead clearance lifts both fighters. Release W and tap R for aerial follow-ups without Space. Try **S + R** for one bounce. Check a landing after a lethal finisher for a stray buffered attack.
-- Tap **T** to shoot, then tap again to reel. Hold **T** for 220 ms and release to reel into a strike. Press **F** once over a marked prop or rifle to catch and throw it. Double **Space** or hold **Y** for at least 240 ms and release facing an opponent to test rooftop homing. Automatic R webs must leave manual T available. Timed double-tap dodges counter in reach. Finishers trigger automatically on eligible broken opponents with 50 Focus.
+- Tap **T** to shoot, then tap again to reel. Hold **T** for 220 ms and release to reel into a strike. Press **F** once over a marked prop or rifle to catch and throw it. Jump and tap **F** to heave nearby debris. See the [Gwen review](tasks/gwen-review.md) for the new attack routes. Double **Space** or hold **Y** for at least 240 ms and release facing an opponent to test rooftop homing. Automatic R webs must leave manual T available. Timed double-tap dodges counter in reach. Finishers trigger automatically on eligible broken opponents with 50 Focus.
 
 ### Where combat code lives
 
@@ -62,7 +64,7 @@ run_rooftop_checks() {
 }
 run_rooftop_checks combat henchman arm_strike rooftop melee_web roof_vent \
   combat_timing special_moves paired_reaction throwable web_exchange impact \
-  roof_charge body_spacing reel_blend air_combat wield full_crowd
+  roof_charge body_spacing reel_blend air_combat wield full_crowd gwen_actions gwen_context gwen_trial
 ```
 
 For a focused rerun, use the same function with the suite names in the table. Require zero failures and inspect output for script errors even on a successful exit. `--fixed-fps` controls frame timing. Physics-sensitive fixtures also set the physics rate themselves. See [verification results](docs/rooftop-verification.md) for measured outcomes. The recorded fights used native Godot. The next useful check is a full Easy and Hard fight in the browser, including audio balance, camera clearance and sustained frame pacing.

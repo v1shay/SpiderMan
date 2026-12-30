@@ -349,7 +349,7 @@ func step(dt: float) -> void:
 		if _retract <= 0.: clear()
 		return
 	_time += dt
-	if _time > 1.1 or not _valid(_arena,target) or not _arena._clear_to(target):
+	if _time > (2.1 if _arena.place == "web_dive" else 1.1) or not _valid(_arena,target) or not _arena._clear_to(target):
 		clear()
 		return
 	if kind in Restraint.KINDS and not Restraint.intact(_arena,target,_anchor):
@@ -368,7 +368,7 @@ func step(dt: float) -> void:
 				return
 	var ready := true
 	for line in _lines:
-		if not _valid(_arena,line.who) or line.who == _arena.tether or not _available(_arena,line.left):
+		if not _valid(_arena,line.who) or line.who == _arena.tether or (not _available(_arena,line.left) and _arena.place != "web_dive"):
 			clear()
 			return
 		var aim := _point(line.who,line.part)

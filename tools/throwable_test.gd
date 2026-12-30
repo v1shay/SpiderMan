@@ -222,24 +222,34 @@ func _choices() -> void:
 	roof.body.camera.position.y = 1.42
 	await physics_frame
 
+func _show_debris(enabled: bool) -> void:
+	for prop in items.loose:
+		if prop.kind in ["Crate","Rock"]: prop.mesh.visible = enabled
+
 func _rotation() -> void:
 	var crate := items.loose[2]
+	var planter := items._spawn(crate.mesh.mesh,Transform3D(Basis.IDENTITY,roof.SITE+Vector3(-4.,.37,-4.)),"Planter")
+	planter.body.collision_layer = 1
 	var seen := {}
 	var slowest := 0.
 	for i in Objects.Wield.count():
 		roof.body.grounded = not Objects.Wield.is_airborne(i)
-		_press(crate.center())
+		_show_debris(roof.body.grounded)
+		var prop := crate if roof.body.grounded else planter
+		_press(prop.center())
 		var take := items._take
 		check(not seen.has(take.name) and take.left == items.left,"unseen take uses its own wrist")
 		check(Objects.Wield.is_airborne(items._choice) != roof.body.grounded,"ground and aerial pools stay separate")
 		seen[take.name] = true
 		_until(take.catch)
-		check(items.phase == Objects.Phase.WINDUP and crate.center().distance_to(items._wrist()) < .002,"crate tracks catch "+take.name)
+		check(items.phase == Objects.Phase.WINDUP and prop.center().distance_to(items._wrist()) < .002,"prop tracks catch "+take.name)
 		_until(take.release)
 		slowest = maxf(slowest,items._age)
-		check(items.phase == Objects.Phase.FLIGHT and items._age <= .45+dt,"crate released "+take.name)
+		check(items.phase == Objects.Phase.FLIGHT and items._age <= .45+dt,"prop released "+take.name)
 		items.cancel()
-		check(not items.active and crate.body.collision_layer == 1,"interrupt restores crate "+take.name)
+		check(not items.active and prop.body.collision_layer == 1,"interrupt restores prop "+take.name)
+	_show_debris(true)
+	items._remove(planter)
 	roof.body.grounded = true
 	print("Wield takes ",seen.size()," slowest release ",slowest," s")
 
@@ -359,6 +369,8 @@ func _rifle() -> void:
 	squad.add_child(squad.beam)
 	gunner.squad = squad
 	for state in ["interrupt","aim","reload","lock"]:
+		roof.body.grounded = state != "reload"
+		_show_debris(roof.body.grounded)
 		gunner.reset()
 		gunner.gun = state
 		gunner.gun_time = .31
@@ -382,6 +394,8 @@ func _rifle() -> void:
 			await physics_frame
 		_press(muzzle)
 		check(items._item and items._item.mesh == gun,"exposed rifle selected even with grip behind forearm")
+		if not roof.body.grounded:
+			check(items._take.name.begins_with("training_WieldFlySwing"),"aimed aerial disarm keeps fast Wield when no debris is available")
 		if state == "aim":
 			var shield := _box((items._wrist()+muzzle)*.5,Vector3(.06,3.,3.))
 			await physics_frame
@@ -568,6 +582,7 @@ func _training() -> void:
 		training._physics_process(dt)
 		if training.web == training.Web.PULLING: break
 	check(who.hits == 2 and who.pulled and not objects.active,"double T connects and reels despite F highlight")
+	_heave(training,host,key,who)
 	training.leave()
 	host._input(key)
 	check(host.interactions == 1,"F outside training still calls city inspect exactly once")
@@ -577,3 +592,73 @@ func _training() -> void:
 	check(objects.loose.is_empty(),"leave releases all encounter props")
 	deck.free()
 	training.free()
+
+func _heave(training,host,key,who: Partner) -> void:
+	training.cancel()
+	var objects: Objects = training.throwables
+	var body: LinkPlayer = training.body
+	for mode in ["interrupt","gunner","offscreen","far"]:
+		if mode == "gunner": who.reset()
+		var prop := objects.loose[0 if mode == "offscreen" else 2]
+		who.position = training.SITE+Vector3.BACK*(20. if mode == "far" else 8.)
+		who.previous = who.position
+		var before := who.hits
+		var home: Transform3D = prop.mesh.global_transform
+		var layer: int = prop.body.collision_layer
+		body.position = training.SITE
+		body.grounded = true
+		for other in objects.loose:
+			other.mesh.visible = mode not in ["offscreen","gunner"] or other == prop
+		_point(body.camera,training.SITE+Vector3.FORWARD*5. if mode == "offscreen" else prop.center())
+		if mode == "gunner": _point(body.camera,who.muzzle())
+		training._physics_process(dt)
+		objects.draw()
+		if mode == "gunner": check(objects.chosen_mesh() == who.rifle,"rifle has the grounded F badge")
+		if mode == "offscreen": check(not objects.chosen_mesh(),"no ground badge for the rock behind the camera")
+		# Jump and press F before there is another draw.
+		body.grounded = false
+		body.velocity.y = 7.2
+		host._input(key)
+		check(training.object_action == "Web heave" and objects._item == prop and not host.interactions,"air F acquires real "+prop.kind+" on takeoff")
+		if training.object_action != "Web heave": return
+		if mode == "gunner": check(who.armed,"air F takes the crate instead of the aimed rifle")
+		var silk = training._auto_strand(0)
+		check(body.hero.current == "training_Web_heave" and body.combat_float > 0.,"G18 fitted with airtime")
+		_point(body.camera,who.chest())
+		for tick in roundi(1.6/dt)-1:
+			body.velocity.y -= 20.8*.45*dt
+			body.position.y += body.velocity.y*dt
+			body.combat_float = maxf(0.,body.combat_float-dt)
+			training._physics_process(dt)
+			objects.draw()
+			if tick == roundi(.9/dt)-1:
+				check(not prop.body.collision_layer and prop.mesh.global_transform != home,"heave moves the real prop")
+				check(training.strand.segment.size() == 2 and silk.segment.size() == 2,"two taut lines")
+				if silk.segment.size() == 2 and training.strand.segment.size() == 2:
+					check(silk.segment[0].distance_to(training.strand.segment[0]) > .1 and silk.segment[1].distance_to(training.strand.segment[1]) > .08,"separate wrists and anchors")
+				if mode == "interrupt": break
+		if mode == "interrupt":
+			training.interrupt_sequence("outside hit")
+			check(not objects.active and not body.combat_float and prop.mesh.global_transform == home and prop.body.collision_layer == layer,"interrupt restores crate and gravity")
+			check(training.strand.segment.is_empty() and silk.segment.is_empty(),"interrupt clears both strands")
+			_point(body.camera,prop.center())
+			host._input(key)
+			check(not body.combat_float and training.object_action.begins_with("training_Wield"),"repeated F keeps Wield without farming lift")
+			training.cancel()
+			continue
+		check(objects.phase == Objects.Phase.WINDUP and prop.center().y > body.position.y+1.9 and body.position.y > training.SITE.y,"overhead swing holds through frame 47")
+		training._physics_process(dt)
+		objects.draw()
+		check(objects.phase == Objects.Phase.FLIGHT and training.strand.segment.is_empty() and silk.segment.is_empty(),"frame 48 releases both lines")
+		check(is_equal_approx(objects._age,1.6) and is_equal_approx(body.hero.player.current_animation_position,1.6),"release aligned with G18")
+		if mode == "far": check(objects._velocity.y > 0.,"long heave launches on a ballistic arc")
+		for tick in roundi(2./dt):
+			training._physics_process(dt)
+			if objects._age < 2.4-1e-6: check(training.object_action == "Web heave","heave keeps recovery")
+			if objects.phase == Objects.Phase.IDLE: break
+		check(who.hits == before+1 and not training.object_action and prop.body.collision_layer == layer,"one hit and full recovery")
+		check(objects._age >= 2.4-1e-6 and not body.combat_float,"frame 72 exits cleanly")
+		if mode == "far": check(objects._age > 2.45,"long flight continues past recovery")
+		else: check(objects._age < 2.4+dt,"early impact exits on frame 72")
+		print("G18 ",mode," release 1.6 s, end ",objects._age," s, hits ",who.hits-before)
+		training.cancel()

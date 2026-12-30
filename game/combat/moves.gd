@@ -3,6 +3,10 @@ extends RefCounted
 ## existing rig adapter fits the selected keys to each suit. See SOURCES.txt.
 const Motion = preload("res://venom_motion.gd")
 const Dodge = preload("res://combat/dodge.gd")
+const GWEN = preload("res://combat/gwen.res")
+# These require a specific action or paired path, never a random neutral draw.
+const REVIEW_ACTIONS := ["Air scissors", "Inverted finish", "Wheel rush", "Web heave",
+	"Vault kick", "Web descent", "Silk spiral", "Jump snap"]
 const STUDIO = preload("res://combat/strikes_extra.res")
 const STRIKES = preload("res://combat/strikes.res")
 const TECHNIQUE = preload("res://combat/technique.res")
@@ -19,6 +23,14 @@ const COUNTER_EXIT := {
 # Source, first frame, last frame, seconds, impact frame, limb, damage,
 # reach in meters at impact, hitstop seconds, knockback speed, reaction.
 const TAKES = {
+	"Jump snap": ["G02", 0, 9, .30, 5, "LeftFoot", 17, .48, .055, 2., "light"],
+	"Air scissors": ["G03", 0, 31, 31./30., 5, "RightHand", 25, .7, .075, 3., "heavy"],
+	"Inverted finish": ["G11", 0, 72, 2.4, 26, "RightHand", 30, .65, .10, 6., "down"],
+	"Wheel rush": ["G15", 0, 85, 85./30., 9, "RightHand", 32, .55, .07, 8., "down"],
+	"Web heave": ["G18", 0, 72, 2.4, 48, "RightHand", 32, 1.15, .11, 9., "heavy"],
+	"Vault kick": ["G20", 86, 119, 1.1, 109, "RightFoot", 28, .70, .09, 5., "down"],
+	"Web descent": ["G21", 43, 139, 96./30., 61, "RightHand", 30, .55, .08, 6., "down"],
+	"Silk spiral": ["G22", 0, 96, 3.2, 51, "LeftFoot", 32, .86, .09, 7., "down"],
 	# Full neutral takes. The route owns eligibility and charge level.
 	"Silk hook": ["Silk hook", 0, 20, 20./30., 10, "RightHand", 20, .687, .075, 4., "heavy"],
 	"Web vault": ["Web vault", 0, 24, 24./30., 12, "RightFoot", 29, .896, .11, 10., "down"],
@@ -34,15 +46,15 @@ const TAKES = {
 	"Hook": ["spot_skill02", 3, 13, .36, 7.1, "RightHand", 20, .95, .08, 4.5, "heavy"],
 	"Body hook": ["spot_skill02", 52, 61, .36, 56, "LeftHand", 21, 1.28, .08, 4.5, "heavy"],
 	"Uppercut": ["Uppercut", 7, 23, .44, 14, "LeftHand", 25, .86, .10, 1.6, "launch"],
-	"Rising kick": ["gwen_atk01", 6, 19, 0.52, 11.1, "LeftFoot", 27, 1.00, .11, 1.8, "launch"],
+	"Rising kick": ["G01", 0, 19, 19./30., 11.1, "LeftFoot", 27, 1.00, .11, 1.8, "launch"],
 	"Rising blow": ["gwen_atk03", 1, 14, .44, 4.8, "LeftHand", 25, .92, .10, 1.8, "launch"],
 	"Flip kick": ["gwen_atk03", 13, 31, 0.591429, 18, "RightFoot", 27, 1.06, .11, 7., "down"],
 	"Push kick": ["spot_atk02", 5, 24, 0.672308, 9.3, "RightFoot", 26, 1.62, .12, 10., "down"],
 	"Palm slam": ["spot_skill03_01", 6, 20, .48, 11.5, "RightHand", 28, 1.18, .13, 8.5, "down"],
-	"Sweep": ["gwen_skill03_02", 3, 18, .46, 9.4, "LeftFoot", 21, 1.30, .10, 3., "down"],
-	"Windmill": ["gwen_skill03_02", 36, 51, .48, 41.4, "RightFoot", 28, 1.28, .12, 8.5, "down"],
+	"Sweep": ["G13", 3, 18, .46, 9.4, "LeftFoot", 21, 1.30, .10, 3., "down"],
+	"Windmill": ["G14", 36, 51, .48, 41.4, "RightFoot", 28, 1.28, .12, 8.5, "down"],
 	"Roundhouse": ["Mma_Kick", 12, 61, .76, 29, "RightFoot", 23, 1.00, .10, 7., "heavy"],
-	"Cartwheel kick": ["gwen_skill01_02", 2, 25, 0.821429, 6.2, "LeftFoot", 25, 1.08, .11, 8., "down"],
+	"Cartwheel kick": ["G10", 2, 25, 0.821429, 6.2, "LeftFoot", 25, 1.08, .11, 8., "down"],
 	"Swing kick": ["spot_skill05_03", 4, 30, 0.78, 9, "RightFoot", 30, 1.14, .13, 11., "down"],
 	"Axe kick": ["homemade_atk_03", 17, 30, .46, 23.8, "LeftFoot", 30, .60, .13, 3., "down"],
 	"Intercept": ["homemade_atk_02", 7, 25, 0.552, 10.6, "RightFoot", 32, 1.25, .15, 12., "down"],
@@ -72,7 +84,6 @@ const TAKES = {
 	"Lead snap": ["Lead_Jab_3", 4, 25, .35, 12.0, "LeftHand", 14, 1.0, 0.05, 2.4, "light"],
 	"Gut hook": ["Hook", 19, 45, .44, 30.0, "LeftHand", 19, 1.0, 0.05, 2.4, "light"],
 	"Power roundhouse": ["Mma_Kick_2", 9, 60, .816, 22.0, "RightFoot", 28, 1.0, 0.11, 8.0, "down"],
-	"Flash punch": ["gwen_skill01_01", 0, 26, 0.732727, 4.0, "RightHand", 14, 1.0, 0.05, 2.4, "light"],
 	"Split kicks": ["homemade_skill07_02", 0, 20, 0.588235, 4.0, "RightFoot", 25, 1.0, 0.085, 5.0, "heavy"],
 	"Kick and palm": ["spot_skill01", 9, 31, 0.62, 15.0, "LeftFoot", 26, 1.0, 0.085, 5.0, "heavy"],
 	"Cross jab": ["homemade_atk_01", 0, 12, 0.4, 3.5, "RightHand", 18, 1.0, 0.05, 2.4, "light"],
@@ -100,16 +111,27 @@ const TAKES = {
 	# The web arm thrown out straight, then the same take drawn back.
 	"Twip": ["spot_skill02", 53, 56.3, .19, 56, "LeftHand", 5, 0., .04, 5., "web"],
 	"Yank": ["spot_skill02", 56.3, 52, .26, 0, "", 0, 0., 0., 0., ""],
-	"Stance": ["gwen_wait", 0, 32, 1.07, 0, "", 0, 0., 0., 0., ""],
+	"Combat walk": ["G26", 0, 20, 20./30., 0, "", 0, 0., 0., 0., ""],
+	"Power pose": ["G19", 27, 54, .80, 0, "", 0, 0., 0., 0., ""],
+	"Combat landing": ["G24", 36, 56, .46, 0, "", 0, 0., 0., 0., ""],
+	"Defeat": ["G06", 0, 50, 50./30., 0, "", 0, 0., 0., 0., ""],
+	"Stunned": ["G23", 0, 18, .30, 0, "", 0, 0., 0., 0., ""],
+	"Stance": ["spot_wait", 0, 35, 35./30., 0, "", 0, 0., 0., 0., ""],
 	# Taking a hit. player_health.gd plays these.
 	"Hurt 1": ["spot_hit", 1, 19, .46, 0, "", 0, 0., 0., 0., ""],
-	"Hurt 2": ["gwen_hit", 1, 20, .46, 0, "", 0, 0., 0., 0., ""],
+	"Hurt 2": ["G07", 1, 20, .46, 0, "", 0, 0., 0., 0., ""],
 	"Hurt heavy": ["homemade_hit", 1, 17, .60, 0, "", 0, 0., 0., 0., ""],
 	"Shot": ["homemade_die", 2, 41, 1.05, 0, "", 0, 0., 0., 0., ""],
 	"Kip up": ["Kip_Up", 6, 52, .85, 0, "", 0, 0., 0., 0., ""],
 }
 # Each follow-up is another contact in the same unbroken source animation.
 const FOLLOW_UPS = {
+	"Vault kick": [[115, "LeftFoot"]],
+	"Air scissors": [[18, "RightFoot"]],
+	"Inverted finish": [[46, "LeftHand"]],
+	"Wheel rush": [[11, "LeftHand"], [34, "RightFoot"], [46, "LeftFoot"], [73, "LeftFoot"]],
+	"Web descent": [[110, "RightHand"], [117, "RightFoot"], [122, "RightFoot"]],
+	"Silk spiral": [[71, "LeftFoot"], [76, "LeftFoot"], [79, "RightFoot"]],
 	"Inverted pair": [[26, "LeftHand"]],
 	"Rolling chop": [[7, "LeftHand"]],
 	"Descending cross": [[4, "RightHand"]],
@@ -127,9 +149,13 @@ const DIRECTIONS = {KEY_W:"up", KEY_A:"hook", KEY_D:"hook", KEY_S:"back"}
 # Each original take key is a source, even for alternate edits. The Studio
 # bank stores only one representative per audited family under its N ID.
 static func source_id(move: String) -> String:
-	return TAKES[move][0]
+	# Studio aliases of the same performance must share a rotation slot.
+	var key: String = TAKES[move][0]
+	return {"G14":"G13","G02":"N3867","G03":"gwen_atk03","G11":"N3876",
+		"G15":"N3880","G18":"N3883","G19":"N3884"}.get(key,key)
 
 static func source(take: Array) -> Animation:
+	if GWEN.has_animation(take[0]): return GWEN.get_animation(take[0])
 	if SPECIAL.has_animation(take[0]): return SPECIAL.get_animation(take[0])
 	if STUDIO.has_animation(take[0]): return STUDIO.get_animation(take[0])
 	if STRIKES.has_animation(take[0]): return STRIKES.get_animation(take[0])
@@ -201,7 +227,7 @@ static func prepare(hero, move: String, mirror: bool) -> String:
 	var key := "training_" + move.replace(" ", "_") + ("_left" if mirror else "")
 	if not hero.prepared.has_animation(key):
 		var clip := fit(hero, move, mirror)
-		if move in ["Stance", "Object hold"]: clip.loop_mode = Animation.LOOP_LINEAR
+		if move in ["Stance", "Object hold", "Combat walk"]: clip.loop_mode = Animation.LOOP_LINEAR
 		hero.prepared.add_animation(key, clip)
 	return key
 

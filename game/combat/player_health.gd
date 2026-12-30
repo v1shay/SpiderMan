@@ -70,7 +70,7 @@ func hurt(kind: String, amount: int, way: Vector3, move := "", at := Vector3.INF
 	var side := offset.dot(flat.cross(Vector3.UP))
 	var mirror := side < 0. if absf(side) > .04 else move in ["Jab","Gut hook","Front kick"]
 	if kind == "bullet": move = "Bullet"
-	var key := Reactions.incoming(move,health <= 0.)
+	var key := "" if arena.get("gwen_trial") else Reactions.incoming(move,health <= 0.)
 	last_contact = Reactions.event(turn+1,body,move,0,zone,state,mirror,point,key,true)
 	arena.cancel()
 	if kind == "bullet":
@@ -87,10 +87,12 @@ func hurt(kind: String, amount: int, way: Vector3, move := "", at := Vector3.INF
 		state = "down" if kind == "bullet" or health <= 0. else "flinch"
 		Reactions.play_hero(body.hero,key,mirror,-flat)
 		clock = body.hero.player.current_animation_length
-	elif kind == "heavy":
-		_play("flinch", "Hurt heavy", flat, INF)
-	else:
-		_play("flinch", "Hurt 1" if mirror else "Hurt 2", flat, INF)
+	elif health > 0.:
+		if arena.get("gwen_trial"):
+			_play("flinch","Hurt 2",flat,INF)
+		else:
+			var fallback := "Hurt 1" if mirror else "Hurt 2"
+			_play("flinch", "Hurt heavy" if kind == "heavy" else fallback, flat, INF)
 	turn += 1
 	if health <= 0.: _die("SHOT DOWN" if kind == "bullet" else "KNOCKED OUT", flat)
 	return true
@@ -102,9 +104,11 @@ func _play(next: String, clip: String, away: Vector3, time: float) -> void:
 
 func _die(why: String, away := Vector3.ZERO) -> void:
 	cause = why
+	# Keep the paired knockdown. A generic KO or a fatal fall after the
+	# initial shot has released the player needs its own collapse.
 	if state != "down":
 		if away.is_zero_approx(): away = -arena.body.facing
-		_play("down", "Shot", away, INF)
+		_play("down", "Defeat", away, INF)
 	state = "dead"
 	clock = RESTART
 	falling = false

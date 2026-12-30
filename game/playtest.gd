@@ -1799,6 +1799,8 @@ func deploy_city():
 	player.get_parent().add_child(nyc)
 	nyc.start(self)
 	training = preload("res://combat/training.gd").new()
+	if OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('combat') === 'gwen'"):
+		training.gwen_trial = preload("res://combat/gwen_trial.gd").new()
 	nyc.add_child(training)
 	training.setup(self)
 	rifts=nyc.rifts

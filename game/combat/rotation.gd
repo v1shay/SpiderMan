@@ -65,7 +65,7 @@ func pick(group: String, level: int, eligible: Array, preferred: Array) -> Strin
 	var ties := 0
 	for id in unused:
 		var score := 0 if id in recent else 4
-		if not sequences.has(_sequence(id)): score += 2
+		if not sequences.has(_sequence(id)): score += 6
 		if choices[id] in preferred: score += 1
 		# At a link, honor the requested branch, then plant, travel and limb
 		# continuity. History breaks ties and orders unlinked attacks.

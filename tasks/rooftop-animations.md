@@ -25,15 +25,15 @@ The [special bank](../game/combat/SOURCES.txt) contains four original attacks an
 
 ## Attack inventory
 
-There are **66 ordinary R moves from 58 underlying body motions**. The [first 51 moves](../FIGHTING-SYSTEM.md#hero-animation-list) use 43 takes. The 15 additions below each contribute a distinct take. Eleven of the 66 moves have multiple contacts. Two equipped attacks bring the name count to **68** and reuse body motions. Raising and controlling the arms, kit styles, mirror images, alternate cuts and playback speeds add no body sources. Arm Dash uses traversal movement and a separate body collision test.
+There are **65 ordinary R moves from 57 underlying body motions**. The [first 50 moves](../FIGHTING-SYSTEM.md#hero-animation-list) use 42 takes. The 15 additions below each contribute a distinct take. Eleven of the 65 moves have multiple contacts. Two equipped attacks bring the name count to **67** and reuse body motions. Raising and controlling the arms, kit styles, mirror images, alternate cuts and playback speeds add no body sources. Arm Dash uses traversal movement and a separate body collision test.
 
-[Catalog](../game/combat/catalog.gd) assigns each ordinary body source to one standalone tier. The earlier showcase reel illustrates the previous allocation. The extension adds four contextual attacks and two legacy object-handling clips outside the ordinary rotation. F throws use a separate [Wield bank](../tools/combat/wield.md) with four source motions and two hands per motion.
+[Catalog](../game/combat/catalog.gd) assigns each ordinary body source to one standalone tier. The earlier showcase reel illustrates the previous allocation. The extension adds four contextual attacks and two legacy object-handling clips outside the ordinary rotation. The [Gwen review](gwen-review.md) adds eight situational attacks, including the airborne F heave. Quick F throws use a separate [Wield bank](../tools/combat/wield.md) with four source motions and two hands per motion.
 
 | Tier | Named moves | Distinct takes | Neutral takes | Examples |
 |---|---:|---:|---:|---|
-| Light | 25 | 21 | 16 | Body one-two, Cross jab, Rolling chop |
-| Medium | 21 | 18 | 12 | Drive hook, Cartwheel kick, Side kick |
-| Heavy | 20 | 19 | 12 | Intercept, Turning heel, Triple wheel |
+| Light | 23 | 19 | 15 | Body one-two, Cross jab, Rolling chop |
+| Medium | 22 | 19 | 13 | Drive hook, Cartwheel kick, Side kick |
+| Heavy | 20 | 19 | 13 | Intercept, Turning heel, Triple wheel |
 
 Cross and Jab rotate as shorter cuts of Cross jab. Drive and Haymaker share Drive hook. Hook and Body hook share Double hook. Rising blow shares Flip kick. Sweep and Windmill share one take. Full draws linked routes. A sequence, explicit air or tether technique, counter, finisher or equipped attack can reuse a source in context. A/D reflect side contact where appropriate.
 
@@ -41,16 +41,16 @@ Cross and Jab rotate as shorter cuts of Cross jab. Drive and Haymaker share Driv
 
 ### Measured rotation
 
-With fixed neutral eligibility the first repeat occurred on draws **17, 13 and 13** for Light, Medium and Heavy. A fixed three-take technique repeats on the fourth draw. The [selector test](../tools/combat_test.gd) with seed 7 reached all 66 names over 1,800 mixed draws. It had no adjacent repeat, first repeated a source on draw 10 and first repeated a four-source sequence at draw 264. There were 1,735 distinct four-source windows out of 1,797. Live fights have different constraints. This exercise gives no guaranteed interval between repeats.
+With fixed neutral eligibility the first repeat occurred on draws **16, 14 and 14** for Light, Medium and Heavy. A fixed three-take technique repeats on the fourth draw. The [selector test](../tools/combat_test.gd) with seed 7 reached all 65 names over 1,800 mixed draws. It had no adjacent repeat, first repeated a source on draw 10 and first repeated a four-source sequence at draw 433. There were 1,729 distinct four-source windows out of 1,797. Live fights have different constraints. This exercise gives no guaranteed interval between repeats.
 
 | Context | Fitted moves |
 |---|---|
-| W in air, target from 0.65 m below to 0.10 m above | Spring kick, Push kick, Swing kick |
-| W in air, target more than 0.65 m below | Sweep, Leg sweep, Floor press |
-| W in air, target more than 0.10 m above | Vaulting fist, Rising blow, Rising kick |
-| S in air | Double palm, Plunge, Floor press |
+| W in air, target from 0.65 m below to 0.10 m above | Spring kick, Intercept, Swinging fist |
+| W in air, target more than 0.65 m below | Spring kick, Swinging fist, Intercept |
+| W in air, target more than 0.10 m above | Vaulting fist, Rising blow, Intercept |
+| S in air | Spring kick, Swinging fist, Intercept |
 | A/D on a light line | Reel catch, Turning palm, Gut hook |
-| Light against a downed opponent | Floor press, Falling palm, Flash punch |
+| Light against a downed opponent | Floor press, Falling palm |
 | S on a light line | Plunge, Double palm, Palm slam |
 | Neutral R released airborne on a heavy line | Drive, Swing kick, Swinging fist |
 
@@ -98,7 +98,7 @@ The original 26 extended actions kept their source contact frames, limbs and nom
 | `strikes_extra.res` | Inverted pair begins after a separate flip. Plunge, Double palm and Descending cross begin when their drops return to playable height. Each now runs through the end of the normalized take. |
 | Other Studio sections | Rolling chop and Falling palm stop in the planted hold before a separate attack. Turning palm ends at the next takeoff. Spring kick and Vaulting fist end at the ascent into the next aerial section. High snap already uses its full take. |
 | `moves.res` | Rising kick, Push kick, Cartwheel kick and Intercept now finish their takes. Swing kick excludes the underground start and ends after the plant, before a near-static tail. Cross and Jab, Drive and Haymaker, the two hooks, Rising blow, Sweep and Windmill are independently playable parts of longer combinations. Cross jab already spans 0–12. Hook and Body hook isolate different punches in 90 frames. Extending either across the other attacks would introduce unscored swings. |
-| `strikes.res` | Flash punch now finishes its take. Split kicks extends through the landing at 20 before another strike in the 145-frame sequence. Kick and palm and the remaining wheel variants isolate particular passes or beat groups. The other capoeira cuts exclude preparatory steps, repeated swings or returns to the dance loop. |
+| `strikes.res` | Split kicks extends through the landing at 20 before another strike in the 145-frame sequence. Kick and palm and the remaining wheel variants isolate particular passes or beat groups. The other capoeira cuts exclude preparatory steps, repeated swings or returns to the dance loop. |
 | `technique.res`, `hero_takes.res` | Flying kick and Leaping uppercut now include their settle. Other standing strikes omit idle leads or tails. Barrage uses six alternating Twip casts. Kip up uses the rise between the initial prone hold and the standing hold. |
 | Dodges and Henry | The eight dodge cuts isolate a single displacement and plant. Backflip excludes the following uppercut. The rifle and melee cuts separate aim, fire, reload, attack and locomotion. Kneel aim is a held pose. Henry’s native Guard, Kneel, Run and Back loop. The paired responses use full neutral sources with separate impact keys. |
 | Web and other actions | Twip and reversed Yank share just one wrist extension in `spot_skill02`. Safety reuses Twip. High and airborne casts use short suit segments. A grapple can hold or release early on contact, interruption or obstruction. Finishers reuse the body rows selected by [Finish](../game/combat/finish.gd). Object hold and Stance loop. Arm Dash follows traversal and has no combat clip. |

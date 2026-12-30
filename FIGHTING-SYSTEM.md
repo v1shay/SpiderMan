@@ -18,6 +18,7 @@ This guide covers the playable hero and Henry squad on `final-fighting-system-fu
 | W, A, D or S then R | Hold W or press a direction within 250 ms before R while facing an opponent. The direction is remembered through the charge. In the air W and S select rise and dive. On a light line A/D throw and S slams. |
 | W W, A A, S S or D D | Press, release and press the same direction again within 250 ms to dodge. |
 | Tap T | Fire from the extended wrist. Tap again to grapple. Gold WEBBED means one bonus remains. Aqua means it was spent. |
+| F in a free jump near debris | Pull a crate or rock overhead and throw toward your aim once per jump. |
 | F over a marked prop or rifle | Catch and throw with one press. |
 | Hold T for at least 220 ms | Release to reel into a Light strike. Charge R before the strike begins to choose a different attack. |
 | Double Space or hold Y and release | On the training roof, home in with an arm dash or slingshot. |
@@ -66,11 +67,11 @@ R, T and automatic follow-ups wait for the fitted attack to finish. A damaging f
 
 ## Combos and position
 
-The ordinary pool contains **66 named moves from 58 body motions**. Eleven moves have two or three contacts. Two equipped patterns reuse existing body motions. Three contextual web strikes and one dodge counter have separate performances. A mirrored strike, another suit, a different cut or a new charge speed can change the look without adding a source.
+The ordinary pool contains **65 named moves from 57 body motions**. Eleven moves have two or three contacts. Two equipped patterns reuse existing body motions. Three contextual web strikes and one dodge counter have separate performances. A mirrored strike, another suit, a different cut or a new charge speed can change the look without adding a source.
 
 ### Choosing a strike
 
-[Catalog](game/combat/catalog.gd) owns 25 Light names from 21 takes, 21 Medium names from 18 takes and 20 Heavy names from 19 takes. Each source belongs to one standalone tier. Full draws a sequence. Explicit airborne and tether actions, counters, linked steps and equipped contacts can cross those boundaries. The [inventory](tasks/rooftop-animations.md#attack-inventory) lists exceptions and measured cycles.
+[Catalog](game/combat/catalog.gd) owns 23 Light names from 19 takes, 22 Medium names from 19 takes and 20 Heavy names from 19 takes. Each source belongs to one standalone tier. Full draws a sequence. Explicit airborne and tether actions, counters, linked steps and equipped contacts can cross those boundaries. The [inventory](tasks/rooftop-animations.md#attack-inventory) lists exceptions and measured cycles.
 
 Each suit caches contact limbs, reach, timing, start and end poses, limb speeds, planted feet, displacement and hip rotation from the existing fitted clips. The first contact must fit the situation. Floor requirements, an occupied swing hand, projected height, approach, lunge clearance and sight can remove a candidate. Among unused compatible sources, linked attacks favor the requested branch, then match the planted foot, direction of travel and limb positions. Recent history breaks ties. It can rotate through alternate cuts. Every actual hit still requires a live sweep.
 
@@ -107,7 +108,7 @@ Neutral R taps sustain pursuit on contact. Recovery length determines how long b
 
 On a **heavy** line, release neutral R airborne to zip in for a wire strike, even if you land during the reel. A hit subtracts 4 m/s along the strike heading and gives at least 4.5 m/s upward speed. A direction keeps the normal heavy zip. Neutral and W on a light line keep the ordinary pull.
 
-Airborne strikes and their linked follow-ups use the seven fitted cuts in `Catalog.AIRBORNE`. T–R uses Swinging fist in the air. Standing finishers wait for grounded combat. W chooses a lower or higher limb path according to target height. A miss costs stamina and gives no lift. Special impulses and rebounds require a damaging final beat with at least 80% effectiveness. A restrained target cannot provide the rebound. Heavy resistance, learned reactions and the existing rule that lifts an already falling enemy can change the result.
+Airborne strikes and their linked follow-ups use the twelve fitted cuts in `Catalog.AIRBORNE`. T–R uses Swinging fist in the air. Standing finishers wait for grounded combat. W chooses a lower or higher limb path according to target height. A miss costs stamina and gives no lift. Special impulses and rebounds require a damaging final beat with at least 80% effectiveness. A restrained target cannot provide the rebound. Heavy resistance, learned reactions and the existing rule that lifts an already falling enemy can change the result.
 
 For throws, slams and aerial zips, keep the same living, marked, unrestrained opponent in sight through impact. Breaking the line, changing weight during the reel or losing the target cancels the grapple. The web's initial hit still counts. There is no automatic damage on arrival.
 
@@ -149,6 +150,8 @@ The [move table](game/combat/moves.gd) stores first contacts in `TAKES` and addi
 
 ## F throws
 
+In a free jump, F first looks for a rock or crate within 12 m of both wrists. Even an offscreen object can qualify. G18 pulls it overhead with two webs, releases at frame 48 and completes the motion at frame 72. The lift resets on landing. A blocked path can interrupt the pull. Ground throws and aerial throws without eligible debris use Wield.
+
 An aqua F above a visible object identifies the current pick within 12 m. Press F once to pull a rock, crate, loose prop or exposed rifle into the free wrist and throw automatically. The [Wield bank](tools/combat/wield.md) has three ground takes and one air take, each playable on either side. Release follows the wrist at 211–263 ms. Aim assist leads a visible enemy near the reticle within 24 m. Flight still checks the swept object against cover and fighters. Outside a combat throw F retains the city interaction.
 
 ## T while moving
@@ -169,11 +172,11 @@ On impact T deals 5 base damage scaled by zone, interrupts the opponent and leav
 
 ## Dodging and Web Barrage
 
-Watch the fading cue at the attacker. A melee sweep through your current or departure position at 50–260 ms into a dodge earns one perfect evade. At the planted exit, Slip counter follows automatically if the same attacker is still reachable. A queued R lets the counter land first. Cover or a lost target can prevent it. Bullets grant no counter. During a surviving get-up, R in the final 200 ms can sweep an approaching opponent. Dodge into a wall to rebound toward an exposed opponent within 6 m.
+Watch the fading cue at the attacker. A melee sweep through your current or departure position at 50–260 ms into a dodge earns one perfect evade. At the planted exit, Slip counter or Cartwheel kick follows automatically if the same attacker is still reachable. A queued R lets the counter land first. Cover or a lost target can prevent it. Bullets grant no counter. During a surviving get-up, R in the final 200 ms can sweep an approaching opponent. Dodge into a wall to rebound toward an exposed opponent within 6 m.
 
 **Focus and finishers.** A perfect dodge earns 20 Focus. A precise link earns 15, a changed direction or tier after a clean hit earns 20, and a clean approach at 8 m/s earns 5. Focus caps at 100. Only the manual action earns credit. Structure starts at 60 or 90 for a heavy. Light, Medium, Heavy and Full reduce it by 12, 18, 28 and 28. A perfect dodge removes 25. Broken structure lasts 2.5 seconds.
 
-A confirmed final strike can automatically reserve its victim once per structure break. The victim must remain visible and within 2.5 m, and you need 50 Focus. Changing targets, steering away or using another action can cancel the attempt. An R charge against the same opponent yields to the finisher. Context favors wall restraint, disarm, collision, reversal, guard break or takedown. Heavy opponents need two contacts. Only the last confirmed hit spends Focus. Q and left mouse always retain swing control.
+A confirmed final strike can automatically reserve its victim once per structure break. The victim must remain visible and within 2.5 m, and you need 50 Focus. Changing targets, steering away or using another action can cancel the attempt. An R charge against the same opponent yields to the finisher. Context favors wall restraint, disarm, collision, reversal, guard break or takedown. Heavy opponents and the Inverted finish takedown need two contacts. Only the last confirmed hit spends Focus. Q and left mouse always retain swing control.
 
 **Cinematic timing.** Combat uses a 0.78× base rate before tier adjustments. Perfect dodges and launches ease down to 0.25× over a 650 ms effect. Major impacts reach 0.18× over 900 ms. Confirmed finishers can override the shared 2.5 s cooldown and reach 0.10× over 1.2 s. These durations include the ramps in and out. Heavy impacts add a low sound and camera shake. The camera checks clearance and both fighters before reframing. Dodges and ordinary guard breaks keep the normal angle. City simulation and key thresholds keep their usual clocks.
 
@@ -198,7 +201,7 @@ U plays **Barrage** for about 2.24 seconds and starts a 30-second cooldown. Six 
 
 ## Hero animation list
 
-The table covers 51 attacks from the original bank and eight other actions. See the [15 additional cuts](tasks/rooftop-animations.md#additional-motion-studio-attacks) and [two equipped patterns](tasks/rooftop-animations.md#equipped-arm-patterns) for the rest. The source keys below match [moves.gd](game/combat/moves.gd). Frames use 30 Hz. Durations are before charge speed changes. The ordered impact column names each active limb at its source frame. RH and LH denote hands, RF and LF feet. The final column gives the usual reaction before zone, enemy memory, falling and death rules. The last eight rows cover casts, stance and reactions. The two suit casts and eight dodges are documented above.
+See the [Gwen review](tasks/gwen-review.md) for eight situational attacks, jump controls and pose triggers. The table covers 50 attacks from the original bank and eight other actions. See the [15 additional cuts](tasks/rooftop-animations.md#additional-motion-studio-attacks) and [two equipped patterns](tasks/rooftop-animations.md#equipped-arm-patterns) for the rest. The source keys below match [moves.gd](game/combat/moves.gd). Frames use 30 Hz. Durations are before charge speed changes. The ordered impact column names each active limb at its source frame. RH and LH denote hands, RF and LF feet. The final column gives the usual reaction before zone, enemy memory, falling and death rules. The last eight rows cover casts, stance and reactions. The two suit casts and eight dodges are documented above.
 
 | Move | Source key | Frames | Seconds | Contacts or release | Finish |
 | --- | --- | --- | --- | --- | --- |
@@ -209,15 +212,15 @@ The table covers 51 attacks from the original bank and eight other actions. See 
 | Hook | `spot_skill02` | 3–13 | 0.36 | 7.1 RH | heavy |
 | Body hook | `spot_skill02` | 52–61 | 0.36 | 56 LH | heavy |
 | Uppercut | `Uppercut` | 7–23 | 0.44 | 14 LH | launch |
-| Rising kick | `gwen_atk01` | 6–19 | 0.52 | 11.1 LF | launch |
+| Rising kick | `G01` | 0–19 | 0.63 | 11.1 LF | launch |
 | Rising blow | `gwen_atk03` | 1–14 | 0.44 | 4.8 LH | launch |
 | Flip kick | `gwen_atk03` | 13–31 | 0.59 | 18 RF | down |
 | Push kick | `spot_atk02` | 5–24 | 0.67 | 9.3 RF | down |
 | Palm slam | `spot_skill03_01` | 6–20 | 0.48 | 11.5 RH | down |
-| Sweep | `gwen_skill03_02` | 3–18 | 0.46 | 9.4 LF | down |
-| Windmill | `gwen_skill03_02` | 36–51 | 0.48 | 41.4 RF | down |
+| Sweep | `G13` | 3–18 | 0.46 | 9.4 LF | down |
+| Windmill | `G14` | 36–51 | 0.48 | 41.4 RF | down |
 | Roundhouse | `Mma_Kick` | 12–61 | 0.76 | 29 RF | heavy |
-| Cartwheel kick | `gwen_skill01_02` | 2–25 | 0.82 | 6.2 LF | down |
+| Cartwheel kick | `G10` | 2–25 | 0.82 | 6.2 LF | down |
 | Swing kick | `spot_skill05_03` | 4–30 | 0.78 | 9 RF | down |
 | Axe kick | `homemade_atk_03` | 17–30 | 0.46 | 23.8 LF | down |
 | Intercept | `homemade_atk_02` | 7–25 | 0.55 | 10.6 RF | down |
@@ -247,7 +250,6 @@ The table covers 51 attacks from the original bank and eight other actions. See 
 | Lead snap | `Lead_Jab_3` | 4–25 | 0.35 | 12 LH | light |
 | Gut hook | `Hook` | 19–45 | 0.44 | 30 LH | light |
 | Power roundhouse | `Mma_Kick_2` | 9–60 | 0.82 | 22 RF | down |
-| Flash punch | `gwen_skill01_01` | 0–26 | 0.73 | 4 RH | light |
 | Split kicks | `homemade_skill07_02` | 0–20 | 0.59 | 4 RF → 8 LF | heavy |
 | Kick and palm | `spot_skill01` | 9–31 | 0.62 | 15 LF → 28 LH | heavy |
 | Cross jab | `homemade_atk_01` | 0–12 | 0.40 | 3.5 RH → 9 LH | light |
@@ -255,9 +257,9 @@ The table covers 51 attacks from the original bank and eight other actions. See 
 | Double hook | `spot_skill02` | 2–30 | 0.62 | 7 RH → 19 LH | heavy |
 | Twip | `spot_skill02` | 53–56.3 | 0.19 | 56 LH | web |
 | Yank | `spot_skill02` | 56.3–52 | 0.26 | — | — |
-| Stance | `gwen_wait` | 0–32 | 1.07 | — | — |
+| Stance | `spot_wait` | 0–35 | 1.17 | — | — |
 | Hurt 1 | `spot_hit` | 1–19 | 0.46 | — | — |
-| Hurt 2 | `gwen_hit` | 1–20 | 0.46 | — | — |
+| Hurt 2 | `G07` | 1–20 | 0.46 | — | — |
 | Hurt heavy | `homemade_hit` | 1–17 | 0.60 | — | — |
 | Shot | `homemade_die` | 2–41 | 1.05 | — | — |
 | Kip up | `Kip_Up` | 6–52 | 0.85 | — | — |
