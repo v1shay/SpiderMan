@@ -18,6 +18,7 @@ class Body extends CharacterBody3D:
 	var street
 	var anchor := {}
 	var combat_dodging := false
+	var grounded := true
 	var camera := Camera3D.new()
 
 class Arena extends Node3D:
@@ -25,14 +26,14 @@ class Arena extends Node3D:
 	const SITE := Vector3(-3174.,56.82,-3344.)
 	const RETICLE := Vector2(.5,.45)
 	const WEB_SPEED := 125.
-	const HOLD_MS := 220
 	var active := true
 	var targets := []
 	var body := Body.new()
 	var rhythm := Rhythm.new()
 	var inputs := preload("res://combat/intent.gd").new()
 	var melee_web := preload("res://combat/melee_web.gd").new()
-	var combat_time := 1.
+	var finish := {"pending":null}
+	var air := {"grip":null}
 	var web := Web.NONE
 	var pending := 0
 	var move := ""
@@ -43,16 +44,12 @@ class Arena extends Node3D:
 	var strand := self
 	var health := self
 	var line := PackedVector3Array()
-	var taps := 0
-	var snapshots := 0
 	var poses := []
 	var hits := []
 	func blocked(): return false
 	func busy(): return false
 	func can_reconnect(): return false
 	func _can_attack(): return not body.street.carrying()
-	func _snapshot_web(): snapshots += 1
-	func _object_tap(): taps += 1
 	func object_pose(what): poses.append(what)
 	func object_impact(who,at,impulse,damage,zone): hits.append([who,at,impulse,damage,zone])
 	func prepare_surface(a,b): line = PackedVector3Array([a,b])
@@ -104,6 +101,8 @@ func run() -> void:
 		await physics_frame
 		check(items.loose.size() == 3,"two supported rocks and a carryable crate")
 		_rock()
+		await _choices()
+		_rotation()
 		await _throws()
 		await _rifle()
 		await _carry()
@@ -132,17 +131,14 @@ func _step(seconds: float) -> void:
 		items.draw()
 
 func _press(at: Vector3) -> void:
-	roof.rhythm.shot = 0.
 	_aim(at)
 	_step(dt)
-	check(items._glow.visible and items.prompt().begins_with("Hold T"),"highlight before T")
-	check(items.handle_press(),"highlight claims T")
+	check(items._glow.visible and items.prompt() == "F  Throw","highlight before F")
+	check(items.quick_throw() and items.phase == Objects.Phase.CAST,"F starts the cast")
+	check(not roof.line.is_empty(),"strand starts on press")
 
-func _hold(at: Vector3) -> void:
-	_press(at)
-	items._started -= 220
-	_step(dt)
-	check(items.phase == Objects.Phase.CAST,"220 ms commits")
+func _until(seconds: float) -> void:
+	_step(ceilf((seconds-items._age)/dt)*dt)
 
 func _rock() -> void:
 	var rock := items.loose[0]
@@ -152,42 +148,100 @@ func _rock() -> void:
 	var normals: PackedVector3Array = surface[Mesh.ARRAY_NORMAL]
 	for i in points.size():
 		check(points[i].dot(normals[i]) > 0.,"stone faces point out")
-	roof.body.position.x += 14.
+	roof.body.position.x += 20.
 	_aim(rock.center())
 	_step(dt)
-	check(not items._glow.visible and not items.handle_press(),"outside 12 m reach")
+	check(not items._glow.visible and not items.quick_throw(),"outside 12 m reach")
 	roof.body.position = roof.SITE
-	_press(rock.center())
-	check(items.handle_release(items._started+219) and roof.taps == 1 and not items.active,"219 ms yields one normal T")
-	_hold(rock.center())
-	_step(.2)
-	check(items.phase == Objects.Phase.REEL and not rock.body.collision_layer and not roof.line.is_empty(),"web pulls physical rock")
-	items.cancel()
-	check(rock.body.collision_layer != 0 and rock.mesh.global_transform == start and roof.line.is_empty(),"cancel restores mesh and collision")
-	_step(dt)
-	check(roof.rhythm.shot > 0. and not items.handle_press(),"manual cooldown survives cancel")
-	roof.rhythm.shot = 0.
-	_step(dt)
+	_aim(rock.center()+Vector3.RIGHT*.55)
+	items.refresh_choice()
+	check(items.chosen_mesh() == rock.mesh and items.badge_position().y > rock.center().y,"off-reticle F above rock")
+	rock.mesh.hide()
+	check(items.quick_throw() and not items.active and not items.chosen_mesh(),"stale F cancels without switching")
+	rock.mesh.show()
 	roof.web = Arena.Web.LINE
-	check(not items.handle_press(),"body tether priority")
+	_step(dt)
+	check(not items.quick_throw(),"body tether priority")
 	roof.web = Arena.Web.NONE
 	roof.pending = KEY_T
-	check(not items.handle_press(),"second T queues reel")
+	_step(dt)
+	check(not items.quick_throw(),"second T queues reel")
 	roof.pending = 0
 	roof.inputs.push(KEY_R,0,1.)
 	roof.inputs.push(KEY_R,0,1.)
-	check(not items.handle_press(),"manual sweep priority")
+	roof.rhythm.shot = .7
+	_press(rock.center())
+	check(items.quick_throw() and items._item == rock,"one object after repeated F and RR recovery")
+	_until(items._reach)
+	check(items.phase == Objects.Phase.REEL and not rock.body.collision_layer and not roof.line.is_empty(),"web pulls physical rock")
+	items.cancel()
+	check(rock.body.collision_layer != 0 and rock.mesh.global_transform == start and roof.line.is_empty(),"cancel restores mesh and collision")
+	check(roof.rhythm.shot > .5,"F leaves T cooldown alone")
 	roof.inputs.clear()
 	roof.body.anchor = {"held":true}
 	roof.body.hero.web_left = true
-	_hold(rock.center())
-	check(not items.left,"swing retains its wrist")
+	_aim(rock.center())
+	_step(dt)
+	check(items.quick_throw() and items.active and not items.left,"swing retains its wrist")
+	items.cancel()
 	roof.body.anchor = {}
-	_step(.5)
+	_press(rock.center())
+	_until(items._take.catch)
+	check(items._item.center().distance_to(items._wrist()) < .002,"catch at moving wrist")
 	roof.body.hero.index += 1
 	_step(dt)
-	check(not items.active and roof.line.is_empty() and rock.mesh.global_transform == start,"suit change ends hold")
+	check(not items.active and roof.line.is_empty() and rock.mesh.global_transform == start,"suit change restores object")
 	roof.body.hero.index -= 1
+
+func _choices() -> void:
+	var rock := items.loose[0]
+	var other := items.loose[1]
+	var start := other.mesh.global_transform
+	other.mesh.global_position = rock.center()+Vector3(.48,0.,.48)
+	await physics_frame
+	_aim(rock.center())
+	_step(dt)
+	check(items.chosen_mesh() == rock.mesh,"first of two near props")
+	var mid := rock.center().lerp(other.center(),.5)
+	_aim(mid.lerp(other.center(),.08))
+	_step(dt)
+	check(items.chosen_mesh() == rock.mesh,"small camera jitter keeps the badge")
+	_aim(other.center())
+	items.refresh_choice()
+	check(items.chosen_mesh() == other.mesh,"physics has a new candidate before the next draw")
+	check(items.quick_throw() and items._item == rock,"F keeps the displayed mesh even if aim moves")
+	items.cancel()
+	other.mesh.global_transform = start
+	var wall := _box(roof.SITE+Vector3(-1.3,.92,1.3),Vector3(2.2,1.84,.12))
+	roof.body.camera.position.y = 4.8
+	await physics_frame
+	_aim(rock.center())
+	_step(dt)
+	check(items.chosen_mesh() != rock.mesh,"camera alone cannot reach through wrist cover")
+	wall.free()
+	roof.body.camera.position.y = 1.42
+	await physics_frame
+
+func _rotation() -> void:
+	var crate := items.loose[2]
+	var seen := {}
+	var slowest := 0.
+	for i in Objects.Wield.count():
+		roof.body.grounded = not Objects.Wield.is_airborne(i)
+		_press(crate.center())
+		var take := items._take
+		check(not seen.has(take.name) and take.left == items.left,"unseen take uses its own wrist")
+		check(Objects.Wield.is_airborne(items._choice) != roof.body.grounded,"ground and aerial pools stay separate")
+		seen[take.name] = true
+		_until(take.catch)
+		check(items.phase == Objects.Phase.WINDUP and crate.center().distance_to(items._wrist()) < .002,"crate tracks catch "+take.name)
+		_until(take.release)
+		slowest = maxf(slowest,items._age)
+		check(items.phase == Objects.Phase.FLIGHT and items._age <= .45+dt,"crate released "+take.name)
+		items.cancel()
+		check(not items.active and crate.body.collision_layer == 1,"interrupt restores crate "+take.name)
+	roof.body.grounded = true
+	print("Wield takes ",seen.size()," slowest release ",slowest," s")
 
 func _henry(at: Vector3) -> Henchman:
 	var who := Henchman.new()
@@ -203,64 +257,98 @@ func _throws() -> void:
 	var target := _henry(roof.SITE+Vector3.BACK*6.)
 	target.disarm()
 	var rock := items.loose[0]
-	_hold(rock.center())
-	_step(.15)
+	_press(rock.center())
 	_aim(target.chest())
-	items.handle_release()
-	var aim := items._aim
+	_until(items._take.release-dt)
+	check(items.phase == Objects.Phase.WINDUP and roof.line.is_empty(),"caught at the wrist without early release")
+	_step(dt)
+	check(items.phase == Objects.Phase.FLIGHT and roof.line.is_empty() and items._age <= .45+dt,"automatic release within budget")
 	_aim(roof.SITE+Vector3.LEFT*5.)
-	_step(Objects.CATCH-.18)
-	check(items.phase == Objects.Phase.REEL and items._aim == aim,"early release waits for catch and locks 3D aim")
-	_step(.06)
-	check(items.phase == Objects.Phase.WINDUP,"frame 12 catch starts requested throw")
-	_step(Objects.RELEASE-.065)
-	check(items.phase == Objects.Phase.WINDUP,"no release before throw frame 8")
-	_step(.06)
-	check(items.phase == Objects.Phase.FLIGHT and roof.line.is_empty(),"frame 8 releases projectile")
-	_step(.25)
-	check(items.phase == Objects.Phase.FOLLOW and items.active,"fast impact keeps follow-through")
-	_step(.3)
-	check(roof.hits.size() == 1 and roof.hits[0][0] == target and not items.active,"turned shot hits once")
+	_step(.24)
+	check(roof.hits.size() == 1 and roof.hits[0][0] == target,"turned shot hits once")
+	if items._age < items._take.end: check(items.phase == Objects.Phase.FOLLOW and items.active,"early impact keeps follow-through")
+	_until(items._take.end+dt)
+	check(not items.active and "hold" not in roof.poses,"full recovery without hold")
 	var second := items.loose[1]
-	_hold(second.center())
-	_step(Objects.CATCH+.06)
-	check(items.phase == Objects.Phase.HOLD,"hold after catch")
+	_press(second.center())
 	_aim(target.chest())
-	items.handle_release()
+	_until(items._take.release)
 	var wall := _box(roof.SITE+Vector3.BACK*3.+Vector3.UP*1.5,Vector3(4.,3.,.035))
 	await physics_frame
-	_step(1.)
+	_step(2.)
 	check(roof.hits.size() == 1 and second.body.collision_layer != 0 and second.center().z < wall.position.z,"thin cover intercepts swept throw")
 	wall.free()
 	await physics_frame
-	_hold(second.center())
-	_step(.2)
+	_press(second.center())
+	_until(items._reach)
 	var blocker := _box((second.center()+items._wrist())*.5,Vector3.ONE*.65)
 	await physics_frame
 	_step(dt)
 	check(not items.active and roof.line.is_empty() and second.body.collision_layer != 0,"broken pull returns object")
 	blocker.free()
 	await physics_frame
-	_hold(second.center())
-	_step(.5)
-	_aim(target.chest())
-	items.handle_release()
-	_step(.31)
-	for i in roundi(.35/dt):
-		target.previous = target.position
-		target.position.x += dt*.6
-		_step(dt)
-	_step(.6)
-	check(roof.hits.size() == 2,"moving Henry can intercept")
-	target.previous = target.position
 	items.enter()
 	await physics_frame
-	_hold(items.loose[0].center())
-	_step(.5)
+	_press(items.loose[0].center())
 	_aim(roof.SITE+Vector3(28.,12.,0.))
-	items.handle_release()
 	_step(2.6)
-	check(roof.hits.size() == 2 and not items.active and items.loose[0].body.collision_layer != 0,"edge miss expires without damage")
+	check(roof.hits.size() == 1 and not items.active and items.loose[0].body.collision_layer != 0,"edge miss expires without damage")
+	await _aim_matrix(target)
+
+func _aim_matrix(target: Henchman) -> void:
+	# Use real release and flight. Reset the same test mesh after each
+	# impact so a previous landing never changes the next clear lane.
+	var origin := roof.SITE+Vector3(.3,1.35,0.)
+	_aim(roof.SITE+Vector3(0.,1.,10.))
+	for item in [items.loose[0],items.loose[2]]:
+		var home: Transform3D = item.mesh.global_transform
+		var stationary_hits := 0
+		var lateral_hits := 0
+		var late_evasion_hits := 0
+		var covered_hits := 0
+		var wall := _box(roof.SITE+Vector3(0.,2.,2.),Vector3(9.,4.,.04))
+		wall.collision_layer = 0
+		await physics_frame
+		for mode in ["still","left","right","evade","cover"]:
+			for distance in [4.,8.,12.,16.,20.]:
+				for offset in [-1.5,-.5,.5,1.5]:
+					target.position = roof.SITE+Vector3(offset,0.,distance)
+					var speed := -3. if mode == "left" else (3. if mode == "right" else 0.)
+					target.previous = target.position-Vector3.RIGHT*speed*dt
+					item.mesh.global_transform = home
+					check(items._linked(item),"clear release volume")
+					items._item = item
+					items._catch()
+					item.mesh.global_position += origin-item.center()
+					items._age = 0.
+					var before := roof.hits.size()
+					items._throw()
+					if mode == "cover": wall.collision_layer = 1
+					if mode == "evade": speed = 8.
+					for tick in ceili(1.5/dt):
+						target.previous = target.position
+						target.position.x += speed*dt
+						items.step(dt)
+						if items.phase != Objects.Phase.FLIGHT: break
+					items.cancel()
+					wall.collision_layer = 0
+					var hits := roof.hits.size()-before
+					check(hits <= 1,"single impact per flight")
+					match mode:
+						"still": stationary_hits += hits
+						"left","right": lateral_hits += hits
+						"evade": late_evasion_hits += hits
+						"cover": covered_hits += hits
+		print(item.kind," stationary ",stationary_hits,"/20 lateral ",lateral_hits,"/40 cover ",covered_hits," evasion ",late_evasion_hits)
+		check(stationary_hits == 20 and lateral_hits >= 36,"assisted clear lanes")
+		check(covered_hits == 0 and late_evasion_hits == 0,"physical misses")
+		item.mesh.global_transform = home
+		wall.free()
+	roof.targets.erase(target)
+	check(items.assisted_aim(origin,29.).is_equal_approx(items._aim_point()),"empty view follows aim")
+	target.position = roof.SITE+Vector3.BACK*6.
+	target.previous = target.position
+	roof.targets.append(target)
 
 func _rifle() -> void:
 	var gunner := _henry(roof.SITE+Vector3(5.,0.,1.))
@@ -270,7 +358,7 @@ func _rifle() -> void:
 	squad.beam = MeshInstance3D.new()
 	squad.add_child(squad.beam)
 	gunner.squad = squad
-	for state in ["aim","reload","lock"]:
+	for state in ["interrupt","aim","reload","lock"]:
 		gunner.reset()
 		gunner.gun = state
 		gunner.gun_time = .31
@@ -281,13 +369,19 @@ func _rifle() -> void:
 		gunner.actor.seek(.31,true)
 		gunner.actor.pause()
 		_step(dt)
-		_aim(gunner.core())
-		_step(dt)
-		check(not items._glow.visible and not items.handle_press(),"body aim leaves weapon alone")
 		var gun := gunner.rifle
 		var grip := gun.global_transform
 		var muzzle := gunner.muzzle()
-		_hold(muzzle)
+		if state == "interrupt":
+			var screen := _box((roof.body.camera.global_position+muzzle)*.5,Vector3(.08,1.8,1.8))
+			await physics_frame
+			_aim(muzzle)
+			_step(dt)
+			check(items.chosen_mesh() != gun and gunner.armed,"covered rifle cannot be selected")
+			screen.free()
+			await physics_frame
+		_press(muzzle)
+		check(items._item and items._item.mesh == gun,"exposed rifle selected even with grip behind forearm")
 		if state == "aim":
 			var shield := _box((items._wrist()+muzzle)*.5,Vector3(.06,3.,3.))
 			await physics_frame
@@ -295,20 +389,22 @@ func _rifle() -> void:
 			check(gunner.armed and gun.visible and not items.active,"blocked cast leaves gun in hand")
 			shield.free()
 			await physics_frame
-			_hold(muzzle)
+			_press(muzzle)
 		if state == "lock":
 			check(gunner.disarm(),"automatic interrupt wins race")
 			_step(.2)
 			check(not items.active and items.loose.size() == 3,"no duplicate weapon after simultaneous disarm")
 			break
-		_step(.12)
+		_until(items._reach)
 		check(not gunner.armed and not gun.visible and gunner.gun == "" and gunner.strike == "" and not squad.shooter and not squad.brawler,"disarm interrupts "+state)
 		check(items._item and items._item.home == grip and not gunner.disarm(),"one live grip transfer")
-		_step(.4)
+		if state == "interrupt":
+			items.cancel()
+			check(items.loose.size() == 4 and items.loose[-1].body.collision_layer and not gunner.armed,"interrupted disarm drops one gun")
+			continue
 		_aim(roof.targets[0].chest())
 		var before := roof.hits.size()
-		items.handle_release()
-		_step(1.)
+		_step(2.)
 		check(roof.hits.size() == before+1 and roof.hits[-1][0] == roof.targets[0],"rifle hits second enemy")
 		check(gunner._choose(2.) != "Rifle butt","unarmed attack choice")
 
@@ -320,7 +416,7 @@ func _carry() -> void:
 	roof.body.position = crate.center()+Vector3(-2.,-.36,0.)
 	_aim(crate.center())
 	var report: String = city.interact(roof.body.camera,roof.body.position)
-	check(report.begins_with("Carrying") and not items.handle_press(),"F-held crate unavailable to T")
+	check(report.begins_with("Carrying") and not items.quick_throw(),"city carry excludes F throws")
 	city.step_carry(1.)
 	items.enter()
 	check(items.loose.size() == 3 and items.loose.has(crate),"no duplicate when reentering with F")
@@ -328,15 +424,14 @@ func _carry() -> void:
 	city.step_carry(1.)
 	await physics_frame
 	check(not city.carrying() and crate.body.collision_layer == 1 and not city.stream.moved,"set down restores arena ownership")
-	_hold(crate.center())
-	_step(.5)
-	check(items.active and not city.nearby_prop(roof.body.camera,roof.body.position),"T excludes F")
+	_press(crate.center())
+	_until(items._reach)
+	check(items.active and not city.nearby_prop(roof.body.camera,roof.body.position),"F throw excludes city carry")
 	_aim(roof.targets[0].chest())
 	var before := roof.hits.size()
-	items.handle_release()
 	_step(1.2)
 	check(roof.hits.size() == before+1 and roof.hits[-1][3] > roof.hits[0][3],"crate lands a heavier single impact")
-	_hold(items.loose[1].center())
+	_press(items.loose[1].center())
 	_step(.2)
 	items.clear()
 	check(roof.line.is_empty() and not items.active,"leave mid-pull")
@@ -354,15 +449,17 @@ func _carry() -> void:
 	_aim(mesh.position)
 	roof.rhythm.shot = 0.
 	_step(dt)
-	check(not items._glow.visible and not items.handle_press(),"fixed prop rejected")
+	check(not items._glow.visible and not items.quick_throw(),"fixed prop rejected")
 	solid.set_meta("carry_mesh",mesh)
 	var start := mesh.transform
-	_hold(mesh.position)
-	_step(.2)
+	_press(mesh.position)
+	_until(items._reach)
 	check(city.stream.pinned == mesh and not solid.collision_layer and mesh.transform != start,"borrow original streamed crate")
 	items.cancel()
 	check(not city.stream.pinned and solid.collision_layer == 1 and mesh.transform == start,"cancel restores pin, collider and transform")
-	_hold(mesh.position)
+	solid.set_meta("semantic_kind","movable_planter")
+	_press(mesh.position)
+	check(items._item and items._item.kind == "Planter","movable planter borrows its own mesh")
 	_step(.2)
 	mesh.free()
 	_step(dt)
@@ -374,11 +471,35 @@ func _t(training,down: bool) -> void:
 	key.pressed = down
 	training.handle(key)
 
+func _input_host(training):
+	# Use the real input gates, count city fallbacks without loading the city.
+	var source := FileAccess.get_file_as_string("res://playtest.gd")
+	var script := GDScript.new()
+	script.source_code = """extends Node
+var training
+var full_city := true
+var ios_game := false
+var ready_for_play := true
+var paused := false
+var starter
+var quick_locker
+var _hold_web_locker := false
+var _pending_pickup := false
+var interactions := 0
+func _interact(): interactions += 1
+func _set_overlay(_open,_settings): pass
+"""+source.substr(source.find("func _input("),source.find("func set_pointer_capture(")-source.find("func _input(")) \
+		+source.substr(source.find("func _inspect("),source.find("func _interact(")-source.find("func _inspect("))
+	check(script.reload() == OK,"F input route compiles")
+	var host = script.new()
+	root.add_child(host)
+	host.training = training
+	return host
+
 func _training() -> void:
 	var training = _link_roof()
 	if not training: return
 	var deck := _box(training.SITE+Vector3.DOWN*.25,Vector3(30.,.5,30.))
-	var hero = training.body.hero
 	var camera: Camera3D = training.body.camera
 	camera.position = Vector3.UP*1.45
 	var who: Partner = training.targets[0]
@@ -389,14 +510,22 @@ func _training() -> void:
 	objects.enter()
 	await physics_frame
 	var rock := objects.loose[0]
-	for combo in ["tap","T-T","T-R","throw"]:
+	var host = _input_host(training)
+	var key := InputEventKey.new()
+	key.keycode = KEY_F
+	key.pressed = true
+	InputMap.add_action("inspect_city")
+	InputMap.action_add_event("inspect_city",key)
+	InputMap.add_action("pause")
+	for combo in ["tap","T-T","T-R","stale","throw"]:
 		training.cancel()
 		training.rhythm.shot = 0.
 		_point(camera,rock.center())
 		training._physics_process(dt)
 		objects.draw()
-		_t(training,true)
-		check(objects.provisional,"real T enters provisional hold")
+		check(objects.chosen_mesh() == rock.mesh,"training highlights a rock")
+		if combo.begins_with("T") or combo == "tap": _t(training,true)
+		check(not objects.active,"T never claims the object")
 		match combo:
 			"tap":
 				_t(training,false)
@@ -406,20 +535,45 @@ func _training() -> void:
 				check(training.reel_queued and training.pending == KEY_T,"second T resumes normal reel")
 			"T-R":
 				_press_r(training,60)
-				check(training.strike_after_cast and training.pending == KEY_T,"R during provisional T queues branch")
+				check(training.strike_after_cast and training.pending == KEY_T,"R after T queues branch")
+			"stale":
+				key.echo = true
+				host._input(key)
+				key.echo = false
+				check(not objects.active and not host.interactions,"F echo ignored")
+				rock.mesh.hide()
+				host._input(key)
+				check(not objects.active and not host.interactions,"stale badge consumes F without carry")
+				rock.mesh.show()
 			"throw":
-				objects._started -= 220
-				for i in roundi(.7/dt):
-					training._physics_process(dt)
-					objects.draw()
-				check(objects.phase == Objects.Phase.HOLD and training.object_action == "Object hold" and is_equal_approx(hero.player.speed_scale,Objects.RATE),"live wrist reaches authored hold")
+				host._input(key)
+				host._input(key)
+				check(objects.active and training.object_action != "" and not host.interactions,"real F starts one Wield take")
 				_point(camera,who.chest())
-				_t(training,false)
-				for i in roundi(1.2/dt):
+				for i in roundi(1.4/dt):
 					training._physics_process(dt)
 					objects.draw()
-				check(who.hits == 1 and training.total > 0 and not training.object_action and training.strand.segment.is_empty(),"real T throw lands once and releases pose")
+				check(who.hits == 1 and training.total > 0 and not training.object_action and training.strand.segment.is_empty(),"real F throw lands once and releases pose")
+	training.cancel()
+	objects.enter()
+	await physics_frame
+	_point(camera,who.chest())
+	training._physics_process(dt)
+	objects.draw()
+	check(objects.chosen_mesh() and training.focus == who,"enemy in sight with a competing F badge")
+	for tap in 2:
+		_t(training,true)
+		_t(training,false)
+	for i in ceili(1./dt):
+		training._physics_process(dt)
+		if training.web == training.Web.PULLING: break
+	check(who.hits == 2 and who.pulled and not objects.active,"double T connects and reels despite F highlight")
 	training.leave()
+	host._input(key)
+	check(host.interactions == 1,"F outside training still calls city inspect exactly once")
+	InputMap.erase_action("inspect_city")
+	InputMap.erase_action("pause")
+	host.free()
 	check(objects.loose.is_empty(),"leave releases all encounter props")
 	deck.free()
 	training.free()

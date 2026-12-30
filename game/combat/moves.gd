@@ -9,7 +9,7 @@ const TECHNIQUE = preload("res://combat/technique.res")
 const BANK = preload("res://combat/moves.res")
 const EXTRA = preload("res://combat/hero_takes.res")
 const SPECIAL = preload("res://combat/special_v1.res")
-const SPECIAL_ATTACKS := ["Silk hook", "Web vault", "Sling strike", "Slip counter", "Pivot counter"]
+const SPECIAL_ATTACKS := ["Silk hook", "Web vault", "Sling strike", "Slip counter"]
 # Fitted dodge seconds. Begin a counter once the head is back above the
 # pelvis and a foot can take weight. Avoid cutting out of an inverted pose.
 const COUNTER_EXIT := {
@@ -24,7 +24,6 @@ const TAKES = {
 	"Web vault": ["Web vault", 0, 24, 24./30., 12, "RightFoot", 29, .896, .11, 10., "down"],
 	"Sling strike": ["Sling strike", 0, 22, 22./30., 11, "RightHand", 26, .868, .09, 7., "heavy"],
 	"Slip counter": ["Slip counter", 0, 15, 15./30., 6, "LeftHand", 21, .787, .07, 4., "heavy"],
-	"Pivot counter": ["Pivot counter", 0, 18, 18./30., 8, "RightFoot", 24, .915, .09, 6., "down"],
 	# Non-damaging. Impact times mark the gather and the release.
 	"Object pull": ["Object pull", 0, 12, 12./30., 12, "", 0, 0., 0., 0., ""],
 	"Object hold": ["Object hold", 0, 24, 24./30., 0, "", 0, 0., 0., 0., ""],
@@ -74,15 +73,10 @@ const TAKES = {
 	"Outside crescent": ["queshada_1_7280f806", 51, 78, .46, 64.0, "LeftFoot", 20, 1.0, 0.05, 2.4, "light"],
 	"Turning crescent": ["queshada_2_64a1739f", 32, 60, 0.43, 45.0, "LeftFoot", 25, 1.0, 0.085, 5.0, "heavy"],
 	"Triple wheel": ["capoeira_3_58f1b562", 89, 133, .961053, 97.0, "RightFoot", 31, 1.0, 0.11, 8.0, "down"],
-	"Scissor pair": ["scissor_kick_72b7b7f3", 15, 83, 1.5776, 22.0, "RightFoot", 29, 1.0, 0.11, 8.0, "down"],
-	"Drop kick": ["goalkeeper_drop_kick_df1bb868", 54, 94, 0.685714, 65.0, "RightFoot", 29, 1.0, 0.11, 8.0, "down"],
 	"Body one-two": ["Body_Jab_Cross", 6, 32, 0.54, 13.0, "LeftHand", 20, 1.0, 0.05, 2.4, "light"],
 	"Lead snap": ["Lead_Jab_3", 4, 25, .35, 12.0, "LeftHand", 14, 1.0, 0.05, 2.4, "light"],
 	"Gut hook": ["Hook", 19, 45, .44, 30.0, "LeftHand", 19, 1.0, 0.05, 2.4, "light"],
-	"High kick": ["Kicking", 23, 52, 0.45, 37.0, "LeftFoot", 24, 1.0, 0.085, 5.0, "heavy"],
 	"Power roundhouse": ["Mma_Kick_2", 9, 60, .816, 22.0, "RightFoot", 28, 1.0, 0.11, 8.0, "down"],
-	"Flurry": ["spot_skill03_03", 2, 30, 0.75, 7.0, "RightHand", 29, 1.0, 0.085, 5.0, "heavy"],
-	"Double spin": ["gwen_skill05_01", 31, 62, 0.72, 36.0, "RightFoot", 30, 1.0, 0.11, 8.0, "down"],
 	"Flash punch": ["gwen_skill01_01", 0, 26, 0.732727, 4.0, "RightHand", 14, 1.0, 0.05, 2.4, "light"],
 	"Split kicks": ["homemade_skill07_02", 0, 20, 0.588235, 4.0, "RightFoot", 25, 1.0, 0.085, 5.0, "heavy"],
 	"Diving fist": ["homemade_skill03_04", 4, 16, 0.36, 7.0, "LeftHand", 22, 1.0, 0.085, 5.0, "heavy"],
@@ -90,15 +84,12 @@ const TAKES = {
 	"Cross jab": ["homemade_atk_01", 0, 12, 0.4, 3.5, "RightHand", 18, 1.0, 0.05, 2.4, "light"],
 	"Drive hook": ["spot_atk01", 1, 19, 0.5, 5.0, "RightHand", 25, 1.0, 0.085, 5.0, "heavy"],
 	"Double hook": ["spot_skill02", 2, 30, 0.62, 7.0, "RightHand", 24, 1.0, 0.085, 5.0, "heavy"],
-	"Wheel pair": ["gwen_skill03_02", 19, 50, 0.68, 26.0, "LeftFoot", 28, 1.0, 0.11, 8.0, "down"],
 	# Studio spans are baked from frame zero of the cut.
 	"High snap": ["N3867", 0, 9, 0.32, 5, "LeftFoot", 17, 1.0, 0.055, 2.6, "light"],
 	"Inverted pair": ["N3876", 0, 52, 1.456, 6, "RightHand", 26, 1.0, 0.1, 1.8, "launch"],
 	"Rolling chop": ["N3880", 0, 13, 0.5, 4, "RightHand", 21, 1.0, 0.085, 5.0, "heavy"],
 	"Turning palm": ["N3883", 0, 10, 0.36, 6, "RightHand", 21, 1.0, 0.085, 5.0, "heavy"],
 	"Falling palm": ["N3884", 0, 14, 0.39, 7, "LeftHand", 19, 1.0, 0.055, 2.6, "light"],
-	"Floor wheel": ["N3886", 0, 19, 0.79, 5, "RightFoot", 31, 1.0, 0.11, 8.0, "down"],
-	"Rake and return": ["N3926", 0, 15, 0.56, 5, "LeftHand", 23, 1.0, 0.085, 5.0, "heavy"],
 	"Plunge": ["N3927", 0, 12, 0.456, 3, "RightHand", 25, 1.0, 0.11, 8.0, "down"],
 	"Spring kick": ["N3929", 0, 7, 0.35, 4, "LeftFoot", 23, 1.0, 0.1, 1.8, "launch"],
 	"Vaulting fist": ["N3933", 0, 11, 0.41, 4, "LeftHand", 24, 1.0, 0.1, 1.8, "launch"],
@@ -107,17 +98,13 @@ const TAKES = {
 	"Somersault heel": ["N3945", 0, 31, 1.306429, 6, "RightFoot", 28, 1.0, 0.1, 1.8, "launch"],
 	"Anvil": ["N3984", 0, 24, 1.542857, 1, "RightHand", 30, 1.0, 0.11, 8.0, "down"],
 	"Body check": ["N3988", 0, 31, 0.93, 4, "RightHand", 16, 1.0, 0.055, 2.6, "light"],
-	"Skimming hook": ["N3989", 0, 9, 0.3375, 3, "RightHand", 18, 1.0, 0.055, 2.6, "light"],
 	"Dive and kick": ["N6224", 0, 26, 0.819, 3, "RightHand", 28, 1.0, 0.11, 8.0, "down"],
-	"Wire drive": ["N6241", 0, 30, 0.5775, 10, "RightHand", 25, 1.0, 0.085, 5.0, "heavy"],
 	"Floor press": ["N6244", 0, 40, 0.727273, 11, "LeftHand", 20, 1.0, 0.11, 8.0, "down"],
-	"Wire boots": ["N6251", 0, 24, 0.487059, 8, "RightFoot", 26, 1.0, 0.11, 8.0, "down"],
 	"Reel catch": ["N6253", 0, 40, 0.941176, 6, "LeftHand", 18, 1.0, 0.055, 2.6, "light"],
 	"Swinging fist": ["N6254", 0, 27, 0.918, 6, "RightHand", 19, 1.0, 0.055, 2.6, "light"],
 	# Reuse the Swinging fist and Double palm cuts. Only the kit can hit.
 	"Arm cross": ["N6254", 0, 10, .37, 6, "", 30, 1.35, .12, 9., "heavy"],
 	"Arm smash": ["N3934", 0, 7, .56, 2, "", 32, 1.35, .13, 11., "down"],
-	"Barrage": ["Spin_In_Place", 3, 34, 1.75, 0, "", 0, 0., 0., 0., ""],
 	# The web arm thrown out straight, then the same take drawn back.
 	"Twip": ["spot_skill02", 53, 56.3, .19, 56, "LeftHand", 5, 0., .04, 5., "web"],
 	"Yank": ["spot_skill02", 56.3, 52, .26, 0, "", 0, 0., 0., 0., ""],
@@ -133,21 +120,15 @@ const TAKES = {
 const FOLLOW_UPS = {
 	"Inverted pair": [[26, "LeftHand"]],
 	"Rolling chop": [[7, "LeftHand"]],
-	"Floor wheel": [[8, "LeftFoot"], [10, "RightFoot"], [13, "LeftFoot"]],
-	"Rake and return": [[13, "LeftHand"]],
 	"Descending cross": [[4, "RightHand"]],
 	"Dive and kick": [[14, "RightFoot"]],
 	"Triple wheel": [[104.0, "LeftFoot"], [113.0, "RightFoot"]],
-	"Scissor pair": [[28.0, "LeftFoot"]],
 	"Body one-two": [[20.0, "RightHand"]],
-	"Flurry": [[10.0, "LeftHand"], [18.0, "LeftHand"], [22.0, "RightHand"]],
-	"Double spin": [[52.0, "RightFoot"]],
 	"Split kicks": [[8.0, "LeftFoot"]],
 	"Kick and palm": [[28.0, "LeftHand"]],
 	"Cross jab": [[9.0, "LeftHand"]],
 	"Drive hook": [[15.0, "LeftHand"]],
 	"Double hook": [[19.0, "LeftHand"]],
-	"Wheel pair": [[42.0, "RightFoot"]],
 }
 const DIRECTIONS = {KEY_W:"up", KEY_A:"hook", KEY_D:"hook", KEY_S:"back"}
 
@@ -242,7 +223,7 @@ static func play(hero, move: String, mirror: bool, heading: Vector3, linked := f
 	# AnimationPlayer scales the blend clock with speed_scale too.
 	if linked: blend = minf(.07*rate, .5*impact_time(move))
 	# Blend the planted dodge exit into the counter's crouch before contact.
-	if move in ["Slip counter", "Pivot counter"]: blend = .10
+	if move == "Slip counter": blend = .10
 	hero.player.play("motion/" + key, blend)
 	hero.player.seek(0., true)
 

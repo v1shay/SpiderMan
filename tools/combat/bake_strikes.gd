@@ -10,10 +10,10 @@ const CDN = [
 	"martelo_do_chau_sem_mao_9440a2db", "meia_lua_de_compasso_back_ff8034f3",
 	"meia_lua_de_compasso_c255b604", "meia_lua_de_frente_098303b0",
 	"pontera_bb97e286", "queshada_1_7280f806", "queshada_2_64a1739f",
-	"capoeira_3_58f1b562", "scissor_kick_72b7b7f3", "goalkeeper_drop_kick_df1bb868",
+	"capoeira_3_58f1b562",
 ]
-const FIGHT = ["Body_Jab_Cross", "Lead_Jab_3", "Hook", "Kicking", "Mma_Kick_2"]
-const HERO = ["spot_skill03_03", "gwen_skill05_01", "gwen_skill01_01",
+const FIGHT = ["Body_Jab_Cross", "Lead_Jab_3", "Hook", "Mma_Kick_2"]
+const HERO = ["gwen_skill01_01",
 	"homemade_skill07_02", "homemade_skill03_04", "spot_skill01"]
 func _initialize() -> void:
 	call_deferred("bake")
@@ -34,8 +34,7 @@ func bake() -> void:
 		var file: String = key+".fbx"
 		var path := args[1].path_join(file)
 		if key in CDN:
-			var folder := "soccer_game_pack" if key.begins_with("scissor") or key.begins_with("goalkeeper") else "capoeira_pack"
-			file = "Mixamo/FBX/"+folder+"/"+file
+			file = "Mixamo/FBX/capoeira_pack/"+file
 			path = args[0].path_join(file)
 		var digest := FileAccess.get_sha256(path)
 		if digest.is_empty() or (key in CDN and not key.ends_with(digest.left(8))):

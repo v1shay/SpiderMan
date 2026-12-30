@@ -67,7 +67,7 @@ func _attempt(scene: PackedScene, style: int, pattern: String, mode: String) -> 
 	for i in (1 if pattern == "Arm cross" else 4):
 		_press_r(roof,395)
 		roof._physics_process(DT)
-		if i == 0: check(roof.move == "Flurry",label+" ordinary opener")
+		if i == 0: check(roof.move == "Turning heel",label+" ordinary opener")
 		roof.cancel()
 		roof.rhythm.stamina = 100.
 	target.memory.clear()

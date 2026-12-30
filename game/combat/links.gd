@@ -25,7 +25,7 @@ static func preferred(previous: String, group: String, level: int) -> Array:
 
 # Each pair stores the performance and the required target state at its start.
 # A different standing target can take the next hit, but a throw needs its grip.
-const APPROACH := [["Cross","Silk hook","Straight","Long cross"],["Drive","Web vault","Power hook","Wire drive"],["Palm slam","Leaping uppercut"]]
+const APPROACH := [["Cross","Silk hook","Straight","Long cross"],["Drive","Web vault","Power hook","Swinging fist"],["Palm slam","Leaping uppercut"]]
 const CHEST_ZIP := [["Cross","stand"],["Body one-two","stand"],["Power hook","stand"]]
 const LAUNCH := [["Straight","stand"],["Uppercut","stand"],["Flip kick","air"]]
 const ZIP_ROUTES := [
@@ -46,9 +46,14 @@ const GROUND := [
 	[["Rolling chop","stand"],["Side kick","stand"]],
 	[["Spring kick","stand"],["Flip kick","air"]],
 ]
-const AIR := [
-	[["Wire boots","any"],["Descending cross","down"]],
+# A grounded attacker can still strike a lifted opponent.
+const LIFTED := [
+	[["Intercept","any"],["Descending cross","down"]],
 	[["Swing kick","any"],["Axe kick","any"]],
+]
+const AIR := [
+	[["Intercept","any"],["Spring kick","any"]],
+	[["Spring kick","any"],["Intercept","any"]],
 ]
 const LOW := [[["Floor press","down"],["Palm slam","down"]]]
 
@@ -56,7 +61,8 @@ static func routes(group: String, opener: String) -> Array:
 	var choices := GROUND
 	match group:
 		"down": choices = LOW
-		"above","swing","rise","rise_high","rise_low","dive","airzip","juggle","catch": choices = AIR
+		"air","above","swing","rise","rise_high","rise_low","dive","airzip": choices = AIR
+		"juggle","catch": choices = LIFTED
 		"up": choices = [GROUND[1], GROUND[6]]
 		"hook": choices = [GROUND[3], GROUND[5]]
 		"back": choices = [GROUND[2], GROUND[4]]

@@ -136,7 +136,7 @@ func _outcomes(dt: float, crowd: bool) -> void:
 	roof.free()
 	if crowd:
 		print("Groups per 10: ",sweeps)
-		check(sweeps >= 5,"group rotation")
+		check(sweeps == 10,"group rotation")
 	else:
 		print("Crossings and releases per 20: ",passes," / ",carried)
-		check(passes >= 8 and carried >= 6,"solo rotation")
+		check(passes == 20 and carried == 20,"solo rotation")

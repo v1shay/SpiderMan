@@ -39,6 +39,15 @@ static func rebound(place: String, velocity: Vector3, forward: Vector3) -> Vecto
 			velocity.y = maxf(velocity.y, 4.5)
 	return velocity
 
+# These routes commit before the web has closed the gap. Select a
+# fitted take for the arrival, then require the normal live limb sweep.
+const MANUAL := {"strike":"Swinging fist", "reel_strike":"Spring kick",
+	"uppercut":"Rising blow", "swing_kick":"Intercept"}
+
+static func approach_move(route: String, height: float) -> String:
+	if route in ["air_slam","air_switch"]: return "Intercept"
+	return "Swinging fist" if height > 1.5 else "Spring kick"
+
 const WEB_ROUTES := ["air_switch","air_reel","air_slam"]
 var closing := false
 var bounce_used := false

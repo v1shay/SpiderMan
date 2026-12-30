@@ -18,6 +18,7 @@ func run() -> void:
 	for hz in [60,120]:
 		Engine.physics_ticks_per_second = hz
 		await _neutral_smash(1./hz)
+		await _web_cadence(1./hz)
 		await _surface_ties(1./hz)
 	Engine.physics_ticks_per_second = original_hz
 	_rifle()
@@ -478,6 +479,34 @@ func _rifle() -> void:
 		for tick in 3: roof._physics_process(DT)
 		check(not who.hits and not who.get("armed") and not who.gun and not who.rifle.visible, "catch the locked rifle before firing")
 	roof.free()
+
+# Isolate the opportunity rate from the separate four-in-five wrist rotation.
+func _web_cadence(dt: float) -> void:
+	for kind in [Webs.PAIR,Webs.WALL]:
+		var roof = _link_roof()
+		var web = roof.melee_web
+		var deck := _box(roof.SITE-Vector3.UP,Vector3(12.,2.,12.))
+		var wall: StaticBody3D
+		roof.victim = roof.targets[0]
+		if kind == Webs.PAIR: _add_partner(roof,roof.victim.position+Vector3.RIGHT*2.45)
+		else: wall = _box(roof.SITE+Vector3(0.,1.,2.1),Vector3(5.,2.,.12))
+		await physics_frame
+		roof.move = "Cross jab"
+		roof.limb = "RightHand"
+		roof.impact = .2
+		var starts := []
+		for i in 6:
+			web._owed = 1
+			web.start(roof,false)
+			for tick in ceili(.2/dt):
+				web.step(dt)
+				if web.attached or not web.kind: break
+			if web.attached and web.kind == kind: starts.append(i+1)
+			web.clear()
+		check(starts == [1,2,4,5],"%s twice per three eligible starts %s"%[kind,starts])
+		if wall: wall.free()
+		deck.free()
+		roof.free()
 
 func _neutral_smash(dt: float) -> void:
 	for outcome in ["hit","blocked","lost","cancel"]:

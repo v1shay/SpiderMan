@@ -79,7 +79,7 @@ func _sequence_timing() -> void:
 		seq.clear()
 		for index in threshold:
 			seq.begin(0,"close",partner,index*.4)
-			seq.current = "Flurry"
+			seq.current = "Triple wheel"
 			seq.hit_at = index*.4
 			for repeat in 3: seq.confirm(partner,true,threshold == 2,false)
 			check(seq.remaining.is_empty() == (index < threshold-1), "one credit per action %d"%index)
@@ -222,7 +222,7 @@ func _perfect_dodge() -> void:
 				roof._physics_process(dt)
 				if who.hits: break
 			if scenario in ["live","departure","buffered"]:
-				check(who.hits == 1 and roof.victim == who and roof.move in ["Slip counter","Pivot counter"] and who.last_contact.move == roof.move,"automatic swept return "+scenario)
+				check(who.hits == 1 and roof.victim == who and roof.move == "Slip counter" and who.last_contact.move == roof.move,"automatic swept return "+scenario)
 			else: check(who.hits == 0,"no free return "+scenario)
 			roof.free()
 
@@ -300,7 +300,7 @@ func _manual_priority() -> void:
 				_press_r(roof)
 				for tick in 25:
 					roof._physics_process(DT)
-					if roof.move in ["Wire drive","Sling strike","Reel catch"]: break
+					if roof.move in ["Drive","Sling strike","Reel catch"]: break
 				if scenario == "mark": who.mark = 0.
 				if scenario == "reel_strike": check(roof.move == "Reel catch","T T R paid reel strike")
 			"jump": roof.interrupt_sequence("jump")
@@ -310,7 +310,7 @@ func _manual_priority() -> void:
 		for tick in 15: roof._physics_process(DT)
 		if scenario == "buffer": check(roof.move == "Sweep" and roof.rhythm.stamina == 100.,"longer sweep suffix wins")
 		elif scenario != "reel_strike":
-			check(who.hits == 1 and not roof.sweep_target and roof.move not in ["Sweep","Wire drive","Sling strike"],"no stale manual strike "+scenario)
+			check(who.hits == 1 and not roof.sweep_target and roof.move not in ["Sweep","Drive","Sling strike"],"no stale manual strike "+scenario)
 		roof.free()
 
 func _launch_chord() -> void:
@@ -448,7 +448,9 @@ func _air_physics() -> void:
 					if tick%roundi(hz/6.) == 5: _press_r(roof,60)
 					var before := who.hits
 					_air_tick(roof,dt,held)
-					if roof.move and not roof.age: moves.append(roof.move)
+					if roof.move and not roof.age:
+						moves.append(roof.move)
+						if not roof.body.grounded: check(roof.move in Catalog.AIRBORNE,"pursuit "+roof.move)
 					if before and roof.body.grounded: break
 					if before and who.hits > before and not who.is_on_floor() and who.last_damage > 0:
 						hits += 1
@@ -519,6 +521,7 @@ func _bounce_link(hz: int) -> void:
 			if tick == roundi(hz*.35): _press_r(roof,60,KEY_S)
 			var armed := who.ground_bounce
 			_air_tick(roof,1./hz)
+			if roof.place == "air_slam": check(roof.move in Catalog.AIRBORNE,"pursuit slam "+roof.move)
 			if who.ground_bounce and interrupt:
 				roof.interrupt_sequence("jump")
 				cancelled = true
@@ -595,6 +598,7 @@ func _air_switch(hz: int) -> void:
 			if not attached: check(absf(roof.body.position.z-start.z)<.01,"no zip before wrist catch")
 			if who.hits: break
 		check(attached and who.hits == 1 and not old.hits and roof.body.position.distance_to(who.position) <= 1.4,"target switch rising=%s %d Hz place=%s"%[rising,hz,roof.place])
+		check(roof.move in Catalog.AIRBORNE,"cross-target strike "+roof.move)
 		check(roof.air.partner == (who if rising else null),"release previous pursuit on switch")
 		roof.free()
 
@@ -671,7 +675,14 @@ func _earned_finish() -> void:
 		if scenario == "heavy": target.set_heavy(true)
 		target.disarm()
 		for i in 4: roof.finish.reward(target,false,false,true,0.,25)
-		if scenario == "normal": roof.health.grace = .25
+		if scenario == "normal":
+			roof.health.grace = .25
+			var prior := target.state
+			target.state = "fall"
+			target.position.y += 1.
+			check(roof.finish.offer(target).is_empty(),"no automatic finisher during free fall")
+			target.position.y -= 1.
+			target.state = prior
 		check(roof.finish.focus == 80 and roof.finish.offer(target) != "","earned opening "+scenario)
 		roof.finish.reserve(target)
 		roof._physics_process(DT)
@@ -805,6 +816,13 @@ func _environment_actions() -> void:
 	roof._physics_process(DT)
 	_key(roof,KEY_H,true)
 	check(roof.move == "Barrage","H leaves Barrage alone")
+	var wrists := []
+	for tick in 180:
+		var before: int = roof.pulse
+		roof._physics_process(DT)
+		if roof.pulse > before: wrists.append(roof.body.hero.current)
+		if not roof.move: break
+	check(wrists == ["training_Twip","training_Twip_left","training_Twip","training_Twip_left","training_Twip","training_Twip_left"], "six alternating wrist casts")
 	roof.free()
 
 func _charged_reels() -> void:

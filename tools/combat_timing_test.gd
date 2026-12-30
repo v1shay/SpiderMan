@@ -83,8 +83,6 @@ func _inventory(hero, partner) -> void:
 				check(Moves.hit_count(move) == (3 if move == "Triple wheel" else 1), move+" recovery hits")
 		if move in ["Object pull","Object throw"]:
 			events.append("%.4f %s" % [Moves.impact_time(move),"gather" if move == "Object pull" else "release"])
-		elif move == "Barrage":
-			for pulse in 6: events.append("%.4f pulse" % (.16+.25*pulse))
 		if row[6]:
 			for beat in Moves.hit_count(move):
 				var at := Moves.impact_time(move,beat)
@@ -105,7 +103,7 @@ func _inventory(hero, partner) -> void:
 					check(points[joint].origin.y >= 0., move+" crosses floor at "+joint)
 		print("%s | %s | %s | %.4f | %s–%s | %s–%s | %.4f | %s" % [
 			bank,move,row[0],length,base,last,base+row[1],base+row[2],clip.length,", ".join(events)])
-	check(ordinary == 84 and patterns == 2, "attack coverage")
+	check(ordinary == 73 and patterns == 2, "attack coverage")
 	var cut := Moves.fit(hero,"Cross jab")
 	cut.length = Moves.impact_time("Cross jab",1)-.001
 	check(not _spans_final_beat("Cross jab",cut.length), "detect a cut before beat two")

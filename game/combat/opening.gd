@@ -5,6 +5,8 @@ enum State { IDLE, ASSISTING, SPENT }
 const RANGE := 15.
 # Accumulating fixed ticks can land just below a time boundary.
 const TIME_EPSILON := 1e-9
+# Roof attacks remain available after both assisted web catches are spent.
+var charge := preload("res://combat/roof_charge.gd").new()
 var state := State.IDLE
 var incoming := Vector3.ZERO
 var guarding_landing := false

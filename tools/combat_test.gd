@@ -222,6 +222,7 @@ func _rhythm() -> void:
 # Stand in for the traversal systems and host while running the real input,
 # physics, target selection, playback and contact code on the striker rig.
 class LinkPlayer extends CharacterBody3D:
+	const CHEST := Vector3.UP*1.21
 	signal dash_started
 	signal dash_segment(id: int, start: Vector3, end: Vector3, from_age: float, to_age: float)
 	signal dash_discarded
@@ -256,6 +257,7 @@ class LinkPlayer extends CharacterBody3D:
 	var dazed := 0.
 	var preview_mode := false
 	var ui_pointer := false
+	var dash_tick := Vector2.ZERO
 	var dash_age := 2.
 	var dash_bank := 0.
 	var vault := "forward"
@@ -286,6 +288,9 @@ class LinkPlayer extends CharacterBody3D:
 	func pulling() -> bool: return false
 	func zipping() -> bool: return false
 	func carrying() -> bool: return false
+	func hit(start: Vector3, end: Vector3) -> Dictionary:
+		var query := PhysicsRayQueryParameters3D.create(start, end, 1, [get_rid()])
+		return get_world_3d().direct_space_state.intersect_ray(query)
 	func add_capsule() -> void:
 		var collider := CollisionShape3D.new()
 		collider.shape = CapsuleShape3D.new()
@@ -431,7 +436,7 @@ func _air_attacks() -> void:
 			roof._physics_process(1./60.)
 			var label := "air %s easy %s %s" % [row, easy, roof.move]
 			check(not target.hits and roof.rhythm.stamina == 95., label+" windup")
-			check(roof.place == ("rise" if row[0] == KEY_W else "dive"), label+" selection")
+			check(roof.place == ("rise" if row[0] == KEY_W else "dive") and roof.move in Catalog.AIRBORNE, label+" selection")
 			for tick in 30:
 				player.velocity.y -= 20.8/60.
 				player.position += player.velocity/60.
@@ -477,7 +482,8 @@ func _landed_rebounds() -> void:
 			player.add_capsule()
 			player.hero.actor.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			player.grounded = false
-			player.position.y += .4
+			# Leave enough descent for the zip to touch down before the kick.
+			player.position.y += .38 if action == "airzip" else .4
 			player.velocity.y = -6.
 			if action == "airzip":
 				target.set_heavy(true)
@@ -642,7 +648,7 @@ func _grapples() -> void:
 				barrier = _box(player.position.lerp(target.position,.5) + Vector3.UP, Vector3(3.,3.,.12))
 			else:
 				check(roof.place == row[2], "line selection "+row[2])
-				if row[2] == "airzip": check(roof.move == "Wire drive", "wire strike opener")
+				if row[2] == "airzip": check(roof.move in Catalog.AIRBORNE, "aerial wire strike opener")
 		if barrier:
 			check(player.velocity.z == 0. and player.velocity.y <= 0., "no wire recoil through cover")
 			barrier.free()
@@ -732,7 +738,8 @@ func _buffered_strikes(hz: int) -> void:
 	for scenario in ["link", "cancel", "exhausted", "extended", "whiff"]:
 		var roof = _link_roof()
 		if not roof: return
-		for pick in 2:
+		var warmup := Catalog.options("close", 2).find("Triple wheel")
+		for pick in warmup:
 			roof.rotation_bank.pick("close", 2, Catalog.candidates("close", 2), [])
 		_press_r(roof, 340)
 		roof._physics_process(dt)
@@ -777,7 +784,7 @@ func _buffered_strikes(hz: int) -> void:
 				check(roof.previous_tip.is_equal_approx(roof._joint(roof.limb)), "seed new limb")
 			if elapsed >= left+.20: break
 		check(roof.combat_time-buffered_at >= left+.20 and stopped == (scenario != "whiff"), "complete buffer observation "+scenario)
-		check(roof.rotation_bank.turn == 3+starts+int(roof.sequence.automatic), "one record per requested or earned start")
+		check(roof.rotation_bank.turn == warmup+1+starts+int(roof.sequence.automatic), "one record per requested or earned start")
 		if scenario in ["link","extended"]:
 			check(starts == 1 and roof.rhythm.stamina == 95. and not idle_between and not roof.pending, "one buffered light")
 		else:
@@ -854,7 +861,7 @@ func _link_routes(hz: int) -> void:
 # in isolation can still miss a partner bent over by the opening hit.
 func _studio_beats() -> void:
 	for row in [["Inverted pair", "close", 340, 0], ["Rolling chop", "close", 40, 0],
-			["Floor wheel", "close", 340, 0], ["Rake and return", "hook", 180, KEY_A],
+			["Drive hook", "close", 180, 0],
 			["Descending cross", "close", 340, 0], ["Dive and kick", "back", 340, KEY_S]]:
 		for easy in [true, false]:
 			var roof = _link_roof()
@@ -954,17 +961,25 @@ func _tier_ownership() -> void:
 			var source := Moves.source_id(move)
 			if sources[source] != level: overlap[source] = true
 	var home_cross_jab := Catalog.home("Cross jab")
-	var home_double_spin := Catalog.home("Double spin")
-	check(names.size() == 84 and sources.size() == 75 and multi == 17, "ordinary inventory")
+	var home_turning_heel := Catalog.home("Turning heel")
+	check(names.size() == 73 and sources.size() == 65 and multi == 11, "ordinary inventory")
+	for id in ["N3989","N3926","N6241","N3886","N6251"]:
+		check(not Moves.STUDIO.has_animation(id) and not sources.has(id), "retired Studio take "+id)
+	for id in ["scissor_kick_72b7b7f3","goalkeeper_drop_kick_df1bb868","Kicking","spot_skill03_03","gwen_skill05_01"]:
+		check(not Moves.STRIKES.has_animation(id) and not sources.has(id), "retired player strike "+id)
+	check(not Moves.SPECIAL.has_animation("Pivot counter") and not Moves.TECHNIQUE.has_animation("Spin_In_Place"), "retired special takes")
+	check(Moves.STRIKES.has_animation("gwen_skill03_02") or Moves.EXTRA.has_animation("gwen_skill03_02") or Moves.BANK.has_animation("gwen_skill03_02"), "shared sweep and windmill source")
+	for take in Moves.TAKES.values():
+		check(take.slice(0,3) != ["gwen_skill03_02",19,50], "retired wheel pair edit")
 	check(overlap.is_empty(), "%d sources overlap standalone tiers" % overlap.size())
-	check(home_cross_jab == 0 and home_double_spin == 2, "Cross jab Light, Double spin Heavy")
-	check(neutral_counts == [21,17,16], "standing cycles %s" % [neutral_counts])
+	check(home_cross_jab == 0 and home_turning_heel == 2, "Cross jab Light, Turning heel Heavy")
+	check(neutral_counts == [20,13,12], "standing cycles %s" % [neutral_counts])
 	check(Catalog.options("down",0) == ["Floor press","Falling palm","Diving fist"], "distinct Light contacts against a downed opponent")
 	check(full_singles.is_empty(), "Full has no singles")
 	for group in Catalog.CONTEXT.keys() + Catalog.TECHNIQUES.keys():
 		check(Catalog.options(group, 3).is_empty(), "no fourth pool for "+group)
 	for level in 3:
-		check(names.values().count(level) == [31,27,26][level] and sources.values().count(level) == [27,24,24][level], "name and source allocation %d" % level)
+		check(names.values().count(level) == [30,22,21][level] and sources.values().count(level) == [26,19,20][level], "name and source allocation %d" % level)
 
 func _motion_cycle() -> void:
 	var selector := Rotation.new(7)
@@ -1057,7 +1072,7 @@ func _pools() -> void:
 		var digest: String = clip.get_meta("sha256")
 		check(digest.length() == 64 and not hashes.has(digest), source+" has a distinct FBX")
 		hashes[digest] = true
-	check(hashes.size() >= 23, "All 23 additional FBX takes are present")
+	check(hashes.size() == 20, "All 20 additional FBX takes are present")
 	var sources := {}
 	var additions := {}
 	for place in ["close","mid","far"] + Catalog.CONTEXT.keys() + Catalog.TECHNIQUES.keys():
@@ -1075,7 +1090,7 @@ func _pools() -> void:
 					additions[id] = true
 					check(Moves.impact_time(name) > .035 and Moves.impact_time(name, Moves.hit_count(name)-1) < Moves.TAKES[name][3], name+" contacts in fitted span")
 			var floor_count := 3 if place in Moves.DIRECTIONS.values() or place in Catalog.TECHNIQUES else 1
-			if place in ["close","mid","far"]: floor_count = [21,17,16][level]
+			if place in ["close","mid","far"]: floor_count = [20,13,12][level]
 			check(unique.size() >= floor_count, "%s level %d has %d sources" % [place,level,unique.size()])
 			var rotation := Rotation.new(7)
 			var seen := {}
@@ -1100,8 +1115,8 @@ func _pools() -> void:
 			check(seen.size() == pool.size(), place+" has no starved cuts")
 		print("First repeated source (1-based) ", place, " ", repeats)
 	print("Playable ", playable.size(), " moves, ", sources.size(), " sources, ", additions.size(), " new")
-	check(sources.size()-additions.size() >= 53 and playable.size()-additions.size() >= 62, "original sources and edits")
-	check(additions.size() >= 16 and sources.size() >= 69 and Moves.FOLLOW_UPS.size() >= 15, "playable expansion")
+	check(sources.size()-additions.size() == 48 and playable.size()-additions.size() == 56, "original sources and edits")
+	check(additions.size() == 17 and sources.size() == 65 and Moves.FOLLOW_UPS.size() == 11, "playable expansion")
 	check(Moves.source_id("Cross") == Moves.source_id("Cross jab"), "one take")
 	var arms := ArmStrikes.new()
 	var bank := Rotation.new(7)

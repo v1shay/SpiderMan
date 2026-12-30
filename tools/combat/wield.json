@@ -1,0 +1,73 @@
+[
+  {
+    "id": "N6170",
+    "family": "F6170",
+    "rig": "venom_moves",
+    "take": "WieldThrow",
+    "kind": "Toss",
+    "source": "Rig Clips/Authoring/venom_moves/0193 - WieldThrow.res",
+    "sha256": "f3f17115730332e36793c959505bc90fb55f8161b0b1af841101dd525e1c3e0b",
+    "seconds": 1.21622,
+    "catch_s": 0.12,
+    "release_s": 0.6,
+    "rate": 1.4,
+    "floor_lift": [0.033, 0.033, 0.015, 0.048, 0.048, 0.048, 0.038, 0.03, 0.022, 0.016, 0.013, 0.016, 0.039, 0.042, 0.042, 0.034, 0.0, 0.029, 0.055, 0.068, 0.068, 0.068, 0.063, 0.048, 0.033, 0.02, 0.02, 0.02, 0.007, 0.0, 0.0, 0.0, 0.0, 0.0, 0.009, 0.03, 0.043, 0.043],
+    "airborne": false
+  },
+  {
+    "id": "N6167",
+    "family": "F0155",
+    "rig": "venom_moves",
+    "take": "WieldSwing",
+    "kind": "Swing",
+    "source": "Rig Clips/Authoring/venom_moves/0190 - WieldSwing.res",
+    "sha256": "30221eee4e15504795f46ffc81c6a959a2a0dc5e7559b8f14960e058928a08d9",
+    "seconds": 1.33333,
+    "catch_s": 0.19,
+    "release_s": 0.256,
+    "rate": 1.2,
+    "airborne": false
+  },
+  {
+    "id": "N6168",
+    "family": "F0156",
+    "rig": "venom_moves",
+    "take": "WieldSwing2",
+    "kind": "Swing",
+    "source": "Rig Clips/Authoring/venom_moves/0191 - WieldSwing2.res",
+    "sha256": "3b3717315caf2eb2d46300ae6cd32fe348834876dcc0c9ecc6de4c29dbd9bf36",
+    "seconds": 1.4,
+    "catch_s": 0.24,
+    "release_s": 0.316,
+    "rate": 1.2,
+    "airborne": false
+  },
+  {
+    "id": "N6166",
+    "family": "F0152",
+    "rig": "venom_moves",
+    "take": "WieldStomp",
+    "kind": "Overhead slam",
+    "source": "Rig Clips/Authoring/venom_moves/0189 - WieldStomp.res",
+    "sha256": "044b62b1f2ca69361d9b9256ec9e019f779511ce54f41d04216eab1a54b96c7f",
+    "seconds": 1.43333,
+    "catch_s": 0.195,
+    "release_s": 0.31,
+    "rate": 1.25,
+    "airborne": false
+  },
+  {
+    "id": "N6157",
+    "family": "F6157",
+    "rig": "venom_moves",
+    "take": "WieldFlySwing",
+    "kind": "Swing",
+    "source": "Rig Clips/Authoring/venom_moves/0180 - WieldFlySwing.res",
+    "sha256": "d6ffd49039801730e50145b0b519f67a2d931ab5203f97d52fbb0645595778a7",
+    "seconds": 0.875,
+    "catch_s": 0.125,
+    "release_s": 0.211,
+    "rate": 1.0,
+    "airborne": true
+  }
+]

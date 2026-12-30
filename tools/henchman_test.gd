@@ -711,11 +711,9 @@ func _twip_push() -> void:
 	roof.handle(release)
 	check(not roof.holding and roof.web_released_at - roof.web_pressed_at >= 280, "key-up latched in hitstop")
 	while roof.freeze > 0.: roof._physics_process(DT)
-	roof._step_web(DT)
 	check(roof.web == roof.Web.LINE and long_hold.velocity == Vector3.FORWARD*5., "280 ms hold survives hitstop")
-	roof.pull_wanted = true
 	roof._step_web(DT)
-	check(roof.web == roof.Web.PULLING and long_hold.pulled, "held line reels")
+	check(roof.web == roof.Web.PULLING and long_hold.pulled and roof.pending == KEY_R and long_hold.hits == 1, "release reels and queues one strike")
 	var anchor := await _twip_shot(roof, true, 220)
 	var start: Vector3 = roof.body.global_position
 	var press := InputEventKey.new()

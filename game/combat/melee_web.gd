@@ -1,6 +1,7 @@
 extends RefCounted
 ## Short-lived physical lines owned by one striking animation. T, traversal and
 ## Barrage each keep their own rig, hit state and lifetime.
+const Spacing = preload("res://combat/body_spacing.gd")
 const AirCombat = preload("res://combat/air_combat.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
 const Moves = preload("res://combat/moves.gd")
@@ -54,8 +55,11 @@ var _pivot := Vector3.ZERO
 var _swing := false
 var _anchor := {}
 var _next_pair := 0
+var _pair_gap := 1
 var _next_pin := 0
+var _pin_gap := 1
 var _next_floor := 3
+var _last_target_id := 0
 var _direction := Vector3.ZERO
 var _radial := Vector3.ZERO
 var _angle := 0.
@@ -139,6 +143,8 @@ func start(arena: Node, on_line: bool) -> void:
 	_slot += 1
 	var who: Node = arena.victim
 	if not _valid(arena,who): return
+	var same_target := who.get_instance_id() == _last_target_id
+	_last_target_id = who.get_instance_id()
 	var delta: Vector3 = who.global_position-arena.body.global_position
 	var far: bool = arena.body.grounded and delta.slide(Vector3.UP).length() > (3.4 if arena.easy else 2.8)
 	var sweep: bool = arena.move in ["Sweep","Leg sweep"] and moving(who)
@@ -160,12 +166,12 @@ func start(arena: Node, on_line: bool) -> void:
 	# Close neutral taps and the end of a combo can use the surroundings.
 	# Don't break a promised launcher or pin the partner mid-sequence.
 	if arena.body.grounded and not who.downed() and absf(delta.y) <= .55:
-		if _slot >= _next_pair: options.append(PAIR)
+		if _slot >= _next_pair and not arena.sequence.crowd: options.append(PAIR)
 		if (_slot >= _next_pin and not arena.sequence.remaining
 				and Moves.TAKES[arena.move][10] != "launch"):
 			options.append_array([WALL,OBJECT])
-			# Prefer a floor pin mid-string. Keep most openers free for a crossing.
-			if _slot >= _next_floor and (arena.chain > 0 or _slot >= _next_floor+3): options.append(FLOOR)
+			# Save the bare floor for repeat attacks so a fresh opponent can be crossed.
+			if same_target and _slot >= _next_floor and (arena.chain > 0 or _slot >= _next_floor+3): options.append(FLOOR)
 	if arena.level >= 2 and arena.body.grounded: options.append(TWIN)
 	options.append_array([KICK,ZIP])
 	while not options.is_empty():
@@ -211,8 +217,9 @@ func begin(technique: String, arena: Node, who: Node, other: Node = null) -> boo
 	var offset: Vector3 = who.global_position-body.global_position
 	var flat := offset.slide(Vector3.UP)
 	_direction = flat.normalized()
-	_long = arena.place != "air_switch" and body.grounded and flat.length() > (3.4 if arena.easy else 2.8)
-	if _long and (technique != ZIP or distant(arena) != who): return false
+	var transfer: bool = arena.place == "crowd_zip"
+	_long = transfer or (arena.place != "air_switch" and body.grounded and flat.length() > (3.4 if arena.easy else 2.8))
+	if _long and (technique != ZIP or (not transfer and distant(arena) != who)): return false
 	match technique:
 		TRIP:
 			if not moving(who): return false
@@ -391,9 +398,12 @@ func step(dt: float) -> void:
 		_attached = true
 		match kind:
 			PAIR:
-				_next_pair = _slot+3
+				# Alternate one and two eligible starts, twice the old cadence.
+				_next_pair = _slot+_pair_gap
+				_pair_gap = 3-_pair_gap
 			WALL,FLOOR,OBJECT:
-				_next_pin = _slot+3
+				_next_pin = _slot+_pin_gap
+				_pin_gap = 3-_pin_gap
 				_next_floor = _slot+5
 			INTERRUPT:
 				if _attacking(target) != _windup:
@@ -427,6 +437,23 @@ func _tension() -> float:
 	var taut := .095 if _waiting or _paired else clampf(_arena.impact*.55,.055,.095)
 	return smoothstep(.02,taut,_time)
 
+static func _footing(arena: Node, at: Vector3) -> bool:
+	var floor_hit: Dictionary = arena._ray(at+Vector3.UP*.25,at-Vector3.UP*.35)
+	return not floor_hit.is_empty() and floor_hit.normal.y > .75
+
+static func transfer_clear(arena: Node, flat: Vector3) -> bool:
+	if not _available(arena,true) and not _available(arena,false): return false
+	var start: Vector3 = arena.body.global_position
+	var motion := flat-flat.normalized()*SEPARATION
+	# A glancing path can slide around the previous opponent. A straight
+	# crossing through a fighter cannot make useful progress.
+	if Spacing.travel(arena,start,motion).dot(motion) < .25*motion.length_squared(): return false
+	if arena.body.test_move(arena.body.global_transform,motion): return false
+	var steps := ceili(motion.length()/.45)
+	for i in range(1,steps+1):
+		if not _footing(arena,start+motion*(float(i)/steps)): return false
+	return true
+
 func _reel(dt: float) -> void:
 	# AirCombat owns the entire 3D approach on these casts.
 	if _arena.place in AirCombat.WEB_ROUTES: return
@@ -435,11 +462,19 @@ func _reel(dt: float) -> void:
 	if _long:
 		if not _waiting: return
 		var motion := delta.normalized()*minf(maxf(0.,delta.length()-SEPARATION),_arena.REEL_SPEED*dt)
-		if _body.move_and_collide(motion):
+		var accepted := Spacing.travel(_arena,_body.global_position,motion)
+		if _arena.place == "crowd_zip":
+			if _time > .5 or not _footing(_arena,_body.global_position+accepted):
+				clear()
+				return
+		elif not accepted.is_equal_approx(motion):
+			clear()
+			return
+		if _body.move_and_collide(accepted):
 			clear()
 			return
 		_arena._face(target)
-		if delta.length()-motion.length() <= SEPARATION+.01:
+		if (delta-accepted).length() <= SEPARATION+.01:
 			_waiting = false
 			_arena.lunge_left = .65
 			_arena.approach = delta.normalized()*_arena.REEL_SPEED

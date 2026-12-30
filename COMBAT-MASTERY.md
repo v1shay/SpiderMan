@@ -6,11 +6,11 @@ Open the [fall route](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall), pres
 
 1. Aim at a standing opponent and **tap R**. Punches, kicks, acrobatics and automatic wrist webs share R. Watch for silk to arc out from a wrist and stick to the opponent. An assisted hit names the technique after **+ WEB**. No T press is required. Some attacks are plain strikes. Try a neutral Light for **Silk hook**, a swinging or aerial Medium for **Web vault**, and T then R for **Sling strike**. These rotate with other eligible attacks.
 2. Keep tapping **R without steering** in the open. A clean second strike can slide under a light opponent. Tap R again as you emerge behind them for a shoulder throw. In a crowd, watch for two enemies pulled together or a circular throw that hits bystanders. Against a heavy, you swing around them. Cover, spacing and interruptions matter.
-3. Hold R through **Full**, then release. Steer toward another opponent between hits. A jump, a swing or a grounded evade can cut the combination short. Incoming hits can interrupt you.
+3. Hold R through **Full**, then release. In a group, let go of movement to zip between reachable opponents automatically. Steer to favor a particular opponent. A jump, a swing or a grounded evade can cut the combination short. Incoming hits can interrupt you.
 4. At close range use **W + R** or press **R with the second W** of a double tap. A clean launcher lifts both fighters if there’s room. Release W and keep tapping **R** to stay with them. Aim toward another opponent and tap R to zip across levels. **S + R** slams, with one floor bounce per pursuit. Space is optional if the automatic follow was blocked and the prompt appears.
 5. Watch for the cue over the attacker. Double-tap **A** or **D** just before the blow lands. A perfect dodge automatically counters if the attacker stays within reach. Break their structure and land a close strike with **50 Focus** to finish automatically.
 
-Near a wall, crate or rock, an ordinary R can pin the opponent. A floor pin can also end a string. Try a lone opponent first with **5**, then switch to a group to see collisions. Movement, dodges and incoming attacks can interrupt a long exchange.
+Near a wall, crate or rock, an ordinary R can pin the opponent. A floor pin can end a string on repeat attacks against the same opponent. Try a lone opponent first with **5**, then switch to a group to see collisions. Movement, dodges and incoming attacks can interrupt a long exchange.
 
 ## Charge and movement
 
@@ -23,13 +23,13 @@ Near a wall, crate or rock, an ordinary R can pin the opponent. A floor pin can 
 
 Hold W or press a direction within 250 ms before R. W requests a ground launcher, A or D selects a side and S favors displacement. Full spends stamina once. A miss can end the route. Vary direction and charge because opponents learn repeated inputs, including when the animation changes.
 
-**Mechanical arms.** For Arm cross or Arm smash, charge neutral Heavy or Full on the ground within 1.75 m of an upright opponent. A loaded kit gets five opportunities per twelve eligible starts. On Full, the arm attack can follow the opener. In free flight press Space again for **Arm Dash** and aim through the target's chest. A fresh body hit deals 42 damage and can hit several enemies once each. Land or swing for at least 120 ms to recharge.
+**Mechanical arms.** For Arm cross or Arm smash, charge neutral Heavy or Full on the ground within 1.75 m of an upright opponent. A loaded kit gets five opportunities per twelve eligible starts. On Full, the arm attack can follow the opener. On the training roof, face an exposed opponent and double-tap **Space** for **Arm Dash**. For a slingshot, start on the ground, hold **Y** for at least 240 ms and release. Both home in, arc high at short range, rush low across the deck and stop at the first hit. An arm body hit deals 42 base damage. Land or swing for at least 120 ms to recharge.
 
 **Traversal.** Q or left mouse swings. The first two engaged catches add 20% and 40% of normal propulsion. Ground jumps use 60% lift and 45% of added drive. The first swing eases outward travel near the lip. Steer outward on the second to leave. Incoming speed can still carry you off. [Movement details](FIGHTING-SYSTEM.md#opening-movement-and-arm-dash)
 
 ## Web shots and grapples
 
-**Throw a prop.** Look for a small aqua T above a rock or crate within 12 m. Aim until the object glows. To disarm a rifleman, aim directly at the exposed gun. Hold **T** for at least 220 ms to pull it in. Turn to aim and release **T** to throw. You can release while it’s coming toward you. For a normal enemy tether, aim at the body.
+**Throw a prop.** Look for the aqua **F** above a rock, crate or exposed rifle within 12 m. Tap **F** once to pull, catch and throw. Keep the opponent you want to hit near the reticle. The throw leads visible enemies within 24 m. Cover or a late dodge can still stop the hit.
 
 Aim until the dot turns aqua. Tap T for a web shot up to 46 m. Within 3 m a tap pushes a light target roughly a metre. A heavy moves less. A gold WEBBED mark adds 18 to the next damaging R or Arm Dash hit before repeat penalties. Automatic R webs leave the manual T cooldown and mark system alone.
 
@@ -41,16 +41,16 @@ Aim until the dot turns aqua. Tap T for a web shot up to 46 m. Within 3 m a tap 
 | R then R then T | Web sweep against a nearby marked target |
 | R then T then tap R | Web-assisted uppercut |
 | R then T then hold R | Swing kick from 120 ms, with a linked follow-up from 500 ms |
-| Hold T at least 220 ms | Keep a line. Use T to reel, or charge R to reel and attack. On a light line A/D then R throws and S then R slams. On a heavy line release neutral R in the air for a wire strike. |
+| Hold T at least 220 ms | Release T to reel and start a Light strike during the approach. You can charge R before the windup to pick your own follow-up. On a light line A/D then R throws and S then R slams. On a heavy line release neutral R in the air for a wire strike. |
 
 Keep the target in sight. Geometry can cut a web, and a missed shot cannot reel. A long-range R zip requires a visible opponent ahead within 12 m.
 
 ## Defense and crew
 
-- **Perfect dodge** a melee strike 50–260 ms into the evade to gain 20 Focus and remove 25 structure. Slip counter or Pivot counter can follow against the same attacker. H has no combat action.
+- **Perfect dodge** a melee strike 50–260 ms into the evade to gain 20 Focus and remove 25 structure. Slip counter can follow against the same attacker. H has no combat action.
 - **Double-tap WASD** within 250 ms to dodge in that direction. The evade window runs from 50 to 320 ms. Dodge into a wall with a clear opponent nearby to rebound. During a surviving get-up, R in the final 200 ms can sweep an approaching attacker.
 - **Automatic finishers** need a confirmed strike, 50 Focus and a clear path to the same opponent within 2.5 m. Broken structure lasts up to 2.5 seconds. Alternating quick and Medium R hits builds Focus and breaks structure faster. Heavy opponents require two finisher contacts. You keep your Focus if the final hit misses or gets interrupted.
-- **U** remains Web Barrage with a 30-second cooldown. F and E retain their city actions.
+- **U** alternates wrist casts for Web Barrage with a 30-second cooldown. F keeps its city action when there is no combat throw available.
 - **1** changes difficulty, **2** swaps weights, **3** resets, **4** shows hitboxes and decisions and **5** cycles crew size. Two opponents spawn by default. Try three for a brawler, enforcer and rifleman. The first bullet halves maximum health until the roof clears. A second ends the run.
 
 Enemies knocked off a clear outer lip get caught on a safety web. They leave the fight immediately and hang for five seconds after the line tightens. The next crew arrives seven seconds after the last defeat.

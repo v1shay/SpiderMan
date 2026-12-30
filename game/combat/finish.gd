@@ -3,7 +3,7 @@ extends RefCounted
 ## Both fists must land on an enforcer.
 const PRESSURE := [12,18,28,28]
 const MOVES := {
-	"Wall restraint":"Wire drive", "Air smash":"Axe kick", "Disarm":"Reel catch",
+	"Wall restraint":"Drive", "Disarm":"Reel catch",
 	"Collision":"Swing kick", "Reversal":"Turning palm", "Guard break":"Body one-two",
 	"Takedown":"Power hook",
 }
@@ -80,7 +80,8 @@ func _wall(who: Node) -> bool:
 func offer(who: Node) -> String:
 	if not _near(who): return ""
 	if _wall(who): return "Wall restraint"
-	if who.state == "fall" and not who.is_on_floor(): return "Air smash"
+	# A sweep also enters fall at deck height and can still earn a grounded finish.
+	if who.state == "fall" and not who.is_on_floor() and (who.position.y > who.home.y+.3 or who.velocity.y > 1.5): return ""
 	if who.armed: return "Disarm"
 	if _partner(who): return "Collision"
 	var offset: Vector3 = who.global_position-arena.body.global_position
@@ -113,14 +114,13 @@ func commit(who: Node, style: String) -> bool:
 
 func move_name() -> String:
 	if target.heavy: return "Body one-two"
-	if target.downed() and kind != "Air smash": return "Palm slam"
+	if target.downed(): return "Palm slam"
 	return MOVES[kind]
 
 func contact(who: Node, part: int, at: Vector3) -> void:
 	arena.contact = true
 	if who != target or not _near(who): return
 	if kind == "Wall restraint" and not _wall(who): return
-	if kind == "Air smash" and (who.is_on_floor() or who.state != "fall"): return
 	if kind == "Disarm" and not who.armed: return
 	if kind == "Collision" and (not is_instance_valid(second) or second.dead or
 			second.global_position.distance_to(who.global_position) > 2.5 or not arena.squad.sight(who.chest(),second.chest())): return
@@ -133,10 +133,6 @@ func contact(who: Node, part: int, at: Vector3) -> void:
 	var push: Vector3 = arena.forward*5.
 	match kind:
 		"Wall restraint": push = arena.forward*11.
-		"Air smash":
-			who.ground_bounce = true
-			# Give the falling opponent a separate landing lane.
-			push = Vector3.DOWN*10. + arena.forward*3.5
 		"Disarm": who.disarm()
 		"Collision": push = (second.global_position-who.global_position).slide(Vector3.UP).normalized()*13.
 		"Reversal": push *= 1.6

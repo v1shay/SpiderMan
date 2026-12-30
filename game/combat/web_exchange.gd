@@ -75,28 +75,24 @@ func select(arena: Node, who: Node) -> String:
 		if arena.body.global_position.distance_to(other.global_position) < 3.5 and arena._clear_to(other):
 			crowd = true
 			break
+	# Use every safe linked opening. Save the outside path for a heavy
+	# opponent so a light can always lead into a rear shoulder pull.
 	if who.heavy: kind = OUTSIDE
 	elif rear: kind = SHOULDER
-	elif crowd and _turn%3 != 1: kind = CIRCLE
-	elif _turn%3 == 2: kind = OUTSIDE
+	elif crowd: kind = CIRCLE
 	else: kind = PASS
 	_start = arena.body.global_position
 	_center = who.global_position
 	if not _clear_path(arena,who):
 		kind = ""
 		return ""
-	if not rear:
-		_turn += 1
-		# Leave room in the rotation for normal strings and short web actions.
-		if _turn%4 == 0 and kind != CIRCLE:
-			kind = ""
-			return ""
+	if not rear: _turn += 1
 	_arena = arena
 	_who = who
 	_hits = who.hits
 	_clock = 0.
 	_intro = true
-	return "Reel catch" if throwing else ("Wire boots" if kind == OUTSIDE else "Turning palm")
+	return "Reel catch" if throwing else ("Intercept" if kind == OUTSIDE else "Turning palm")
 
 func _point(t: float) -> Vector3:
 	var gap := (_center-_start).slide(Vector3.UP).length()
@@ -144,8 +140,11 @@ func start() -> void:
 		hero.player.play("motion/duck_slide",.045)
 		hero.player.seek(0.,true)
 	else:
-		var entry: String = {PASS:"Duck under",OUTSIDE:"Cartwheel",SHOULDER:"Reel catch",CIRCLE:"Barrage"}[kind]
-		Moves.play(hero,entry,_side < 0.,_heading,false,.86)
+		var entry: String = {PASS:"Duck under",OUTSIDE:"Cartwheel",SHOULDER:"Reel catch",CIRCLE:"Reel catch"}[kind]
+		# Keep the full circular travel time when using the shorter grab.
+		var rate := .86
+		if kind == CIRCLE: rate *= Moves.TAKES[entry][3]/1.75
+		Moves.play(hero,entry,_side < 0.,_heading,false,rate)
 	_length = hero.player.current_animation_length/hero.player.speed_scale
 	if kind == SHOULDER: _length += Moves.TAKES["Object throw"][3]/.86
 
@@ -216,6 +215,7 @@ func _travel(t: float) -> bool:
 	elif kind == SHOULDER:
 		_turn_to(_heading.rotated(Vector3.UP,PI*_side*smoothstep(.15,.86,t)))
 	elif kind == CIRCLE:
+		_turn_to((next-_start).slide(Vector3.UP).normalized())
 		_sweep(_arena._joint("LeftHand"),_who.chest())
 	return true
 

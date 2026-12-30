@@ -1,6 +1,7 @@
 extends RefCounted
 ## Only the unfrozen combat clock advances links. A route spends one budget,
 ## including any beats lost to a miss, a failed transition or a cancellation.
+const Catalog = preload("res://combat/catalog.gd")
 const Links = preload("res://combat/links.gd")
 const Moves = preload("res://combat/moves.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
@@ -24,6 +25,8 @@ var offset := 0
 var confirmed := false
 var hit_at := 0.
 var arm := ""
+var crowd := false
+var visited := {}
 
 static func on_beat(seconds: float) -> bool:
 	return seconds >= -.090001 and seconds <= .120001
@@ -41,6 +44,8 @@ func clear() -> void:
 	current = ""
 	confirmed = false
 	arm = ""
+	crowd = false
+	visited.clear()
 
 func begin(level: int, family: String, who: Node, now: float) -> void:
 	if now-last_hit > WINDOW or level == 3 or automatic or not remaining.is_empty():
@@ -82,7 +87,8 @@ func full(forced := "", reserved := "", options := []) -> String:
 	elif forced:
 		var reaction: String = Moves.TAKES[forced][10]
 		var follow := ["Power hook","stand"]
-		if reaction == "launch": follow = ["Flip kick","air"]
+		if group == "air": follow = ["Spring kick" if forced != "Spring kick" else "Intercept","any"]
+		elif reaction == "launch": follow = ["Flip kick","air"]
 		elif reaction == "down" or group in ["throw","slam"]: follow = ["Palm slam","down"]
 		remaining = [[forced,"any"],follow]
 	else:
@@ -96,15 +102,19 @@ func share(beat: int) -> int:
 	@warning_ignore("integer_division")
 	return budget/beats + int(offset+beat < budget%beats)
 
+func flexible() -> bool:
+	return crowd and confirmed and not remaining.is_empty() and remaining[0][1] == "stand"
+
 func confirm(who: Node, clean: bool, precise: bool, varied: bool) -> void:
 	if confirmed: return
 	confirmed = true
-	if not clean or who.dead:
+	if not clean or (who.dead and not flexible()):
 		remaining.clear()
 		count = 0
 		last_hit = -INF
 		return
 	target = who
+	if crowd: visited[who.get_instance_id()] = true
 	last_hit = hit_at
 	if automatic or tier == 3 or not remaining.is_empty(): return
 	count += 1
@@ -117,13 +127,16 @@ func confirm(who: Node, clean: bool, precise: bool, varied: bool) -> void:
 	if not options.is_empty():
 		remaining = _pick(options)
 
-func next_step(place: String, who: Node) -> String:
+func next_step(place: String, who: Node, airborne := false) -> String:
 	if not confirmed or remaining.is_empty() or not who or who.dead: return ""
 	var low: bool = who.downed()
 	# An earned extension can adapt to a knockdown before spending its
 	# first beat. A committed Full must retain its authored requirements.
-	if not budget and low and remaining[0][1] == "stand":
+	var needs_air: bool = airborne and remaining[0][0] not in Catalog.AIRBORNE
+	if budget and needs_air: return ""
+	if needs_air or (not budget and low and remaining[0][1] == "stand"):
 		var family := "juggle" if place in ["juggle","catch"] else "down"
+		if airborne: family = "air"
 		remaining = _pick(Links.routes(family,""))
 		if remaining[0][0] == current: remaining.pop_front()
 	var requirement: String = remaining[0][1]

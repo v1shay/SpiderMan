@@ -75,7 +75,7 @@ func _draw() -> void:
 		var arrow := pin+Vector2.DOWN*22.*scale_ui
 		draw_polyline(PackedVector2Array([arrow+Vector2(-7,-4)*scale_ui,arrow+Vector2(0,3)*scale_ui,arrow+Vector2(7,-4)*scale_ui]),AQUA,3.*scale_ui,true)
 	if warming:
-		for pt in [13,14,15,16,17,20,26]: _label(center,"ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz −+.0123456789",GOLD,pt,true)
+		for pt in [13,14,15,16,17,18,20,26]: _label(center,"ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz −+.0123456789",GOLD,pt,true)
 	elif not arena.active: return
 	for dummy in arena.targets:
 		var top: Vector3 = dummy.global_position + Vector3.UP*2.14
@@ -99,10 +99,16 @@ func _draw() -> void:
 	if arena.health.state == "dead": return
 	var aim: Vector2 = size*arena.RETICLE
 	var meter = arena.rhythm
-	for marker in arena.throwables.markers:
-		var pin: Vector2 = camera.unproject_position(marker)*ratio
-		if pin.distance_to(aim) > 28.*scale_ui:
-			_label(pin,"T",AQUA,13)
+	var badge: Vector3 = arena.throwables.badge_position()
+	if badge.is_finite() and not camera.is_position_behind(badge):
+		var margin := Vector2.ONE*18.*scale_ui
+		var pin := camera.unproject_position(badge)*ratio - Vector2.DOWN*22.*scale_ui
+		if pin.distance_to(aim) < 35.*scale_ui: pin.y = aim.y-35.*scale_ui
+		pin = pin.clamp(margin,size-margin)
+		var cap := Rect2(pin-Vector2.ONE*16.*scale_ui,Vector2.ONE*32.*scale_ui)
+		draw_rect(cap.grow(2.*scale_ui),INK)
+		draw_rect(cap,AQUA)
+		draw_string(ThemeDB.fallback_font,cap.position+Vector2.DOWN*23.*scale_ui,"F",HORIZONTAL_ALIGNMENT_CENTER,cap.size.x,roundi(18.*scale_ui),INK)
 	draw_circle(aim,4.*scale_ui,INK)
 	draw_circle(aim,2.5*scale_ui,AQUA if arena.focus else Color.WHITE)
 	if meter.shot > 0.:
@@ -126,6 +132,8 @@ func _draw() -> void:
 		if arena.air.rebound_left > 0.: prompt = "R    Rebound strike"
 		elif arena.air.falling: prompt = "R    Queue follow-up"
 		else: prompt = "R    Air combo      S + R    Slam"
+	if arena.web == arena.Web.LINE and arena.holding:
+		prompt = "Release T    Reel and strike" if arena._web_ms() >= arena.HOLD_MS else "Hold T    Reel and strike"
 	if prompt:
 		_label(Vector2(center.x,68*scale_ui),prompt,AQUA,16,true)
 	elif arena.web == arena.Web.LINE:
@@ -146,5 +154,5 @@ func _draw() -> void:
 	var energy := "LOW STAMINA" if meter.exhaustion > 0. else "STAMINA  %d"%int(meter.stamina)
 	_label(Vector2(center.x,start.y-17.*scale_ui),energy+"     FOCUS  %d%s     U  Barrage  "%[arena.finish.focus,"  READY" if arena.finish.focus >= 50 else " / 50"]+ready,GOLD if meter.exhaustion > 0. else AQUA,13)
 	var mode := "EASY" if arena.easy else "HARD"
-	_label(Vector2(center.x,size.y-68*scale_ui),"Double-tap WASD  Dodge     R  Strike     T  Web · reel     Hold T  Pull object",Color.WHITE,14)
+	_label(Vector2(center.x,size.y-68*scale_ui),"Double-tap WASD  Dodge     R  Strike     T  Web · reel     F  Throw",Color.WHITE,14)
 	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes + AI      5  Crew of %d      W + R  Launch"%[mode,arena.crew],AQUA,13,true)

@@ -708,51 +708,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 1.5776,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.1624,
-      "joint": "RightFoot",
-      "knockdown": "knee down",
-      "move": "Scissor pair",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "knee left",
-      "response": "knee",
-      "source": "scissor_kick_72b7b7f3"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 1.5776,
-      "beat": 1,
-      "exit": 0.46,
-      "impact": 0.3016,
-      "joint": "LeftFoot",
-      "knockdown": "heel down left",
-      "move": "Scissor pair",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "heel",
-      "response": "heel left",
-      "source": "scissor_kick_72b7b7f3"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.685714,
-      "beat": 0,
-      "exit": 0.66,
-      "impact": 0.18857135,
-      "joint": "RightFoot",
-      "knockdown": "boot down",
-      "move": "Drop kick",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "boot left",
-      "response": "boot",
-      "source": "goalkeeper_drop_kick_df1bb868"
-    },
-    {
-      "attacker": "player",
       "attacker_exit": 0.54,
       "beat": 0,
       "exit": 0.46,
@@ -813,21 +768,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 0.45,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.217241379310345,
-      "joint": "LeftFoot",
-      "knockdown": "heel down left",
-      "move": "High kick",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "heel",
-      "response": "heel left",
-      "source": "Kicking"
-    },
-    {
-      "attacker": "player",
       "attacker_exit": 0.816,
       "beat": 0,
       "exit": 0.46,
@@ -840,96 +780,6 @@
       "reflected": "heel left",
       "response": "heel",
       "source": "Mma_Kick_2"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.75,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.133928571428571,
-      "joint": "RightHand",
-      "knockdown": "cross down",
-      "move": "Flurry",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "cross left",
-      "response": "cross",
-      "source": "spot_skill03_03"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.75,
-      "beat": 1,
-      "exit": 0.46,
-      "impact": 0.214285714285714,
-      "joint": "LeftHand",
-      "knockdown": "jab down left",
-      "move": "Flurry",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "jab",
-      "response": "jab left",
-      "source": "spot_skill03_03"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.75,
-      "beat": 2,
-      "exit": 0.46,
-      "impact": 0.428571428571429,
-      "joint": "LeftHand",
-      "knockdown": "gut down left",
-      "move": "Flurry",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "gut",
-      "response": "gut left",
-      "source": "spot_skill03_03"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.75,
-      "beat": 3,
-      "exit": 0.46,
-      "impact": 0.535714285714286,
-      "joint": "RightHand",
-      "knockdown": "hook down",
-      "move": "Flurry",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "hook left",
-      "response": "hook",
-      "source": "spot_skill03_03"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.72,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.116129032258065,
-      "joint": "RightFoot",
-      "knockdown": "heel down",
-      "move": "Double spin",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "heel left",
-      "response": "heel",
-      "source": "gwen_skill05_01"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.72,
-      "beat": 1,
-      "exit": 0.66,
-      "impact": 0.487741935483871,
-      "joint": "RightFoot",
-      "knockdown": "boot down",
-      "move": "Double spin",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "boot left",
-      "response": "boot",
-      "source": "gwen_skill05_01"
     },
     {
       "attacker": "player",
@@ -1113,36 +963,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 0.68,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.153548387096774,
-      "joint": "LeftFoot",
-      "knockdown": "knee down left",
-      "move": "Wheel pair",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "knee",
-      "response": "knee left",
-      "source": "gwen_skill03_02"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.68,
-      "beat": 1,
-      "exit": 0.46,
-      "impact": 0.504516129032258,
-      "joint": "RightFoot",
-      "knockdown": "heel down",
-      "move": "Wheel pair",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "heel left",
-      "response": "heel",
-      "source": "gwen_skill03_02"
-    },
-    {
-      "attacker": "player",
       "attacker_exit": 0.32,
       "beat": 0,
       "exit": 0.46,
@@ -1245,96 +1065,6 @@
       "reflected": "smash",
       "response": "smash left",
       "source": "N3884"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.79,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.207894736842105,
-      "joint": "RightFoot",
-      "knockdown": "knee down",
-      "move": "Floor wheel",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "knee left",
-      "response": "knee",
-      "source": "N3886"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.79,
-      "beat": 1,
-      "exit": 0.46,
-      "impact": 0.332631578947368,
-      "joint": "LeftFoot",
-      "knockdown": "heel down left",
-      "move": "Floor wheel",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "heel",
-      "response": "heel left",
-      "source": "N3886"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.79,
-      "beat": 2,
-      "exit": 0.46,
-      "impact": 0.415789473684211,
-      "joint": "RightFoot",
-      "knockdown": "knee down",
-      "move": "Floor wheel",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "knee left",
-      "response": "knee",
-      "source": "N3886"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.79,
-      "beat": 3,
-      "exit": 0.46,
-      "impact": 0.540526315789474,
-      "joint": "LeftFoot",
-      "knockdown": "heel down left",
-      "move": "Floor wheel",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "heel",
-      "response": "heel left",
-      "source": "N3886"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.56,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.186666666666667,
-      "joint": "LeftHand",
-      "knockdown": "hook down left",
-      "move": "Rake and return",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "hook",
-      "response": "hook left",
-      "source": "N3926"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.56,
-      "beat": 1,
-      "exit": 0.46,
-      "impact": 0.485333333333333,
-      "joint": "LeftHand",
-      "knockdown": "cross down left",
-      "move": "Rake and return",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "cross",
-      "response": "cross left",
-      "source": "N3926"
     },
     {
       "attacker": "player",
@@ -1473,21 +1203,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 0.3375,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.1125,
-      "joint": "RightHand",
-      "knockdown": "hook down",
-      "move": "Skimming hook",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "hook left",
-      "response": "hook",
-      "source": "N3989"
-    },
-    {
-      "attacker": "player",
       "attacker_exit": 0.819,
       "beat": 0,
       "exit": 0.46,
@@ -1518,21 +1233,6 @@
     },
     {
       "attacker": "player",
-      "attacker_exit": 0.5775,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.1925,
-      "joint": "RightHand",
-      "knockdown": "cross down",
-      "move": "Wire drive",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "cross left",
-      "response": "cross",
-      "source": "N6241"
-    },
-    {
-      "attacker": "player",
       "attacker_exit": 0.727273,
       "beat": 0,
       "exit": 0.46,
@@ -1545,21 +1245,6 @@
       "reflected": "smash",
       "response": "smash left",
       "source": "N6244"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.487059,
-      "beat": 0,
-      "exit": 0.66,
-      "impact": 0.162353,
-      "joint": "RightFoot",
-      "knockdown": "boot down",
-      "move": "Wire boots",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "boot left",
-      "response": "boot",
-      "source": "N6251"
     },
     {
       "attacker": "player",
@@ -1664,7 +1349,7 @@
       "recipient": "henry",
       "reflected": "snare left",
       "response": "snare",
-      "source": "Spin_In_Place"
+      "source": "spot_skill02"
     },
     {
       "attacker": "player",
@@ -1679,7 +1364,7 @@
       "recipient": "henry",
       "reflected": "jab",
       "response": "jab left",
-      "source": "Spin_In_Place"
+      "source": "spot_skill02"
     },
     {
       "attacker": "player",
@@ -1694,7 +1379,7 @@
       "recipient": "henry",
       "reflected": "snare left",
       "response": "snare",
-      "source": "Spin_In_Place"
+      "source": "spot_skill02"
     },
     {
       "attacker": "player",
@@ -1709,7 +1394,7 @@
       "recipient": "henry",
       "reflected": "jab",
       "response": "jab left",
-      "source": "Spin_In_Place"
+      "source": "spot_skill02"
     },
     {
       "attacker": "player",
@@ -1724,7 +1409,7 @@
       "recipient": "henry",
       "reflected": "snare left",
       "response": "snare",
-      "source": "Spin_In_Place"
+      "source": "spot_skill02"
     },
     {
       "attacker": "player",
@@ -1739,7 +1424,7 @@
       "recipient": "henry",
       "reflected": "catch",
       "response": "catch left",
-      "source": "Spin_In_Place"
+      "source": "spot_skill02"
     },
     {
       "attacker": "player",
@@ -1800,21 +1485,6 @@
       "reflected": "rise",
       "response": "rise left",
       "source": "Slip counter"
-    },
-    {
-      "attacker": "player",
-      "attacker_exit": 0.6,
-      "beat": 0,
-      "exit": 0.46,
-      "impact": 0.266666666666667,
-      "joint": "RightFoot",
-      "knockdown": "heel down",
-      "move": "Pivot counter",
-      "onset": 0.0,
-      "recipient": "henry",
-      "reflected": "heel left",
-      "response": "heel",
-      "source": "Pivot counter"
     },
     {
       "attacker": "player",
@@ -1960,13 +1630,12 @@
   ],
   "finish_overrides": "Body one-two on heavy, Palm slam on grounded downed opponent",
   "finishers": {
-    "Air smash": "Axe kick",
     "Collision": "Swing kick",
     "Disarm": "Reel catch",
     "Guard break": "Body one-two",
     "Reversal": "Turning palm",
     "Takedown": "Power hook",
-    "Wall restraint": "Wire drive"
+    "Wall restraint": "Drive"
   },
   "hold": {
     "approach": "airborne descending opponent, confirmed upper-body sweep",

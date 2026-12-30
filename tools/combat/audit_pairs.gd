@@ -65,11 +65,14 @@ func _initialize() -> void:
 			var row := _contact(move,beat,response,false)
 			row.joint = CONTACTS.get(move,"")
 			row.impact = "sweep"
-			if Moves.TAKES.has(move):
+			if move == "Barrage":
+				row.source = Moves.source_id("Twip")
+				row.attacker_exit = 1.75
+				row.impact = .16+.25*beat
+			elif Moves.TAKES.has(move):
 				row.source = Moves.source_id(move)
 				row.attacker_exit = Moves.TAKES[move][3]
-				if move == "Barrage": row.impact = .16+.25*beat
-				elif move in ["Object throw","Twip"]: row.release = Moves.impact_time(move)
+				if move in ["Object throw","Twip"]: row.release = Moves.impact_time(move)
 				else:
 					row.impact = Moves.impact_time(move,beat)
 					if not row.joint: row.joint = Moves.limb_of(move,false,beat)

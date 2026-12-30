@@ -746,7 +746,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if training and training.active: training.handle(event)
 	if full_city and not paused and event.is_action_pressed("inspect_city", false):
-		_interact()
+		_inspect()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause", false):
@@ -795,7 +795,7 @@ func _phone_event(args: Array) -> void:
 			_set_overlay(true,false)
 		"stick": player.touch_axis = Vector2(float(args[1]),float(args[2])).limit_length()
 		"keys": player.touch_keys(int(args[1]))
-		"inspect": _interact()
+		"inspect": _inspect()
 
 var _pending_pickup := false
 var _preview_serial := 0
@@ -805,8 +805,12 @@ func _ensure_carry() -> bool:
 	if city.web_packs and not await city.web_packs.fetch("carry"): return false
 	return Hero.load_carry()
 
-func _interact() -> void:
+func _inspect() -> void:
 	if _pending_pickup: return
+	if training and training.try_quick_throw(): return
+	_interact()
+
+func _interact() -> void:
 	if Hero.carry_bank == null and not city.carrying():
 		var target := city.nearby_prop(player.camera,player.global_position)
 		if target:

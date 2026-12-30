@@ -22,23 +22,22 @@ const OUTGOING := {
 	"Ground hammer":["knee"], "Drop hammer":["smash"], "Reverse compass":["heel"],
 	"Compass kick":["heel"], "Inside crescent":["heel"], "Toe strike":["gut"],
 	"Outside crescent":["heel"], "Turning crescent":["heel"], "Triple wheel":["heel","knee","heel"],
-	"Scissor pair":["knee","heel"], "Drop kick":["boot"], "Body one-two":["gut","cross"],
-	"Lead snap":["jab"], "Gut hook":["gut"], "High kick":["heel"], "Power roundhouse":["heel"],
-	"Flurry":["cross","jab","gut","hook"], "Double spin":["heel","boot"],
+	"Body one-two":["gut","cross"],
+	"Lead snap":["jab"], "Gut hook":["gut"], "Power roundhouse":["heel"],
 	"Flash punch":["jab"], "Split kicks":["boot","heel"], "Diving fist":["smash"],
 	"Kick and palm":["boot","cross"], "Cross jab":["cross","jab"], "Drive hook":["cross","hook"],
-	"Double hook":["hook","gut"], "Wheel pair":["knee","heel"], "High snap":["heel"],
+	"Double hook":["hook","gut"], "High snap":["heel"],
 	"Inverted pair":["jab","rise"], "Rolling chop":["smash","elbow"],
-	"Turning palm":["hook"], "Falling palm":["smash"], "Floor wheel":["knee","heel","knee","heel"],
-	"Rake and return":["hook","cross"], "Plunge":["smash"], "Spring kick":["rise"],
+	"Turning palm":["hook"], "Falling palm":["smash"],
+	"Plunge":["smash"], "Spring kick":["rise"],
 	"Vaulting fist":["rise"], "Double palm":["cross"], "Descending cross":["smash","cross"],
-	"Somersault heel":["rise"], "Anvil":["smash"], "Body check":["gut"], "Skimming hook":["hook"],
-	"Dive and kick":["smash","boot"], "Wire drive":["cross"], "Floor press":["smash"],
-	"Wire boots":["boot"], "Reel catch":["catch"], "Swinging fist":["hook"],
+	"Somersault heel":["rise"], "Anvil":["smash"], "Body check":["gut"],
+	"Dive and kick":["smash","boot"], "Floor press":["smash"],
+	"Reel catch":["catch"], "Swinging fist":["hook"],
 	"Arm cross":["stock"], "Arm smash":["smash"], "Twip":["snare"], "Arm Dash":["boot"],
 	"Barrage":["snare","jab","snare","jab","snare","catch"],
 	"Silk hook":["hook"], "Web vault":["boot"], "Sling strike":["gut"],
-	"Slip counter":["rise"], "Pivot counter":["heel"], "Object throw":["stock"], "Collision":["boot"],
+	"Slip counter":["rise"], "Object throw":["stock"], "Collision":["boot"],
 }
 
 static var henry := _henry_library()
@@ -55,7 +54,7 @@ static func mapped(move: String, beat: int) -> bool:
 static func outgoing(move: String, beat: int, mirror: bool, fall: bool) -> String:
 	if not mapped(move,beat): return ""
 	var left := mirror
-	if Moves.TAKES.has(move) and move != "Barrage":
+	if Moves.TAKES.has(move):
 		var limb := Moves.limb_of(move,mirror,beat)
 		if limb: left = limb.begins_with("Left")
 	elif move == "Barrage": left = (beat%2 == 1) != mirror

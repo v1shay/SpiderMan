@@ -1,17 +1,14 @@
 extends RefCounted
-## One provisional T, one wrist and at most one object in motion. Idle props
-## use their own static colliders. Only a committed pull disables a collider.
+## One F acquires the highlighted object. The Wield take owns the hand
+## until recovery ends, independently of the projectile's swept flight.
+const Wield = preload("res://combat/wield.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
 const Roof = preload("res://combat/training_roof.gd")
 const MeleeWeb = preload("res://combat/melee_web.gd")
 const REACH := 12.
 const INSPECT := 8
 const GRAVITY := Vector3.DOWN*17.
-const RATE := preload("res://combat/rhythm.gd").COMBAT_RATE
-const CATCH := 12./30./RATE
-const RELEASE := 8./30./RATE
-const FINISH := 18./30./RATE
-enum Phase { IDLE, PRESS, CAST, REEL, HOLD, WINDUP, FLIGHT, FOLLOW }
+enum Phase { IDLE, CAST, REEL, WINDUP, FLIGHT, FOLLOW }
 
 class Item:
 	var mesh: MeshInstance3D
@@ -34,20 +31,24 @@ var loose: Array[Item] = []
 var left := true
 var active: bool:
 	get: return phase != Phase.IDLE and (phase != Phase.FLIGHT or _posing)
-var provisional: bool:
-	get: return phase == Phase.PRESS
 var phase := Phase.IDLE
 var _item: Item
 var _hover: Item
-var markers := PackedVector3Array()
+var _choice := 0
+var _displayed: Item
+var _displayed_choice := 0
+var _next: Array[int] = [0,0]
+var _take := {}
+var _step_seconds := 1./60.
+var _nearby := PhysicsShapeQueryParameters3D.new()
 var _glow: MeshInstance3D
-var _started := 0
 var _age := 0.
 var _aim := Vector3.INF
 var _velocity := Vector3.ZERO
 var _posing := false
 var _borrowed := false
 var _fresh_gun := false
+var _rounds := 0
 var _sweep := PhysicsShapeQueryParameters3D.new()
 var _samples := PackedVector3Array()
 var _suit := -1
@@ -55,6 +56,10 @@ var _reach := 0.
 
 func setup(owner) -> void:
 	arena = owner
+	_nearby.shape = SphereShape3D.new()
+	_nearby.shape.radius = REACH+2.
+	_nearby.collision_mask = 1 | INSPECT
+	_sweep.shape = BoxShape3D.new()
 	_sweep.collision_mask = 1 | INSPECT
 	_glow = MeshInstance3D.new()
 	var rim := StandardMaterial3D.new()
@@ -163,15 +168,15 @@ func _remove(item: Item) -> void:
 func _clear_pose() -> void:
 	if _posing:
 		_posing = false
-		arena.object_pose("clear")
+		arena.object_pose("")
 
 func cancel() -> void:
-	markers.clear()
 	_hover = null
+	_displayed = null
 	_glow.hide()
 	if phase == Phase.IDLE: return
-	if phase in [Phase.CAST,Phase.REEL,Phase.HOLD,Phase.WINDUP]: arena.strand.clear_visual()
-	if phase in [Phase.REEL,Phase.HOLD,Phase.WINDUP,Phase.FLIGHT]: _restore()
+	if phase in [Phase.CAST,Phase.REEL,Phase.WINDUP]: arena.strand.clear_visual()
+	if phase in [Phase.REEL,Phase.WINDUP,Phase.FLIGHT]: _restore()
 	phase = Phase.IDLE
 	_item = null
 	_aim = Vector3.INF
@@ -182,7 +187,16 @@ func _restore() -> void:
 	# under the grip on interruption, never leave a collider in midair.
 	if _fresh_gun:
 		_fresh_gun = false
-		if not is_instance_valid(_item.mesh) or not _land(_item.home*_item.mesh.get_aabb().get_center()):
+		var owner := _item.gunner
+		if is_instance_valid(owner) and owner.armed:
+			_remove(_item)
+			return
+		if not _drop_rifle():
+			# A floor may have streamed out or the fight moved to an edge.
+			if is_instance_valid(owner):
+				owner.armed = true
+				owner.rounds = _rounds
+				owner.rifle.show()
 			_remove(_item)
 			return
 	if is_instance_valid(_item.mesh) and _item.mesh.is_inside_tree():
@@ -192,13 +206,20 @@ func _restore() -> void:
 	if _borrowed: arena.body.street.return_prop()
 	_borrowed = false
 
+func _drop_rifle() -> bool:
+	if not is_instance_valid(_item.mesh): return false
+	var start := _item.home*_item.mesh.get_aabb().get_center()
+	for origin in [start,arena.body.global_position+Vector3.UP]:
+		for offset in [Vector3.ZERO,Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+			if _land(origin+offset): return true
+	return false
+
 func _ready() -> bool:
 	return arena.active and not arena.blocked() and arena._can_attack() and not arena.health.busy() \
 		and arena.web == arena.Web.NONE and not arena.pending and not arena.move and not arena.tether \
 		and not arena.can_reconnect() and not arena.reel_queued and not arena.sweep_target \
-		and not arena.rhythm.charging and arena.rhythm.shot <= 0. \
-		and not arena.melee_web.kind and not arena.body.combat_dodging and not arena.freeze \
-		and not (arena.combat_time-arena.inputs.last <= 1.15 and arena.inputs.suffix([KEY_R,KEY_R]))
+		and not arena.rhythm.charging and not arena.finish.pending and not arena.air.grip \
+		and not arena.melee_web.kind and not arena.body.combat_dodging and not arena.freeze
 
 func _ray_end(eye: Vector3, view: Vector3, distance: float) -> Dictionary:
 	return arena.get_world_3d().direct_space_state.intersect_ray(
@@ -220,117 +241,154 @@ func _prop(body: StaticBody3D) -> Item:
 	if not arena.body.street.has_method("borrow_prop"): return null
 	return Item.new(mesh,body,"Crate" if body.get_meta("semantic_kind") == "loose_crate" else "Planter")
 
-func _wrist() -> Vector3:
+func _wrist(hand := left) -> Vector3:
 	var hero = arena.body.hero
-	return hero.wrist_position(left) + arena.body.global_position-hero.global_position
+	return hero.wrist_position(hand) + arena.body.global_position-hero.global_position
 
-func _linked(item: Item) -> bool:
-	if not is_instance_valid(item.mesh) or not item.mesh.is_visible_in_tree() or item.mesh.is_queued_for_deletion(): return false
-	if item.body == null:
-		if not is_instance_valid(item.gunner) or item.gunner not in arena.targets or item.gunner.dead or not item.gunner.armed: return false
-	elif not is_instance_valid(item.body) or not item.body.collision_layer: return false
-	if not MeleeWeb._available(arena,left): return false
-	var delta := item.center()-_wrist()
-	if delta.length() > REACH: return false
-	var hit := _ray_end(_wrist(),delta,1.)
-	return not hit or hit.collider == item.body
+func _visible(item: Item) -> bool:
+	return is_instance_valid(item.mesh) and item.mesh.is_visible_in_tree() and not item.mesh.is_queued_for_deletion()
 
-func _pick() -> Item:
-	if not _ready(): return null
-	var ray := _reticle()
-	var eye := ray[0]
-	var view := ray[1]
-	var depth := REACH+eye.distance_to(arena.body.global_position)+1.
-	var hit := _ray_end(eye,view,depth)
-	var best: Item
-	if hit:
-		depth = eye.distance_to(hit.position)
-		best = _prop(hit.collider as StaticBody3D)
-	# Test the actual rifle in grip space. A forearm or torso closer to
-	# the reticle than its exposed surface still owns an ordinary T.
+func _screen_distance(at: Vector3) -> float:
+	var camera: Camera3D = arena.body.camera
+	if camera.is_position_behind(at): return INF
+	var uv := camera.unproject_position(at)/camera.get_viewport().get_visible_rect().size
+	if not Rect2(Vector2.ZERO,Vector2.ONE).has_point(uv): return INF
+	return uv.distance_to(arena.RETICLE)
+
+func _exposed(item: Item) -> bool:
+	var camera: Camera3D = arena.body.camera
+	var eye := camera.get_camera_transform().origin
+	if _visible_point(eye,item.center(),item): return true
+	# An enemy's forearm often covers the grip but leaves the barrel exposed.
+	return not item.body and _visible_point(eye,item.gunner.muzzle(),item)
+
+func _visible_point(eye: Vector3, to: Vector3, item: Item) -> bool:
+	var hit := _ray_end(eye,to-eye,1.)
+	if hit and hit.collider != item.body: return false
+	if not item.body:
+		# Stop at the near surface so the gunner's hand behind the grip
+		# doesn't occlude the weapon it is holding.
+		var gun := item.mesh
+		var entry = gun.get_aabb().intersects_segment(gun.to_local(eye),gun.to_local(to))
+		if entry != null: to = gun.to_global(entry)
 	for who in arena.targets:
-		if who.dead: continue
-		if who.get("armed") and who.rifle.is_visible_in_tree():
-			var gun: MeshInstance3D = who.rifle
-			var entry = gun.get_aabb().grow(.025).intersects_segment(gun.to_local(eye),gun.to_local(eye+view*depth))
-			if entry != null:
-				depth = eye.distance_to(gun.to_global(entry))
-				best = Item.new(gun,null,"Rifle")
-				best.gunner = who
-	if not best: return null
-	for who in arena.targets:
-		if not who.dead and Hitbox.sweep(who.rig,eye,eye+view*depth,.005) >= 0: return null
-	for hand in [true,false]:
-		left = hand
-		if _linked(best): return best
-	return null
-
-func handle_press() -> bool:
-	if phase != Phase.IDLE: return active
-	var candidate := _pick()
-	if not candidate or not _hover or _hover.mesh != candidate.mesh: return false
-	_item = candidate
-	_hover = candidate
-	arena._snapshot_web()
-	_started = Time.get_ticks_msec()
-	_suit = arena.body.hero.index
-	phase = Phase.PRESS
+		if not who.dead and Hitbox.sweep(who.rig,eye,to,.005) >= 0: return false
 	return true
 
-func tap(now := Time.get_ticks_msec()) -> void:
-	if not provisional: return
-	if now-_started >= arena.HOLD_MS:
-		_commit()
-		return
-	cancel()
-	arena._object_tap()
+func _linked(item: Item, hand := left) -> bool:
+	if not _visible(item): return false
+	if not item.body:
+		if not is_instance_valid(item.gunner) or item.gunner not in arena.targets or item.gunner.dead \
+				or not item.gunner.armed or item.gunner.rifle != item.mesh: return false
+	elif not is_instance_valid(item.body) or not item.body.collision_layer or item.body.is_queued_for_deletion(): return false
+	elif item not in loose:
+		var current := _prop(item.body)
+		if not current or current.mesh != item.mesh or current.kind != item.kind: return false
+	if not MeleeWeb._available(arena,hand): return false
+	var wrist := _wrist(hand)
+	var delta := item.center()-wrist
+	if delta.length_squared() > REACH*REACH: return false
+	var hit := _ray_end(wrist,delta,1.)
+	if hit and hit.collider != item.body: return false
+	# Use the same oriented volume on selection, reel and flight.
+	_sweep.shape.size = (item.size()-.012*Vector3.ONE).max(Vector3.ONE*.04)
+	_sweep.transform = Transform3D(item.mesh.global_basis.orthonormalized(),item.center())
+	var ignore: Array[RID] = [arena.body.get_rid()]
+	if item.body: ignore.append(item.body.get_rid())
+	_sweep.exclude = ignore
+	return _blocked(item.center(),wrist) >= 1.
 
-func handle_release(now := Time.get_ticks_msec()) -> bool:
-	if not active: return false
-	if provisional:
-		if now-_started < arena.HOLD_MS:
-			tap(now)
-			return true
-		_commit()
-	if phase in [Phase.CAST,Phase.REEL,Phase.HOLD,Phase.WINDUP] and not _aim.is_finite():
-		_aim = _aim_point()
-		if phase == Phase.HOLD: _windup()
-	return true
+func _candidates() -> Array[Item]:
+	var found: Array[Item] = loose.duplicate()
+	for who in arena.targets:
+		if who.dead or not who.get("armed") or not who.rifle.is_visible_in_tree(): continue
+		var weapon := Item.new(who.rifle,null,"Rifle")
+		weapon.gunner = who
+		found.append(weapon)
+	_nearby.transform.origin = arena.body.global_position+Vector3.UP
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	for result in space.intersect_shape(_nearby,48):
+		var solid := result.collider as StaticBody3D
+		if not solid or solid.has_meta("arena_prop"): continue
+		var prop := _prop(solid)
+		if prop: found.append(prop)
+	return found
 
-func _commit() -> void:
-	if not _ready() or not _linked(_item):
-		cancel()
-		return
-	phase = Phase.CAST
-	_age = 0.
+func refresh_choice() -> void:
+	var previous := _hover
+	_hover = null
+	if phase != Phase.IDLE or not _ready() or not Wield.count(): return
+	var airborne: bool = not arena.body.grounded
+	var first := Wield.ground_count() if airborne else 0
+	var count := Wield.count()-first if airborne else Wield.ground_count()
+	if not count: return
+	var best := INF
+	var seen := {}
+	for item in _candidates():
+		if not _visible(item) or seen.has(item.mesh): continue
+		seen[item.mesh] = true
+		var score := _screen_distance(item.center())
+		if previous and previous.mesh == item.mesh: score -= .04
+		if score >= best or not _exposed(item): continue
+		var hands := 0
+		for i in count:
+			var index := first+(_next[int(airborne)]+i)%count
+			var hand := Wield.is_left(index)
+			var bit := 1 << int(hand)
+			if hands & bit: continue
+			hands |= bit
+			if not _linked(item,hand): continue
+			score += .15*item.center().distance_to(_wrist(hand))/REACH
+			if score < best:
+				best = score
+				_hover = item
+				_choice = index
+			break
+
+func chosen_mesh() -> MeshInstance3D:
+	return _hover.mesh if _hover and _visible(_hover) else null
+
+func badge_position() -> Vector3:
+	var mesh := chosen_mesh()
+	if not mesh: return Vector3.INF
+	var box := mesh.global_transform*mesh.get_aabb()
+	return box.get_center()+Vector3.UP*box.size.y*.5
+
+func quick_throw() -> bool:
+	if phase != Phase.IDLE: return true
+	# Physics may have chosen a new candidate since the last rendered
+	# frame. The displayed mesh and wrist still own this press.
+	var candidate := _displayed if _displayed else _hover
+	if not candidate: return false
+	var index := _displayed_choice if _displayed else _choice
+	_displayed = null
 	_hover = null
 	_glow.hide()
-	_reach = maxf(.065,_wrist().distance_to(_item.center())/arena.WEB_SPEED)
-	arena.rhythm.shot = arena.rhythm.SHOT_WAIT
+	var airborne := Wield.is_airborne(index)
+	left = Wield.is_left(index)
+	if not _ready() or airborne == arena.body.grounded or not _linked(candidate) \
+			or not is_finite(_screen_distance(candidate.center())) or not _exposed(candidate):
+		return true
+	var heading: Vector3 = (-arena.body.camera.global_basis.z).slide(Vector3.UP).normalized()
+	if heading.is_zero_approx(): heading = arena.body.facing
+	_take = Wield.play(arena.body.hero,index,heading)
+	if _take.is_empty(): return true
+	_next[int(airborne)] = index+1-(Wield.ground_count() if airborne else 0)
+	_item = candidate
+	_suit = arena.body.hero.index
+	phase = Phase.CAST
+	_age = 0.
+	_reach = minf(_take.catch*.45,_wrist().distance_to(_item.center())/arena.WEB_SPEED)
 	_posing = true
-	arena.object_pose("pull")
-
-func _grip() -> Vector3:
-	var camera: Camera3D = arena.body.camera
-	var grip := _wrist()-camera.global_basis.z*(.20+_item.size().length()*.45)
-	var extent := (_item.mesh.global_transform*_item.mesh.get_aabb()).size.y*.5
-	grip.y = maxf(grip.y,arena.body.global_position.y+extent+.06)
-	return grip
+	arena.object_pose(_take.name)
+	draw()
+	return true
 
 func _catch() -> void:
-	var box := BoxShape3D.new()
-	box.size = (_item.size()-.012*Vector3.ONE).max(Vector3.ONE*.04)
-	_sweep.shape = box
-	_sweep.transform = Transform3D(_item.mesh.global_basis.orthonormalized(),_item.center())
-	var ignore: Array[RID] = [arena.body.get_rid()]
-	if _item.body: ignore.append(_item.body.get_rid())
-	_sweep.exclude = ignore
-	if _blocked(_item.center(),_grip()) < 1.:
-		cancel()
-		return
 	if not _item.body:
 		var gun := _item.mesh
 		var owner := _item.gunner
+		_rounds = owner.rounds
 		if not owner.disarm():
 			cancel()
 			return
@@ -390,15 +448,43 @@ func _aim_point() -> Vector3:
 			end = Hitbox.point
 	return end
 
-func _windup() -> void:
-	phase = Phase.WINDUP
-	_age = 0.
-	arena.object_pose("throw")
+func assisted_aim(origin: Vector3, speed: float) -> Vector3:
+	var camera: Camera3D = arena.body.camera
+	var eye := camera.get_camera_transform().origin
+	var best := INF
+	var range_m := INF
+	var target: Node
+	for who in arena.targets:
+		if who.dead or not who.is_visible_in_tree(): continue
+		var core: Vector3 = who.core()
+		var distance := origin.distance_to(core)
+		if distance > 24.: continue
+		var score := _screen_distance(core)
+		if not is_finite(score) or score > best or (is_equal_approx(score,best) and distance >= range_m): continue
+		if _ray_end(eye,core-eye,1.) or _ray_end(origin,core-origin,1.): continue
+		best = score
+		range_m = distance
+		target = who
+	if not target: return _aim_point()
+	var velocity: Vector3 = (target.global_position-target.previous)/_step_seconds
+	var core: Vector3 = target.core()
+	var point := core
+	# A second estimate accounts for travel toward or away from the hand.
+	for pass_index in 2:
+		var travel := origin.distance_to(point)/speed
+		var lead := velocity*minf(travel,.65)
+		# On long, slow throws favor the leading edge of the target's
+		# reach. The total offset remains bounded even during a dash.
+		if travel > .65:
+			lead += (velocity*(travel-.65)).limit_length(.55)
+		point = core+lead.limit_length(2.5)
+	return point
 
 func _throw() -> void:
 	arena.strand.clear_visual()
-	var delta := _aim-_item.center()
 	var speed := 21. if _item.kind in ["Crate","Planter"] else 29.
+	_aim = assisted_aim(_item.center(),speed)
+	var delta := _aim-_item.center()
 	var travel := clampf(delta.length()/speed,.025,1.65)
 	_velocity = delta/travel-GRAVITY*travel*.5
 	# Span stock to muzzle with overlapping spheres. A sideways rifle
@@ -410,7 +496,6 @@ func _throw() -> void:
 	phase = Phase.FLIGHT
 
 func _flight(dt: float) -> void:
-	if _age >= FINISH: _clear_pose()
 	var from := _item.center()
 	var to := from+(_velocity+GRAVITY*dt*.5)*dt
 	_velocity += GRAVITY*dt
@@ -465,68 +550,59 @@ func _finish_at(at: Vector3) -> void:
 	phase = Phase.FOLLOW if _posing else Phase.IDLE
 
 func step(dt: float) -> void:
+	if dt <= 0.: return
+	_step_seconds = dt
 	for i in range(loose.size()-1,-1,-1):
 		var entry := loose[i]
 		if not is_instance_valid(entry.mesh) or not is_instance_valid(entry.body) or (is_instance_valid(entry.gunner) and entry.gunner.armed):
 			if _item == entry: cancel()
 			_remove(entry)
-	markers.clear()
 	if phase == Phase.IDLE:
-		_hover = _pick()
-		if not _hover and _ready():
-			# Only mark reachable loose items with a clear camera view.
-			var eye: Vector3 = arena.body.camera.global_position
-			for entry in loose:
-				var at := entry.center()
-				if not entry.body.collision_layer or arena.body.camera.is_position_behind(at): continue
-				if at.distance_squared_to(arena.body.global_position) > REACH*REACH: continue
-				var hit := _ray_end(eye,at-eye,1.)
-				if not hit or hit.collider == entry.body:
-					markers.append(at + Vector3.UP*(entry.size().y*.5+.16))
+		refresh_choice()
 		return
-	if phase == Phase.FOLLOW:
-		_age += dt
-		if _age >= FINISH or _suit != arena.body.hero.index: cancel()
-		return
-	if _suit != arena.body.hero.index or not is_instance_valid(_item.mesh) or not _item.mesh.is_visible_in_tree() \
-			or (phase >= Phase.REEL and not is_instance_valid(_item.body)):
+	if _suit != arena.body.hero.index or (_item and (not _visible(_item) or (phase >= Phase.REEL and not is_instance_valid(_item.body)))):
 		cancel()
 		return
 	_age += dt
-	match phase:
-		Phase.PRESS:
-			if Time.get_ticks_msec()-_started >= arena.HOLD_MS: _commit()
-		Phase.CAST:
-			if not _linked(_item): cancel()
-			elif _age >= _reach: _catch()
-		Phase.REEL,Phase.HOLD,Phase.WINDUP:
-			var from := _item.center()
-			var grip := _grip()
-			var end := from.lerp(grip,dt/maxf(dt,CATCH-_age+dt)) if phase == Phase.REEL else grip
-			if not MeleeWeb._available(arena,left) or arena._ray(_wrist(),from) or _blocked(from,end) < 1.:
-				cancel()
-				return
-			_item.mesh.global_position += end-from
-			if phase == Phase.WINDUP and _age >= RELEASE: _throw()
-			elif phase == Phase.REEL and _age >= CATCH:
-				phase = Phase.HOLD
-				arena.object_pose("hold")
-				if _aim.is_finite(): _windup()
-		Phase.FLIGHT: _flight(dt)
+	if _posing:
+		arena.body.hero.player.advance(dt)
+		if _age+1e-6 >= _take.end: _clear_pose()
+	if phase == Phase.FOLLOW:
+		if not _posing: phase = Phase.IDLE
+		return
+	if phase == Phase.CAST:
+		if not _linked(_item):
+			cancel()
+			return
+		if _age < _reach: return
+		_catch()
+	if phase in [Phase.REEL,Phase.WINDUP]:
+		var from := _item.center()
+		var grip := _wrist()
+		var end := from.lerp(grip,dt/maxf(dt,_take.catch-_age+dt))
+		if not MeleeWeb._available(arena,left) or arena._ray(grip,from) or _blocked(from,end) < 1.:
+			cancel()
+			return
+		_item.mesh.global_position += end-from
+		if phase == Phase.REEL and _age+1e-6 >= _take.catch:
+			arena.strand.clear_visual()
+			phase = Phase.WINDUP
+		if _age+1e-6 >= _take.release: _throw()
+	elif phase == Phase.FLIGHT: _flight(dt)
 
 func draw() -> void:
-	_glow.visible = _hover != null and is_instance_valid(_hover.mesh) and _hover.mesh.is_visible_in_tree()
+	if _hover and not _ready(): _hover = null
+	_displayed = _hover
+	_displayed_choice = _choice
+	_glow.visible = chosen_mesh() != null
 	if _glow.visible:
 		_glow.mesh = _hover.mesh.mesh
 		_glow.global_transform = _hover.mesh.global_transform
-	if phase in [Phase.CAST,Phase.REEL,Phase.HOLD,Phase.WINDUP] and is_instance_valid(_item.mesh):
+	if phase in [Phase.CAST,Phase.REEL] and is_instance_valid(_item.mesh):
 		var wrist: Vector3 = arena.body.hero.wrist_position(left)
 		var tip := _item.center()
-		if phase == Phase.CAST: tip = wrist.lerp(tip,clampf(_age/_reach,.02,1.))
+		if phase == Phase.CAST: tip = wrist.lerp(tip,clampf(_age/maxf(_reach,.001),.02,1.))
 		arena.strand.prepare_surface(wrist,tip)
 
 func prompt() -> String:
-	if phase in [Phase.CAST,Phase.REEL,Phase.HOLD,Phase.WINDUP]:
-		return "Aim, then release T to throw" if not _aim.is_finite() else ""
-	if _hover: return "Hold T to pull "+_hover.kind.to_lower()
-	return ""
+	return "F  Throw" if chosen_mesh() else ""

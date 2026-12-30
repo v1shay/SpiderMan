@@ -347,18 +347,10 @@ func _step_dash(dt: float, controls: Dictionary, held: bool) -> void:
 		dash_age += dt
 		if dash_age >= ArmKit.END: dash_age = INF
 	if not controls.get("arm_dash",false) or not dash_ready:return
-	# The visual kit can finish streaming during the move. Never hold input for IO.
-	prepare_dash()
-	if not harness.loaded() and not harness.request:
-		harness.select_style(ArmKit.for_suit(Hero.CHARACTERS[hero.index]))
-	if not anchor.is_empty(): detach(false)
-	clear_flight()
-	_air_from_swing = false
-	_air_flip_time = 0.
-	_takeoff_time = 0.
-	_jump_buffer = 0.
-	_crane_freefall = false
-	_swing_consumed = held
+	_prepare_dash_launch(held)
+	if combat_opening.charge.available():
+		_begin_roof_charge("arm", combat_opening.charge.acquire.call(), 1.)
+		return
 	# Add impulse to the current trajectory. A descent trades some of its
 	# vertical speed for range, while a rising release keeps its climb.
 	var pace := horizontal(velocity).length()
@@ -392,7 +384,48 @@ func _step_dash(dt: float, controls: Dictionary, held: bool) -> void:
 	_dash_contact = vault != "wall"
 	dash_started.emit()
 
+func _prepare_dash_launch(held: bool) -> void:
+	# The visual kit can finish streaming during the move. Never hold input for IO.
+	prepare_dash()
+	if not harness.loaded() and not harness.request:
+		harness.select_style(ArmKit.for_suit(Hero.CHARACTERS[hero.index]))
+	if not anchor.is_empty(): detach(false)
+	clear_flight()
+	_air_from_swing = false
+	_air_flip_time = 0.
+	_takeoff_time = 0.
+	_jump_buffer = 0.
+	_crane_freefall = false
+	_swing_consumed = held
+
+func _begin_roof_charge(kind: String, target: Node3D, power: float) -> void:
+	_coyote = 0.
+	_dash_thrust = 0.
+	_dash_lift = 0.
+	_dash_contact = false
+	_dash_id += 1
+	dash_started.emit()
+	combat_opening.charge.begin(self, kind, target, power)
+	vault = "forward"
+	dash_bank = 0.
+	dash_age = 0.
+	if kind == "arm": dash_ready = false
+	burst = .46
+
+func _advance_roof_charge(dt: float) -> void:
+	var charge := combat_opening.charge
+	dash_tick = Vector2(charge.age, charge.age+dt)
+	var segment := charge.advance(self, dt)
+	if not segment.is_empty(): _dash_segments.append(segment)
+	if charge.kind.is_empty(): return
+	# Drive the existing forward arm kit and fitted dash pose on both casts.
+	dash_age = .82*charge.age/charge.duration
+	_airtime += dt
+	_floor_distance = _measure_floor()
+	_update_pose(charge.heading, false)
+
 func _discard_dash() -> void:
+	combat_opening.charge.stop(self)
 	_dash_segments.clear()
 	_dash_contact = false
 	dash_discarded.emit()
@@ -756,8 +789,15 @@ func _step_slingshot(dt: float, controls: Dictionary) -> bool:
 	if not sling.active:
 		if not controls.get("sling_start", false) or ui_pointer or not grounded or _ride or not anchor.is_empty():
 			return false
+		var combat := combat_opening.charge.available()
+		var enemy: Node3D = combat_opening.charge.acquire.call() if combat else null
 		if not sling.acquire(self):
-			return false
+			if not enemy or not sling.acquire_roof(self, enemy): return false
+		if combat:
+			sling.combat_only = true
+			if enemy:
+				var line := horizontal(enemy.global_position-global_position)
+				if not line.is_zero_approx(): sling.heading = line.normalized()
 		web_moves.reset()
 		_move_intent = Vector3.ZERO
 		_jump_charge = -1.
@@ -780,6 +820,17 @@ func _step_slingshot(dt: float, controls: Dictionary) -> bool:
 	if controls.get("sling_hold", false):
 		sling.age += dt
 		phase = "Web slingshot"
+		return true
+	var fighting := combat_opening.charge.available()
+	if sling.combat_only or fighting:
+		var target: Node3D = combat_opening.charge.acquire.call() if fighting else null
+		if sling.age < sling.CONTACT or not target or not sling.pins_visible(self):
+			sling.reset()
+			return false
+		sling.release = 0.
+		_prepare_dash_launch(false)
+		_begin_roof_charge("sling", target, sling.power)
+		_advance_roof_charge(dt)
 		return true
 	var launch := sling.launch_velocity(heading, sling.power)
 	if sling.age < sling.CONTACT or not _air_path_clear(launch, .24):
@@ -865,6 +916,8 @@ func step(dt: float, controls: Dictionary) -> void:
 		for segment in _dash_segments:
 			dash_segment.emit(_dash_id, segment.start, segment.end, segment.from_age, segment.to_age)
 		_dash_segments.clear()
+	var charge := combat_opening.charge
+	if charge.kind != "" and charge.age >= charge.duration: charge.stop(self)
 
 func _step_motion(dt: float, controls: Dictionary) -> void:
 	if Engine.get_physics_frames() <= _resume_after_physics_frame:
@@ -887,6 +940,14 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 	access.tick(dt)
 	web_moves.tick(dt)
 	sling.tick(dt)
+	if combat_opening.charge.kind != "":
+		var cast: bool = controls.get("swing", false) and not _web_input_held
+		if cast or controls.get("zip", false) or controls.get("point_launch", false) or controls.get("trick", false):
+			_discard_dash()
+		else:
+			_web_input_held = controls.get("swing", false)
+			_advance_roof_charge(dt)
+			return
 	if street.carrying(): street.step_carry(dt)
 	if charge_jump.strength > 0.:
 		charge_jump.age += dt
@@ -995,7 +1056,7 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 	if jump and not grounded and _coyote <= 0. and anchor.is_empty() and not (
 		wall_run.active or grind.active or thread_gap.active or access.active() or
 		web_moves.pulling() or web_moves.zipping() or preview_mode or ui_pointer):
-		if wall_run.try_near(wish, true, _air_from_swing):
+		if not (dash_ready and combat_opening.charge.available()) and wall_run.try_near(wish, true, _air_from_swing):
 			_web_input_held = held
 			return
 		controls = controls.duplicate()
@@ -1003,6 +1064,10 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 		controls.jump = false
 		jump = false
 	_step_dash(dt,controls,held)
+	if combat_opening.charge.kind != "":
+		_web_input_held = held
+		_advance_roof_charge(dt)
+		return
 	if wall_run.active:
 		if held and not _web_input_held and not jump:
 			wall_run.swing_off()
@@ -3064,7 +3129,9 @@ func _process(dt: float) -> void:
 				.62 * (1.0 - smoothstep(.39, .89, web_moves.zip_phase())))
 		if not loop_heading.is_zero_approx():
 			desired_facing = desired_facing.slerp(loop_heading, _loop_blend)
-		if sling.active:
+		if combat_opening.charge.kind != "":
+			desired_facing = combat_opening.charge.heading
+		elif sling.active:
 			desired_facing = sling.heading
 		elif grounded and hero.training_heading != Vector3.ZERO:
 			# Steering during a strike must not turn the stance away from the
@@ -3279,7 +3346,7 @@ func _process(dt: float) -> void:
 	if not preview_mode and (_jump_charge > 0. or charge_jump.strength > 0.):
 		charge_jump.render(hero, render_position, facing, _jump_charge, pace)
 	if not preview_mode and (sling.active or sling.releasing()):
-		if sling.active or (not grounded and anchor.is_empty() and hero.current == _takeoff_clip):
+		if sling.active or sling.combat_only or (not grounded and anchor.is_empty() and hero.current == _takeoff_clip):
 			sling.render(hero, render_position)
 		else:
 			sling.reset()

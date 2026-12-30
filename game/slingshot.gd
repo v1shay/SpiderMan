@@ -8,6 +8,7 @@ const FULL := 1.58
 const UP := Vector3.UP
 var lines: Array[WebRig3D] = []
 var single_left := true
+var combat_only := false
 var pins := PackedVector3Array()
 var heading := Vector3.FORWARD
 var age := 0.0
@@ -39,6 +40,7 @@ func tick(dt: float) -> void:
 			reset()
 
 func reset() -> void:
+	combat_only = false
 	release = INF
 	age = 0.0
 	notice = 0.0
@@ -96,6 +98,36 @@ func _posts(player, origin: Vector3) -> bool:
 		best = score
 		heading = course
 		pins = pair
+	return not pins.is_empty()
+
+# The skyline cast may have no usable gap on the flat training slab.
+# Brace against actual visible roof hits. Near an edge, try shorter lanes.
+func acquire_roof(player: Node3D, target: Node3D) -> bool:
+	reset()
+	var at := player.global_position
+	var origin: Vector3 = at+player.CHEST
+	heading = (target.global_position-at).slide(UP).normalized()
+	if heading.is_zero_approx(): heading = player.look
+	var side := heading.cross(UP)
+	for sign_x: float in [-1., 1.]:
+		for ahead: float in [5., 2.5, .75]:
+			var goal := at+heading*ahead+side*2.*sign_x
+			var surface: Dictionary = player.street.hit(goal+UP*1.5, goal-UP*.75)
+			if surface.is_empty(): continue
+			var point: Vector3 = surface.position
+			var hit: Dictionary = player.street.hit(origin, point+origin.direction_to(point)*.12)
+			if hit.is_empty() or point.distance_to(hit.position) > .08: continue
+			single_left = sign_x < 0.
+			pins.append(hit.position)
+			break
+	combat_only = not pins.is_empty()
+	return combat_only
+
+func pins_visible(player: Node3D) -> bool:
+	var origin: Vector3 = player.global_position+player.CHEST
+	for point in pins:
+		var hit: Dictionary = player.street.hit(origin, point+origin.direction_to(point)*.16)
+		if hit.is_empty() or point.distance_to(hit.position) > .1: return false
 	return not pins.is_empty()
 
 func acquire(player) -> bool:

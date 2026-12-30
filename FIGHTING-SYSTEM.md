@@ -18,8 +18,9 @@ This guide covers the playable hero and Henry squad on `final-fighting-system-fu
 | W, A, D or S then R | Hold W or press a direction within 250 ms before R while facing an opponent. The direction is remembered through the charge. In the air W and S select rise and dive. On a light line A/D throw and S slams. |
 | W W, A A, S S or D D | Press, release and press the same direction again within 250 ms to dodge. |
 | Tap T | Fire from the extended wrist. Tap again to grapple. Gold WEBBED means one bonus remains. Aqua means it was spent. |
-| Hold T over a highlighted object or rifle | Pull after 220 ms. Release toward your current aim. |
-| Hold T on an enemy for 220 ms or longer | Release and wait for **WEB LINE**. Press T again to reel, or release R to reel and attack. |
+| F over a marked prop or rifle | Catch and throw with one press. |
+| Hold T for at least 220 ms | Release to reel into a Light strike. Charge R before the strike begins to choose a different attack. |
+| Double Space or hold Y and release | On the training roof, home in with an arm dash or slingshot. |
 | U | Web Barrage. The HUD shows its remaining cooldown. |
 | 1 / 2 | Toggle Easy and Hard / swap which opponents are heavy. |
 | 3 / 4 / 5 | Reset the encounter and meters / toggle hitboxes and AI decisions / cycle the crew from one to four. |
@@ -38,17 +39,17 @@ The first close exchange with a crew softens swings and ground jumps. Within 15 
 
 The [measured deck](game/combat/training_roof.gd) excludes updraft launches, continuing draft forces, wing thermal lift and vent columns. The exclusion applies before the encounter, during combat and after crew clear. Nearby roofs retain their own vents.
 
-**Arm Dash** uses the hero's body. Press Space in free flight after the ground jump window, clear of wall and traversal actions. Landing or holding a swing for at least 120 ms recharges it. A launch interrupts the old attack. During powered travel from 85 to 790 ms, each enemy you cross can take one hit in travel order. You can hit two in one pass. Both the contact and the enemy's center must be clear of cover. A landing approach counts. The slide afterward, a wall vault and trailing arms cannot hit.
+**Rooftop charges.** During a live encounter on the deck, double-tap Space to dash or hold Y on the ground for at least 240 ms and release. Full slingshot power takes 1.58 seconds. Face an exposed fighter. The charge tracks the target, lifts before striking down at close range and travels low over longer gaps. Cover, lost support and the edge of the deck limit travel. The first real body contact ends the charge. Landing or holding a swing for 120 ms recharges Arm Dash. Ordinary city launches keep their traversal physics.
 
-A fresh body hit deals **42** damage with 12 m/s horizontal push and 3 m/s lift before resistance. A head hit deals 63, an arm hit 34 and a primed body hit 60. Dash has its own learned pattern, no melee stamina cost and no speed bonus. Aim for chest height. A rising launch can clear the opponent entirely.
+Arm Dash deals **42** base damage with 12 m/s horizontal push and 3 m/s lift before resistance. A head hit deals 63. Slingshot deals 30–50 base damage depending on charge.
 
 ## R timing and damage
 
 | Release after | Tier | Stamina | Base damage | Speed | Min. recovery | Neutral ground sources |
 |---|---|---:|---|---|---|---:|
-| 0–119 ms | Light | 5 | 9–12 | 0.8814× | 180 ms | 21 |
-| 120–299 ms | Medium | 10 | 17–24 | 0.819× | 240 ms | 17 |
-| 300–499 ms | Heavy | 18 | 32–49 | 0.78× | 320 ms | 16 |
+| 0–119 ms | Light | 5 | 9–12 | 0.8814× | 180 ms | 20 |
+| 120–299 ms | Medium | 10 | 17–24 | 0.819× | 240 ms | 13 |
+| 300–499 ms | Heavy | 18 | 32–49 | 0.78× | 320 ms | 12 |
 | 500 ms and up | Full | 18 | 125% of opener base across the route | 0.741× opener | 380 ms | Linked |
 
 Power rises within medium and heavy, and stops increasing at 500 ms. Each move has a weight from 12 to 32. That weight sets its position within the tier's damage range. The stamina meter holds 100, starts refilling after 550 ms and recovers 25 per second. A miss still costs stamina. Insufficient stamina flashes LOW STAMINA. Web shots, dodges, traversal and Barrage use no melee stamina.
@@ -58,17 +59,18 @@ Charge uses elapsed key time, including hitstop. One released R waits through a 
 R, T and automatic follow-ups wait for the fitted attack to finish. A damaging final beat can skip the extra recovery lockout. A miss or fully learned hit requires full recovery. A legal dodge can still cancel a chain. A move that deals no damage leaves a 450 ms counter opportunity. Hits link for 1.15 seconds. Standing still between them plays Stance.
 
 - **Approach.** Easy can select a target within 3.4 m on the ground or 4 m in the air. Hard uses 2.8 m and a narrower facing test. The game remembers the target at the start of a charge and the camera aim at release. It checks range and line of sight when the strike starts. All charge tiers can turn into a strike and step toward it. The step budget is 2.25 m on Easy or a line and 1.45 m on Hard, shared by all hits. It accounts for the active limb's sideways offset, slides against solid geometry and stops when the opponent slips out of the attack direction.
+- **Spacing.** Relative body sweeps block crossings and preserve lateral movement. During melee the animated torso also checks the opponent’s chest, hips and head. A synchronized grip or scripted crossing can move past its own partner.
 - **Limb contact.** Each ordinary blow sweeps its actual hand or foot, then its forearm or shin, against eleven capsules on Henry's animated body. The window starts 35 ms before the authored contact and ends up to 75 ms after it. Closely spaced blows transfer to the next limb sooner. The early window favors the intended height over the guard. City geometry blocks contact. Each blow can hit one opponent once, including an opponent who steps in front. A directional grapple or aerial wire strike can hit only its tethered opponent.
 - **Damage.** Multiply base by 1.5 for head, 1 for body, 0.8 for arm or 0.85 for leg. Add a separate closing-speed bonus of up to 60% of base at 36 m/s. Add 18 once for a primed web. Apply that opponent's repeat multiplier last. A damaging blow triggers a short freeze, an impact star, camera shake and a reaction. The HUD counts landed blows and their damage.
 - **Multi-hit balance.** Divide 125% of the move's base across its authored contacts and round per blow. Each can miss or hit a different zone. Early hits give a light reaction, small push and 30 ms freeze. The last blow supplies the listed finish. Missing a beat never awards its damage. One input costs stamina once and teaches each affected enemy once.
 
 ## Combos and position
 
-The ordinary pool contains **84 named moves from 75 body motions**. Seventeen moves have two to four contacts. Two equipped patterns reuse existing body motions. Three contextual web strikes and two dodge counters have separate performances. A mirrored strike, another suit, a different cut or a new charge speed can change the look without adding a source.
+The ordinary pool contains **73 named moves from 65 body motions**. Eleven moves have two or three contacts. Two equipped patterns reuse existing body motions. Three contextual web strikes and one dodge counter have separate performances. A mirrored strike, another suit, a different cut or a new charge speed can change the look without adding a source.
 
 ### Choosing a strike
 
-[Catalog](game/combat/catalog.gd) owns 31 Light names from 27 takes, 27 Medium names from 24 takes and 26 Heavy names from 24 takes. Each source belongs to one standalone tier. Full draws a sequence. Explicit airborne and tether actions, counters, linked steps and equipped contacts can cross those boundaries. The [inventory](tasks/rooftop-animations.md#attack-inventory) lists exceptions and measured cycles.
+[Catalog](game/combat/catalog.gd) owns 30 Light names from 26 takes, 22 Medium names from 19 takes and 21 Heavy names from 20 takes. Each source belongs to one standalone tier. Full draws a sequence. Explicit airborne and tether actions, counters, linked steps and equipped contacts can cross those boundaries. The [inventory](tasks/rooftop-animations.md#attack-inventory) lists exceptions and measured cycles.
 
 Each suit caches contact limbs, reach, timing, start and end poses, limb speeds, planted feet, displacement and hip rotation from the existing fitted clips. The first contact must fit the situation. Floor requirements, an occupied swing hand, projected height, approach, lunge clearance and sight can remove a candidate. Among unused compatible sources, linked attacks favor the requested branch, then match the planted foot, direction of travel and limb positions. Recent history breaks ties. It can rotate through alternate cuts. Every actual hit still requires a live sweep.
 
@@ -80,15 +82,15 @@ A free wrist can cast on the first R at any tier. [MeleeWeb](game/combat/melee_w
 
 Automatic casts bow away from the shoulder where there is space. A short-lived patch follows the actual joint hit. On a confirmed assist the caption adds **+ WEB** and the technique name. Ordinary lines stay visible through hitstop and retract for up to 140 ms of combat time without exerting any more force. Canceling the move clears both the line and its patch. A manual T mark has its own lifetime.
 
-- **Chest zip punch and reel kick.** A short pull closes the gap. An aimed grounded zip can reach 12 m. The player moves by collision sweeps up to 27 m/s toward 1.25 m separation. The opener waits for arrival. Hard has a narrower forward lane. T keeps the precise reticle selection.
+- **Chest zip punch and reel kick.** A short pull closes the gap. An aimed grounded zip can reach 12 m. The player moves by collision sweeps up to 27 m/s toward 1.25 m separation. The opener winds up during the zip and waits for arrival before contact. Hard has a narrower forward lane. T keeps the precise reticle selection.
 - **Web trip and wrist interrupt.** A sweep can snag a moving foot. Catch an attacking wrist during windup to interrupt it. A disarmed opponent loses the rifle, lock and stock attack and can still chase.
 - **Pendulum kick and orbit strike.** A real overhead point within 12 m or an existing swing line supports an arc. A clear lateral path allows an orbit behind a target.
 - **Double pull and twin-line drive.** Two wrists pull separate bodies toward each other or drive a single-contact heavy attack. A confirmed double pull deals 18 damage to each opponent on collision. A blocked line or interrupted pull gives no collision damage.
-- **Launch and drag and wall restraint.** Pull a launched opponent downward for a floor bounce or press a standing one into a real wall. Wall contact under tension triggers a two-second restraint. A floor or a nearby crate or rock can also anchor a restraint.
-- **Crossing and shoulder pull.** On a close, linked Light or Medium, release movement and tap R. A supported lane lets the hero slide under the lifted target and turn into a palm strike. A further neutral R can reel the target over the shoulder. Against a heavy, the hero takes an outside path into a kick. [WebExchange](game/combat/web_exchange.gd) uses existing slide, cartwheel, spin, catch, throw and strike clips.
+- **Launch and drag and wall restraint.** Pull a launched opponent downward for a floor bounce or press a standing one into a real wall. Wall contact under tension triggers a two-second restraint. A nearby crate or rock can also anchor a restraint. Floor pins require a repeat target. Double pulls and restraints each alternate one and two R starts between opportunities, down from three.
+- **Crossing and shoulder pull.** On a close, linked Light or Medium, release movement and tap R. Every eligible link with a clear, supported lane lets the hero slide under the lifted target and turn into a palm strike. A further neutral R can reel the target over the shoulder. Against a heavy, the hero takes an outside path into a kick. [WebExchange](game/combat/web_exchange.gd) uses existing slide, cartwheel, catch, throw and strike clips.
 - **Circle throw.** In a group a light opponent can swing around the player. The body and taut line sweep through bystanders, each for 14 damage at most once per swing. Walls, missing support and incoming hits can prevent completion.
 
-Three original attacks supplement the ordinary rotation. **Silk hook** uses the free wrist on a neutral grounded Light. **Web vault** can enter from a neutral Medium above an opponent or during a swing. It can use an overhead anchor or a direct reel. **Sling strike** rotates with Wire drive on compatible left-wrist T–R tethers below Full. The [motion record](game/combat/SOURCES.txt) lists the joints, release frames and sources.
+Three original attacks supplement the ordinary rotation. **Silk hook** uses the free wrist on a neutral grounded Light. **Web vault** can enter from a neutral Medium above an opponent or during a swing. It can use an overhead anchor or a direct reel. **Sling strike** rotates with Drive on compatible left-wrist T–R tethers below Full. The [motion record](game/combat/SOURCES.txt) lists the joints, release frames and sources.
 
 ### Aerial and line attacks
 
@@ -105,7 +107,7 @@ Neutral R taps sustain pursuit on contact. Recovery length determines how long b
 
 On a **heavy** line, release neutral R airborne to zip in for a wire strike, even if you land during the reel. A hit subtracts 4 m/s along the strike heading and gives at least 4.5 m/s upward speed. A direction keeps the normal heavy zip. Neutral and W on a light line keep the ordinary pull.
 
-Free-air attacks check whether you are airborne when the strike starts. W chooses a lower or higher limb path according to target height. A miss costs stamina and gives no lift. Special impulses and rebounds require a damaging final beat with at least 80% effectiveness. A restrained target cannot provide the rebound. Heavy resistance, learned reactions and the existing rule that lifts an already falling enemy can change the result.
+Airborne strikes and their linked follow-ups use the seven fitted cuts in `Catalog.AIRBORNE`. T–R uses Swinging fist in the air. Standing finishers wait for grounded combat. W chooses a lower or higher limb path according to target height. A miss costs stamina and gives no lift. Special impulses and rebounds require a damaging final beat with at least 80% effectiveness. A restrained target cannot provide the rebound. Heavy resistance, learned reactions and the existing rule that lifts an already falling enemy can change the result.
 
 For throws, slams and aerial zips, keep the same living, marked, unrestrained opponent in sight through impact. Breaking the line, changing weight during the reel or losing the target cancels the grapple. The web's initial hit still counts. There is no automatic damage on arrival.
 
@@ -122,6 +124,8 @@ The [four tips](tasks/rooftop-animations.md#equipped-arm-patterns) share one hit
 ### Linking three attacks
 
 Release **Full** after 500 ms with a reachable target to open a two- or three-step route. Full spends 18 stamina once. Its total base damage is 125% of the opener at full charge, divided across planned contacts. Early beats take the remainder. A missed beat loses its share. Follow-ups play at their home speeds. A whiff without a target has no continuation.
+
+A neutral Full on the ground favors three standing strikes when a group is available. After a clean final beat, it favors a new standing opponent within 8 m on the same level. Steering can override that choice. Beyond 1.85 m a short wrist zip carries the next windup across supported ground. A broken line, a dodge or a fresh command can stop the transfer. Each multi-hit take finishes before switching, even after a lethal first beat. Tethers, reserved arm patterns and launches keep their own requirements.
 
 Ordinary R earns an extension after two clean contacts if the second is timed, varied or follows a perfect dodge. Otherwise it needs three. A clean contact is a damaging final beat at 80% effectiveness or better. The next release is precise from 90 ms before to 120 ms after impact on the unfrozen clock. The link stays open for 1.15 seconds. Automatic steps share one extra Light damage budget, cost no further stamina and cannot earn another extension.
 
@@ -143,9 +147,11 @@ For example, aim at an opponent 8 m away on level ground. Release Full. With a c
 
 The [move table](game/combat/moves.gd) stores first contacts in `TAKES` and additional contacts in `FOLLOW_UPS`. The [training controller](game/combat/training.gd) starts strikes, tracks active limbs, tests their sweeps and applies damage.
 
-## T while moving
+## F throws
 
-A small aqua T marks nearby loose objects. Aim at a highlighted rock, crate, loose prop or weapon within 12 m. Hold T for 220 ms to commit a wrist to the pull. Aim at the weapon itself to disarm a rifleman. Release to lock the throw direction, even during the pull. The gather takes about 513 ms. The object leaves the wrist 342 ms into the throw, followed by about 427 ms of follow-through. A blocked or missed throw cannot deal remote damage. F retains ordinary carry control.
+An aqua F above a visible object identifies the current pick within 12 m. Press F once to pull a rock, crate, loose prop or exposed rifle into the free wrist and throw automatically. The [Wield bank](tools/combat/wield.md) has four ground takes and one air take, each playable on either side. Release follows the wrist at 211–429 ms. Aim assist leads a visible enemy near the reticle within 24 m. Flight still checks the swept object against cover and fighters. Outside a combat throw F retains the city interaction.
+
+## T while moving
 
 The dot sits at 50% across and 45% down the screen. The selected name and dot turn aqua. Direct aim wins, with a little preference for keeping the previous target on near ties. Moving fast widens the acceptable miss distance up to a speed of 24 m/s. Both difficulty levels allow 35% more reticle error than the prior build. Hard retains a narrower assist. Above 10.8 m/s a 200 ms grace period keeps a recently highlighted, visible target selectable during a fast pass. A fresh selection takes priority. Targets must be visible and within 46 m.
 
@@ -155,19 +161,19 @@ On impact T deals 5 base damage scaled by zone, interrupts the opponent and leav
 
 - Tap for less than 220 ms within 3 m for a 6 m/s flat push away from your position at wrist release. Distance is measured in 3D to the actual opponent at impact. A longer hold or a more distant shot pushes at 5 m/s along the horizontal shot direction. Heavies take half and restrained opponents stay put.
 - If the shot lands before key-up, the game can adjust the push on release, including during hitstop. This adds no second hit or mark. Committing to the reel takes priority.
-- A second T in flight queues one reel. A tapped shot leaves a 1.6-second chance to reconnect to the actual marked target, including during shot cooldown. A held shot keeps **WEB LINE**. The 1.6-second timer starts once the shot has attached and you have released T. Cover, a break beyond 48 m, expiry, a dodge or interruption can cut it.
-- T again pulls a light enemy toward you at up to 26 m/s. A heavy pulls you toward him at up to 27 m/s. A plain reel stuns on arrival. R on a line waits for striking distance, then uses the [selected follow-up](#aerial-and-line-attacks).
+- A second T in flight queues one reel. A tapped shot leaves a 1.6-second chance to reconnect to the actual marked target, including during shot cooldown. Hold T for at least 220 ms and release to reel and queue one Light strike if stamina allows. This also works when T comes up during flight or hitstop. Cover, a break beyond 48 m, expiry, a dodge or interruption can cut it.
+- T again pulls a light enemy toward you at up to 26 m/s. A heavy pulls you toward him at up to 27 m/s. A plain reel stuns on arrival. A manual R can replace the automatic strike before windup. The [selected follow-up](#aerial-and-line-attacks) starts during the last 340 ms of estimated travel. Contact still requires physical reach.
 - Ground shots use Twip. Falling shots reflect it. Rising casts use `venom_zip_cast_quick` from the prepared WireAttack motion. High targets use `zip_cast_over`. Those special casts release at 84% of their clip and use the farther-reaching wrist. Yank draws the arm back.
 
 **Manual branches.** T–R strikes, T–T–R reels into a catch and R–R–T requests a nearby sweep. R–T–R uses an uppercut below 120 ms or a swing kick from 120 ms. Full can extend the kick. A held R keeps the committed reel target through arrival. Missing or losing that target clears the follow-up. A fresh R after the sweep is earned can replace it before it starts.
 
 ## Dodging and Web Barrage
 
-Watch the fading cue at the attacker. A melee sweep through your current or departure position at 50–260 ms into a dodge earns one perfect evade. At the planted exit, Slip counter or Pivot counter follows automatically if the same attacker is still reachable. A queued R lets the counter land first. Cover or a lost target can prevent it. Bullets grant no counter. During a surviving get-up, R in the final 200 ms can sweep an approaching opponent. Dodge into a wall to rebound toward an exposed opponent within 6 m.
+Watch the fading cue at the attacker. A melee sweep through your current or departure position at 50–260 ms into a dodge earns one perfect evade. At the planted exit, Slip counter follows automatically if the same attacker is still reachable. A queued R lets the counter land first. Cover or a lost target can prevent it. Bullets grant no counter. During a surviving get-up, R in the final 200 ms can sweep an approaching opponent. Dodge into a wall to rebound toward an exposed opponent within 6 m.
 
 **Focus and finishers.** A perfect dodge earns 20 Focus. A precise link earns 15, a changed direction or tier after a clean hit earns 20, and a clean approach at 8 m/s earns 5. Focus caps at 100. Only the manual action earns credit. Structure starts at 60 or 90 for a heavy. Light, Medium, Heavy and Full reduce it by 12, 18, 28 and 28. A perfect dodge removes 25. Broken structure lasts 2.5 seconds.
 
-A confirmed final strike can automatically reserve its victim once per structure break. The victim must remain visible and within 2.5 m, and you need 50 Focus. Changing targets, steering away or using another action can cancel the attempt. An R charge against the same opponent yields to the finisher. Context favors wall restraint, air smash, disarm, collision, reversal, guard break or takedown. Heavy opponents need two contacts. Only the last confirmed hit spends Focus. Q and left mouse always retain swing control.
+A confirmed final strike can automatically reserve its victim once per structure break. The victim must remain visible and within 2.5 m, and you need 50 Focus. Changing targets, steering away or using another action can cancel the attempt. An R charge against the same opponent yields to the finisher. Context favors wall restraint, disarm, collision, reversal, guard break or takedown. Heavy opponents need two contacts. Only the last confirmed hit spends Focus. Q and left mouse always retain swing control.
 
 **Cinematic timing.** Combat uses a 0.78× base rate before tier adjustments. Perfect dodges and launches ease down to 0.25× over a 650 ms effect. Major impacts reach 0.18× over 900 ms. Confirmed finishers can override the shared 2.5 s cooldown and reach 0.10× over 1.2 s. These durations include the ramps in and out. Heavy impacts add a low sound and camera shake. The camera checks clearance and both fighters before reframing. Dodges and ordinary guard breaks keep the normal angle. City simulation and key thresholds keep their usual clocks.
 
@@ -188,11 +194,11 @@ Paths below start in the [CDN release](https://github.com/v1shay/spiderCDN/relea
 | D D | Side spring | 6186 | `Mixamo/FBX/capoeira_pack/macaco_side_1f323ae3.fbx` | 32–83 | 0.67 s | 3.0 m |
 | D D | Duck under | 6176 | `Mixamo/FBX/capoeira_pack/esquiva_4_dae385ae.fbx` | 17–62 | 0.54 s | 2.5 m |
 
-U plays **Barrage** for about 2.24 seconds and starts a 30-second cooldown. Six pulses begin at about 205 ms, 321 ms apart. Each hits every exposed enemy within 8 m for 8 damage, up to 48 per enemy. Eight visible strands fan out from the wrists. A surviving enemy hit during the spin must still be visible and in range at the end to be wrapped for two seconds. Wrapped targets take damage without being pushed. Web Barrage is the only playable ultimate.
+U plays **Barrage** for about 2.24 seconds and starts a 30-second cooldown. Six pulses begin at about 205 ms, 321 ms apart. Each hits every exposed enemy within 8 m for 8 damage, up to 48 per enemy. The pulses alternate wrists using Twip. Eight strands fan out on each cast. A surviving enemy hit during the barrage must still be visible and in range at the end to be wrapped for two seconds. Wrapped targets take damage without being pushed. Web Barrage is the only playable ultimate.
 
 ## Hero animation list
 
-The table covers the original 62 attacks and nine other actions. See the [22 additional cuts](tasks/rooftop-animations.md#additional-motion-studio-attacks) and [two equipped patterns](tasks/rooftop-animations.md#equipped-arm-patterns) for the rest. The source keys below match [moves.gd](game/combat/moves.gd). Frames use 30 Hz. Durations are before charge speed changes. The ordered impact column names each active limb at its source frame. RH and LH denote hands, RF and LF feet. The final column gives the usual reaction before zone, enemy memory, falling and death rules. The last nine rows cover the ultimate, casts, stance and reactions. The two suit casts and eight dodges are documented above.
+The table covers 56 attacks from the original bank and eight other actions. See the [17 additional cuts](tasks/rooftop-animations.md#additional-motion-studio-attacks) and [two equipped patterns](tasks/rooftop-animations.md#equipped-arm-patterns) for the rest. The source keys below match [moves.gd](game/combat/moves.gd). Frames use 30 Hz. Durations are before charge speed changes. The ordered impact column names each active limb at its source frame. RH and LH denote hands, RF and LF feet. The final column gives the usual reaction before zone, enemy memory, falling and death rules. The last eight rows cover casts, stance and reactions. The two suit casts and eight dodges are documented above.
 
 | Move | Source key | Frames | Seconds | Contacts or release | Finish |
 | --- | --- | --- | --- | --- | --- |
@@ -241,15 +247,10 @@ The table covers the original 62 attacks and nine other actions. See the [22 add
 | Outside crescent | `queshada_1_7280f806` | 51–78 | 0.46 | 64 LF | light |
 | Turning crescent | `queshada_2_64a1739f` | 32–60 | 0.43 | 45 LF | heavy |
 | Triple wheel | `capoeira_3_58f1b562` | 89–133 | 0.96 | 97 RF → 104 LF → 113 RF | down |
-| Scissor pair | `scissor_kick_72b7b7f3` | 15–83 | 1.58 | 22 RF → 28 LF | down |
-| Drop kick | `goalkeeper_drop_kick_df1bb868` | 54–94 | 0.69 | 65 RF | down |
 | Body one-two | `Body_Jab_Cross` | 6–32 | 0.54 | 13 LH → 20 RH | light |
 | Lead snap | `Lead_Jab_3` | 4–25 | 0.35 | 12 LH | light |
 | Gut hook | `Hook` | 19–45 | 0.44 | 30 LH | light |
-| High kick | `Kicking` | 23–52 | 0.45 | 37 LF | heavy |
 | Power roundhouse | `Mma_Kick_2` | 9–60 | 0.82 | 22 RF | down |
-| Flurry | `spot_skill03_03` | 2–30 | 0.75 | 7 RH → 10 LH → 18 LH → 22 RH | heavy |
-| Double spin | `gwen_skill05_01` | 31–62 | 0.72 | 36 RF → 52 RF | down |
 | Flash punch | `gwen_skill01_01` | 0–26 | 0.73 | 4 RH | light |
 | Split kicks | `homemade_skill07_02` | 0–20 | 0.59 | 4 RF → 8 LF | heavy |
 | Diving fist | `homemade_skill03_04` | 4–16 | 0.36 | 7 LH | heavy |
@@ -257,8 +258,6 @@ The table covers the original 62 attacks and nine other actions. See the [22 add
 | Cross jab | `homemade_atk_01` | 0–12 | 0.40 | 3.5 RH → 9 LH | light |
 | Drive hook | `spot_atk01` | 1–19 | 0.50 | 5 RH → 15 LH | heavy |
 | Double hook | `spot_skill02` | 2–30 | 0.62 | 7 RH → 19 LH | heavy |
-| Wheel pair | `gwen_skill03_02` | 19–50 | 0.68 | 26 LF → 42 RF | down |
-| Barrage | `Spin_In_Place` | 3–34 | 1.75 | — | — |
 | Twip | `spot_skill02` | 53–56.3 | 0.19 | 56 LH | web |
 | Yank | `spot_skill02` | 56.3–52 | 0.26 | — | — |
 | Stance | `gwen_wait` | 0–32 | 1.07 | — | — |
@@ -268,7 +267,7 @@ The table covers the original 62 attacks and nine other actions. See the [22 add
 | Shot | `homemade_die` | 2–41 | 1.05 | — | — |
 | Kip up | `Kip_Up` | 6–52 | 0.85 | — | — |
 
-The [strikes bank](game/combat/strikes.res) contains 29 source takes. Eighteen come from the [spiderCDN animations-v2 release](https://github.com/v1shay/spiderCDN/releases/tag/animations-v2). Append `.fbx` to each hash-suffixed source key. Scissor pair and Drop kick live under `Animations/Mixamo/FBX/soccer_game_pack/`. The other sixteen live under `Animations/Mixamo/FBX/capoeira_pack/`. Five more come from the existing fight FBXs (`Body_Jab_Cross`, `Lead_Jab_3`, `Hook`, `Kicking`, `Mma_Kick_2`). The remaining six are additional clips from the supplied hero models (`spot_skill03_03`, `gwen_skill05_01`, `gwen_skill01_01`, `homemade_skill07_02`, `homemade_skill03_04`, `spot_skill01`). The FBX takes store their source path and SHA-256. The game loads baked resources locally.
+The [strikes bank](game/combat/strikes.res) contains 24 source takes. Sixteen come from the [spiderCDN animations-v2 release](https://github.com/v1shay/spiderCDN/releases/tag/animations-v2). Append `.fbx` to each hash-suffixed source key. All sixteen live under `Animations/Mixamo/FBX/capoeira_pack/`. Four more come from the existing fight FBXs (`Body_Jab_Cross`, `Lead_Jab_3`, `Hook`, `Mma_Kick_2`). The remaining four are additional clips from the supplied hero models (`gwen_skill01_01`, `homemade_skill07_02`, `homemade_skill03_04`, `spot_skill01`). The FBX takes store their source path and SHA-256. The game loads baked resources locally.
 
 ## How Henry fights
 

@@ -28,9 +28,9 @@ For a fresh checkout use `git clone --branch final-fighting-system-fully-updated
 
 Follow the aqua **Combat Training** marker after the locker. Press **5** to cycle crew size, **2** to swap weights, **1** to change difficulty and **3** to restart. See the [quick guide](COMBAT-MASTERY.md) for the charge thresholds and [fighting system](FIGHTING-SYSTEM.md) for contact rules.
 
-- On open ground, tap **R** repeatedly without steering. Look for a slide through a light opponent, rear strike and shoulder pull. A heavy stays planted while the player moves around them. With a group, look for a double pull or a circular throw. These moves rotate and require room. Each swept bystander should take damage once. Interrupting a throw must stop its release.
+- On open ground, tap **R** repeatedly without steering. Look for a slide through a light opponent, rear strike and shoulder pull. A heavy stays planted while the player moves around them. Try a neutral 500 ms Full R in a group and watch each linked strike switch to another reachable opponent. With a group, look for a double pull or a circular throw. These moves rotate and require room. Each swept bystander should take damage once. Interrupting a throw must stop its release.
 - Try **W + R** or **W, W + R** at close range. A clean launcher with overhead clearance lifts both fighters. Release W and tap R for aerial follow-ups without Space. Try **S + R** for one bounce. Check a landing after a lethal finisher for a stray buffered attack.
-- Tap **T** to shoot, then tap again to reel. Hold **T** over a highlighted prop or gun and release to throw. Automatic R webs must leave manual T available. Timed double-tap dodges counter in reach. Finishers trigger automatically on eligible broken opponents with 50 Focus.
+- Tap **T** to shoot, then tap again to reel. Hold **T** for 220 ms and release to reel into a strike. Press **F** once over a marked prop or rifle to catch and throw it. Double **Space** or hold **Y** for at least 240 ms and release facing an opponent to test rooftop homing. Automatic R webs must leave manual T available. Timed double-tap dodges counter in reach. Finishers trigger automatically on eligible broken opponents with 50 Focus.
 
 ### Where combat code lives
 
@@ -42,7 +42,8 @@ Start in [training.gd](game/combat/training.gd). Follow `handle` → `_request` 
 | Launch, air pursuit, defense, finishers | `air_combat.gd`, `dodge.gd`, `finish.gd`, [traversal.gd](game/traversal.gd) | `rooftop`, `combat` |
 | Clip selection, timing, reactions | `moves.gd`, `catalog.gd`, `rotation.gd`, `sequence.gd`, `reactions.gd`, `target.gd` | `combat_timing`, `paired_reaction`, `special_moves` |
 | Impact and camera | `impact_time.gd`, `impact_camera.gd`, `impact_audio.gd` | `impact` |
-| Props, arms, enemies, roof boundaries | `throwables.gd`, `arm_strikes.gd`, `henchman.gd`, `squad.gd`, `training_roof.gd` | `throwable`, `arm_strike`, `henchman`, `roof_vent` |
+| Combat travel and contact | `roof_charge.gd`, `body_spacing.gd`, `air_combat.gd`, `training.gd` | `roof_charge`, `body_spacing`, `reel_blend`, `air_combat` |
+| Props, arms, enemies, roof boundaries | `throwables.gd`, `wield.gd`, `arm_strikes.gd`, `henchman.gd`, `squad.gd`, `training_roof.gd` | `throwable`, `wield`, `arm_strike`, `henchman`, `roof_vent` |
 
 Preserve the R and T bindings, existing fitted animations and their follow-through. Use the [motion inventory](tasks/rooftop-animations.md) and [reaction mappings](tools/combat/reaction_pairs.json). The current scope excludes inventing new poses, importing new clips, adding the gadget wheel or expanding ultimates. Keep the training roof free of updrafts.
 
@@ -60,7 +61,8 @@ run_rooftop_checks() {
   done
 }
 run_rooftop_checks combat henchman arm_strike rooftop melee_web roof_vent \
-  combat_timing special_moves paired_reaction throwable web_exchange impact
+  combat_timing special_moves paired_reaction throwable web_exchange impact \
+  roof_charge body_spacing reel_blend air_combat wield full_crowd
 ```
 
 For a focused rerun, use the same function with the suite names in the table. Require zero failures and inspect output for script errors even on a successful exit. `--fixed-fps` controls frame timing. Physics-sensitive fixtures also set the physics rate themselves. See [verification results](docs/rooftop-verification.md) for measured outcomes. The recorded fights used native Godot. The next useful check is a full Easy and Hard fight in the browser, including audio balance, camera clearance and sustained frame pacing.

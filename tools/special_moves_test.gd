@@ -1,7 +1,7 @@
 extends "res://../tools/combat_test.gd"
 ## godot --headless --path game --script "$PWD/tools/special_moves_test.gd"
 const JOINTS := ["Hips","Spine2","LeftHand","RightHand","LeftFoot","RightFoot"]
-const COUNTERS := ["Slip counter","Pivot counter"]
+const COUNTERS := ["Slip counter"]
 const OBJECTS := ["Object pull","Object hold","Object throw"]
 var sweeps := 0
 var transitions := 0
@@ -38,7 +38,7 @@ func _path(striker: Striker, move: String, mirror: bool) -> PackedVector3Array:
 func _bank(striker: Striker) -> void:
 	var digest := FileAccess.get_sha256("res://../tools/combat/bake_special_keys.gd")
 	var paths := {}
-	check(Moves.SPECIAL.get_animation_list().size() == 8, "five attacks and three gestures")
+	check(Moves.SPECIAL.get_animation_list().size() == 7, "four attacks and three gestures")
 	for move in Moves.TAKES:
 		if Moves.TAKES[move][6] == 0 or move in OBJECTS: continue
 		paths[move] = [_path(striker,move,false),_path(striker,move,true)]
