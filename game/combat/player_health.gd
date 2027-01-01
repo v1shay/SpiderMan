@@ -83,7 +83,17 @@ func hurt(kind: String, amount: int, way: Vector3, move := "", at := Vector3.INF
 		body.knock(flat*5., .34)
 	else:
 		body.knock(flat*2.6, .2)
-	if key:
+	var review = arena.get("review")
+	var body_hit: bool = zone == Hitbox.BODY and kind != "bullet" and body.grounded and flat.dot(body.facing) < -.3
+	if review and body_hit and review.allows(arena,"B") and (arena.get("review_trial") or not key \
+			or (kind == "light" and absf(side) < .15 and review.every("frontal"+str(health <= 0.),3))):
+		state = "down" if health <= 0. else "flinch"
+		var response := "B07" if health <= 0. else "B08"
+		last_contact.response = response
+		last_contact.outcome = "reviewed"
+		review.Clip.play(body.hero,response,-flat,mirror,1. if health <= 0. else Reactions.RATE)
+		clock = body.hero.player.current_animation_length
+	elif key:
 		state = "down" if kind == "bullet" or health <= 0. else "flinch"
 		Reactions.play_hero(body.hero,key,mirror,-flat)
 		clock = body.hero.player.current_animation_length

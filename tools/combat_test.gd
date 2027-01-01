@@ -213,11 +213,11 @@ func _rhythm() -> void:
 	check(meter.shot == 0. and meter.stamina > 10., "Web ready, stamina regenerates")
 	meter.tick(5.)
 	check(meter.stamina == 100., "Stamina cap")
-	meter.ultimate = Rhythm.BARRAGE_WAIT
+	meter.ultimate = Rhythm.VOLLEY_WAIT
 	meter.tick(29.)
-	check(meter.ultimate == 1., "Barrage waits thirty seconds")
+	check(meter.ultimate == 1., "Arm volley waits thirty seconds")
 	meter.tick(1.)
-	check(meter.ultimate == 0., "Barrage ready")
+	check(meter.ultimate == 0., "Arm volley ready")
 
 # Stand in for the traversal systems and host while running the real input,
 # physics, target selection, playback and contact code on the striker rig.
@@ -265,6 +265,10 @@ class LinkPlayer extends CharacterBody3D:
 	var facing := Vector3.BACK
 	var _move_intent := Vector3.ZERO
 	var anchor := {}
+	var rope_time := 0.
+	func detach(_jump: bool) -> void:
+		anchor.clear()
+		combat_opening.detach()
 	var _air_from_swing := false
 	var wall_run := {"active": false}
 	var grind := wall_run
@@ -387,8 +391,8 @@ func _arm_heavies() -> void:
 		else:
 			name = bank.pick("close", 2, Catalog.candidates("close", 2), [])
 		check(bank.recent[-1] == Moves.source_id(name) and bank.turn == i, "one source record")
-	check(picks == [[2,"Arm cross"],[5,"Arm smash"],[7,"Arm cross"],[10,"Arm smash"],[12,"Arm cross"]], "arm cadence")
-	check(bank.buckets.ground2.used.size() == 7, "arm starts preserve ordinary rotation")
+	check(picks == [[1,"Arm cross"],[2,"Arm smash"],[3,"Arm cross"],[5,"Arm smash"],[6,"Arm cross"],[7,"Arm smash"],[9,"Arm cross"],[10,"Arm smash"],[11,"Arm cross"]], "arm cadence")
+	check(bank.buckets.ground2.used.size() == 3, "arm starts preserve ordinary rotation")
 	print("Equipped heavies ", picks)
 	var slots := 0
 	var steady := ArmStrikes.new()
@@ -396,9 +400,8 @@ func _arm_heavies() -> void:
 	for i in 120:
 		if steady.choose(stream): slots += 1
 		else: stream.record_external("Front thrust")
-	check(slots == 50, "50 arm patterns per 120 eligible starts")
+	check(slots == 90, "90 arm opportunities per 120 eligible starts")
 	arms = ArmStrikes.new()
-	check(not arms.choose(bank), "first heavy is ordinary")
 	bank.record_external("Swinging fist")
 	check(not arms.choose(bank), "defer matching source")
 	bank.record_external("Drive hook")
@@ -794,13 +797,21 @@ func _buffered_strikes(hz: int) -> void:
 			if scenario == "whiff": check(partner.hits == 2 and idle_between, "final miss takes full recovery")
 		roof.free()
 
+# Uppercut is the sole Light W launcher after retiring Vaulting fist.
+# Inspect the actual link request even when the fallback has the same name.
+class LinkRotation extends Rotation:
+	var requested := []
+	func pick(group: String, level: int, eligible: Array, preferred: Array) -> String:
+		requested = preferred.duplicate()
+		return super.pick(group,level,eligible,preferred)
+
 func _link_routes(hz: int) -> void:
 	var dt := 1./hz
 	for scenario in ["neutral", "direction", "interrupted", "expired", "different", "intercepted"]:
 		var roof = _link_roof()
 		if not roof: return
-		# Start on Lead snap. Its W link favors Uppercut over the default
-		# directional opener only for the opponent that took the hit.
+		roof.rotation_bank = LinkRotation.new()
+		# Lead snap requests the W link only against the opponent hit.
 		for i in 3:
 			roof.rotation_bank.pick("close", 0, Catalog.options("close", 0), [])
 		# Bring Uppercut outside the eight-strike recency window. It is
@@ -832,7 +843,7 @@ func _link_routes(hz: int) -> void:
 			roof._physics_process(dt)
 			if roof.move != "Lead snap": break
 		if scenario == "neutral":
-			check(roof.move == "Uppercut" and roof.rhythm.stamina == 90., "confirmed preference before older cuts")
+			check(roof.move == "Uppercut" and roof.rotation_bank.requested == ["Uppercut"] and roof.rhythm.stamina == 90., "confirmed preference before older cuts")
 			var started_at: float = roof.combat_time
 			var clip_time: float = roof.body.hero.player.current_animation_length/roof.rate
 			for tick in ceili(.5*hz):
@@ -855,7 +866,7 @@ func _link_routes(hz: int) -> void:
 		elif scenario == "direction":
 			check(roof.move in Catalog.options("hook",0) and roof.limb.begins_with("Left"), "fresh direction snapshot beats preference")
 		else:
-			check(roof.move in Catalog.options("up",0) and roof.move != "Uppercut", "clear preference on "+scenario)
+			check(roof.move == "Uppercut" and roof.rotation_bank.requested.is_empty(), "clear preference on "+scenario)
 		roof.free()
 
 # Use real input and hitstop. A second contact that passes against Guard
@@ -891,6 +902,10 @@ func _studio_bank() -> void:
 	for row in manifest.takes:
 		var id: String = row.motion_id
 		var clip := Moves.STUDIO.get_animation(id)
+		if id == "N3933":
+			check(clip != null and not Moves.TAKES.has(row.name) and Moves.source_id("H21") == id,"vault source retained only for the full take")
+			hashes[row.sha256] = true
+			continue
 		check(clip != null and Moves.source_id(row.name) == id, "Studio source "+id)
 		if not clip: continue
 		for key in ["motion_id", "source", "sha256", "first", "last"]:
@@ -943,7 +958,7 @@ func _tier_ownership() -> void:
 	var multi := 0
 	var overlap := {}
 	for move in Moves.TAKES:
-		if not Moves.TAKES[move][6] or move == "Twip" or move in ArmStrikes.PATTERNS or move in Moves.SPECIAL_ATTACKS or move in Moves.REVIEW_ACTIONS: continue
+		if not Moves.TAKES[move][6] or move == "Twip" or move in ArmStrikes.PATTERNS or move in Moves.SPECIAL_ATTACKS or move in Moves.REVIEW_ACTIONS or move in Moves.reviewed: continue
 		var level := Catalog.home(move)
 		check(level in [0,1,2], move+" has a standalone home")
 		var source := Moves.source_id(move)
@@ -963,7 +978,7 @@ func _tier_ownership() -> void:
 			if sources[source] != level: overlap[source] = true
 	var home_cross_jab := Catalog.home("Cross jab")
 	var home_turning_heel := Catalog.home("Turning heel")
-	check(names.size() == 65 and sources.size() == 57 and multi == 11, "ordinary inventory")
+	check(names.size() == 64 and sources.size() == 56 and multi == 11, "ordinary inventory")
 	for id in ["N3984","N3988","N3989","N3926","N6241","N3886","N6251"]:
 		check(not Moves.STUDIO.has_animation(id) and not sources.has(id), "retired Studio take "+id)
 	for id in ["homemade_skill03_04","scissor_kick_72b7b7f3","goalkeeper_drop_kick_df1bb868","Kicking","spot_skill03_03","gwen_skill05_01"]:
@@ -982,7 +997,7 @@ func _tier_ownership() -> void:
 	for group in Catalog.CONTEXT.keys() + Catalog.TECHNIQUES.keys():
 		check(Catalog.options(group, 3).is_empty(), "no fourth pool for "+group)
 	for level in 3:
-		check(names.values().count(level) == [23,22,20][level] and sources.values().count(level) == [19,19,19][level], "name and source allocation %d" % level)
+		check(names.values().count(level) == [22,22,20][level] and sources.values().count(level) == [18,19,19][level], "name and source allocation %d" % level)
 
 func _motion_cycle() -> void:
 	var selector := Rotation.new(7)
@@ -1119,7 +1134,7 @@ func _pools() -> void:
 		print("First repeated source (1-based) ", place, " ", repeats)
 	print("Playable ", playable.size(), " moves, ", sources.size(), " sources, ", additions.size(), " new")
 	check(sources.size()-additions.size() == 42 and playable.size()-additions.size() == 50, "original sources and edits")
-	check(additions.size() == 15 and sources.size() == 57 and Moves.FOLLOW_UPS.size() == 17, "playable expansion")
+	check(additions.size() == 14 and sources.size() == 56 and Moves.FOLLOW_UPS.keys().filter(func(id): return id not in Moves.reviewed).size() == 17, "playable expansion")
 	check(Moves.source_id("Cross") == Moves.source_id("Cross jab"), "one take")
 	var arms := ArmStrikes.new()
 	var bank := Rotation.new(7)
@@ -1130,7 +1145,7 @@ func _pools() -> void:
 			playable[special] = true
 	for name in Moves.TAKES:
 		if Moves.TAKES[name][6] and name != "Twip":
-			check(playable.has(name) or (name in Moves.REVIEW_ACTIONS and Moves.GWEN.has_animation(Moves.TAKES[name][0])) or (name in Moves.SPECIAL_ATTACKS and Moves.SPECIAL.has_animation(name)), name+" can be selected in play")
+			check(playable.has(name) or (name in Moves.reviewed and Moves.REVIEWED.has_animation(name)) or (name in Moves.REVIEW_ACTIONS and Moves.GWEN.has_animation(Moves.TAKES[name][0])) or (name in Moves.SPECIAL_ATTACKS and Moves.SPECIAL.has_animation(name)), name+" can be selected in play")
 	for name in Moves.FOLLOW_UPS:
 		var count := Moves.hit_count(name)
 		check(absf(Moves.beat_power(name, 32)*count-40.) <= count*.5, name+" shares one damage budget")
@@ -1351,9 +1366,9 @@ func _states(henry: Target) -> void:
 
 	henry.restrain()
 	henry.hit(12, Vector3.RIGHT * 10., "heavy")
-	check(henry.bound == 2. and henry.velocity.is_zero_approx(), "Barrage holds through subsequent hits")
+	check(henry.bound == 2. and henry.velocity.is_zero_approx(), "Arm volley holds through subsequent hits")
 	henry.step(2.1, Vector3.ONE)
-	check(henry.bound == 0., "Barrage releases")
+	check(henry.bound == 0., "Arm volley releases")
 	henry.restrain()
 	henry.reset()
 	check(henry.bound == 0., "Reset releases restraint")

@@ -98,7 +98,7 @@ func _check_report() -> void:
 		var beat := int(row.beat)
 		if row.attacker == "player":
 			check(Reactions.outgoing(row.move,beat,false,false) == row.response,id+" response")
-			if Moves.TAKES.has(row.move) and row.move not in ["Barrage","Twip","Object throw"]:
+			if Moves.TAKES.has(row.move) and row.move not in ["Twip","Object throw"]:
 				check(absf(row.impact-Moves.impact_time(row.move,beat)) < .0001,id+" timing")
 		else:
 			check(row.attacker == "henry" and Reactions.incoming(row.move,false) == row.response,id+" role")

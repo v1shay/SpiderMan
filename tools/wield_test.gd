@@ -23,7 +23,7 @@ func run() -> void:
 
 func _bank(base: String) -> void:
 	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(base.path_join("combat/wield.json")))
-	check(Wield.count() == 8 and Wield.ground_count() == 6, "three grounded takes and one aerial, both hands")
+	check(Wield.count() == 12, "six one-handed throws, both sides")
 	check(ResourceLoader.get_dependencies("res://combat/wield.res").is_empty(), "self-contained Wield bank")
 	check(not Wield.BANK.has_animation("N6170"), "retired both WieldThrow grips")
 	check(Wield.BANK.get_animation_list().size() == rows.size(), "every source listed")
@@ -45,15 +45,16 @@ func _suit(hero) -> void:
 		Engine.physics_ticks_per_second = hz
 		for i in Wield.count():
 			var row := Wield.play(hero, i, Vector3.BACK)
-			var clip := Wield.BANK.get_animation(Wield.IDS[i >> 1])
+			var zip := i >= Wield.ZIP
+			var clip := Wield.source_for(i)
+			var length := clip.length - (Wield.ZIP_START if zip else 0.)
 			check(row.left == Wield.is_left(i) and row.left == (i % 2 == 1), row.name + " selection hand")
-			check(Wield.is_airborne(i) == clip.get_meta("airborne"), row.name + " movement state")
 			check(hero.training_heading == Vector3.BACK and hero.current == row.name and hero.current_venom == "", row.name + " hero state")
 			check(hero.player.current_animation == "motion/" + row.name, row.name + " installed")
 			check(0. < row.catch and row.catch < row.release and row.release <= .45 and row.release < row.end, row.name + " event order")
-			check(is_equal_approx(row.end * hero.player.speed_scale, clip.length), row.name + " complete tail")
+			check(is_equal_approx(row.end * hero.player.speed_scale, length), row.name + " complete tail")
 			var fitted: Animation = hero.prepared.get_animation(row.name)
-			check(fitted.loop_mode == Animation.LOOP_NONE and is_equal_approx(fitted.length, clip.length), row.name + " full span")
+			check(fitted.loop_mode == Animation.LOOP_NONE and is_equal_approx(fitted.length, length), row.name + " full span")
 			_advance(hero, row, hz)
 			if hz == 60:
 				var signature := []
@@ -71,11 +72,14 @@ func _advance(hero, row: Dictionary, hz: int) -> void:
 	var released := Vector3.ZERO
 	var previous: Vector3 = hero.wrist_position(row.left)
 	var forward := 0.
+	var peak := 0.
 	var tail := 0.
+	var travel := 0.
 	for tick in range(1, ceili(row.end * hz) + 1):
 		hero.player.advance(dt)
 		hero.rig.force_update_all_bone_transforms()
 		var wrist: Vector3 = hero.wrist_position(row.left)
+		if tick <= ceili(row.release * hz): peak = maxf(peak,wrist.y)
 		check(wrist.is_finite(), row.name + " valid wrist")
 		if tick * dt > .045:
 			for label in ["LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
@@ -92,9 +96,14 @@ func _advance(hero, row: Dictionary, hz: int) -> void:
 			forward = (wrist.z - previous.z) * hz
 		if tick > ceili(row.release * hz):
 			tail = maxf(tail, released.distance_to(wrist))
+			travel += previous.distance_to(wrist)
 		previous = wrist
 	check(released.z > .30 and forward > 1., row.name + " outward release at %d Hz" % hz)
-	check(released.z - caught.z > .35 and tail > .35, row.name + " windup and follow-through")
+	var windup := released.z - caught.z > .35
+	if "P20_throw" in row.name: windup = peak > caught.y+.25 and peak > released.y+.2
+	# GS01 returns via a shallow curve with the hand still extended.
+	var recovery := travel > .55 and tail > .2 if "GS01_throw" in row.name else tail > .35
+	check(windup and recovery, row.name + " windup and follow-through")
 	check(not hero.player.is_playing(), row.name + " finished")
 	print("%s %d Hz %s catch %.3f release %.3f %s %.2f m/s end %.3f" % [hero.model.name, hz, row.name, row.catch, row.release, released.snapped(Vector3.ONE * .001), forward, row.end])
 

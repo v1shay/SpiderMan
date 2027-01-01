@@ -17,11 +17,10 @@ const ROWS := [
 	["Vault kick", "Jump + medium R"],
 	["Web descent", "Fall + tap R"],
 	["Silk spiral", "Fall + heavy R"],
-	["Stunned", "Low stamina"],
 	["Combat landing", "Land still"],
-	["Combat walk", "Walk near foe"],
+	["Combat walk", "Sprint near foe"],
 ]
-const POSES := ["Defeat","Hurt 2","Power pose","Stunned","Combat landing","Combat walk"]
+const POSES := ["Defeat","Hurt 2","Power pose","Combat landing","Combat walk"]
 const GROUND := ["Sweep","Rising kick","Windmill","Wheel rush"]
 const AIR := ["Jump snap","Vault kick","Air scissors","Air scissors"]
 var keys := {}

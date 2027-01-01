@@ -1,5 +1,5 @@
 extends RefCounted
-## One F acquires a real prop. Wield and the two-handed airborne heave
+## One F acquires a real prop. Wield and the two-handed heave
 ## keep their recovery independently of the projectile's swept flight.
 const Wield = preload("res://combat/wield.gd")
 const Moves = preload("res://combat/moves.gd")
@@ -9,8 +9,14 @@ const MeleeWeb = preload("res://combat/melee_web.gd")
 const REACH := 12.
 const INSPECT := 8
 const GRAVITY := Vector3.DOWN*17.
-const HEAVE := -1 # Outside Wield's handed rotation.
+const NO_GRIP := -2
+const HEAVE := -1
+# F03, GS01, F05, F07, G18, F09, P20. One cycle across jumps and landings.
+const ROTATION := [0,7,2,5,HEAVE,8,11]
 const HEAVE_MOVE := "Web heave"
+# P20 holds the raised left hand, draws it back, then snaps it forward.
+const ZIP_CATCH := Wield.ZIP_CATCH
+const ZIP_RELEASE := Wield.ZIP_RELEASE
 enum Phase { IDLE, CAST, REEL, WINDUP, FLIGHT, FOLLOW }
 
 class Item:
@@ -33,14 +39,17 @@ var arena
 var loose: Array[Item] = []
 var left := true
 var active: bool:
-	get: return phase != Phase.IDLE and (phase != Phase.FLIGHT or _posing)
+	get: return phase != Phase.IDLE and not _zip_target and (phase != Phase.FLIGHT or _posing)
+var _zip_target: WeakRef
 var phase := Phase.IDLE
 var _item: Item
 var _hover: Item
 var _choice := 0
 var _displayed: Item
 var _displayed_choice := 0
-var _next: Array[int] = [0,0]
+var _displayed_grounded := true
+var _next := 0
+var _mirror := false
 var _take := {}
 var _step_seconds := 1./60.
 var _nearby := PhysicsShapeQueryParameters3D.new()
@@ -59,6 +68,7 @@ var _reach := 0.
 var heave_only := false
 var _heaving := false
 var _heave_spent := false
+var _air_heave := false
 var _spread := Vector3.ZERO
 
 func setup(owner) -> void:
@@ -181,7 +191,7 @@ func _clear_lines() -> void:
 	arena.strand.clear_visual()
 	if _heaving:
 		arena._auto_strand(0).clear_visual()
-		arena.body.combat_float = 0.
+		if _air_heave: arena.body.combat_float = 0.
 
 func cancel() -> void:
 	_hover = null
@@ -191,6 +201,7 @@ func cancel() -> void:
 	if phase in [Phase.CAST,Phase.REEL,Phase.WINDUP]: _clear_lines()
 	if phase in [Phase.REEL,Phase.WINDUP,Phase.FLIGHT]: _restore()
 	phase = Phase.IDLE
+	_zip_target = null
 	_item = null
 	_aim = Vector3.INF
 	_clear_pose()
@@ -336,48 +347,98 @@ func _candidates() -> Array[Item]:
 		if prop: found.append(prop)
 	return found
 
+# Only the confirmed kick can start this cast. Keep P20's pose and clock,
+# including hitstop. Never steal an F projectile or another gunner's weapon.
+func zip_kick(who: Node) -> void:
+	if phase != Phase.IDLE or who.dead or not arena.review.lines.connected: return
+	var wrist := _wrist(true)
+	var candidates: Array[Item] = []
+	for prop in loose:
+		if _visible(prop) and prop.center().distance_to(wrist) <= REACH:
+			candidates.append(prop)
+	candidates.sort_custom(func(a,b): return a.center().distance_squared_to(wrist) < b.center().distance_squared_to(wrist))
+	if who.armed:
+		var weapon := Item.new(who.rifle,null,"Rifle")
+		weapon.gunner = who
+		candidates.push_front(weapon)
+	for item in candidates:
+		if not _linked(item,true): continue
+		_zip_target = weakref(who)
+		_item = item
+		_suit = arena.body.hero.index
+		_heaving = false
+		left = true
+		_age = 0.
+		_take = {"catch":ZIP_CATCH-arena.age,"release":ZIP_RELEASE-arena.age}
+		_reach = wrist.distance_to(item.center())/arena.WEB_SPEED
+		phase = Phase.CAST
+		return
+
+func step_zip(dt: float) -> void:
+	if not _zip_target: return
+	var who: Node = _zip_target.get_ref()
+	if not who or who != arena.victim or who not in arena.targets or who.dead or who.is_queued_for_deletion() \
+			or not who.is_visible_in_tree() or not arena._clear_to(who):
+		cancel()
+		return
+	_age += dt
+	_step_grip(dt)
+
+func end_zip() -> void:
+	if _zip_target: cancel()
+
+func _air_debris(item: Item) -> bool:
+	return not arena.body.grounded and not _heave_spent and item.kind in ["Crate","Rock"] and arena.body.anchor.is_empty()
+
+func _pick_grip(item: Item) -> int:
+	# Only G18 needs both hands. If a swing occupies one, use the next
+	# quick throw on the free side. Inspecting a prop never advances F.
+	var index: int = HEAVE if heave_only else ROTATION[_next]
+	if index == HEAVE:
+		if (arena.body.grounded or not _heave_spent) and _linked(item,false,true): return HEAVE
+		if heave_only: return NO_GRIP
+		index = ROTATION[_next+1]
+	if _mirror: index ^= 1
+	if _linked(item,Wield.is_left(index)): return index
+	if _linked(item,not Wield.is_left(index)): return index ^ 1
+	return NO_GRIP
+
+func _advance_rotation() -> void:
+	if heave_only: return
+	if ROTATION[_next] == HEAVE and not _heaving: _next += 1
+	_next += 1
+	if _next == ROTATION.size():
+		_next = 0
+		_mirror = not _mirror
+
 func refresh_choice() -> void:
 	var previous := _hover
 	_hover = null
 	if phase != Phase.IDLE or not _ready() or not Wield.count(): return
 	var airborne: bool = not arena.body.grounded
 	if heave_only and (not airborne or _heave_spent): return
-	var first := Wield.ground_count() if airborne else 0
-	var count := Wield.count()-first if airborne else Wield.ground_count()
-	if not count: return
 	var best := INF
 	var seen := {}
 	for item in _candidates():
 		if not _visible(item) or seen.has(item.mesh): continue
 		seen[item.mesh] = true
 		var score := _screen_distance(item.center())
-		if airborne and not _heave_spent and item.kind in ["Crate","Rock"] and arena.body.anchor.is_empty():
-			# Air F prioritizes debris even when aiming at an armed enemy.
-			# Score the load separately from the eventual assisted throw.
+		var debris := _air_debris(item)
+		if debris:
+			# Keep automatic acquisition even when aiming past a crate at an enemy.
 			score = -1. + minf(score,.65)*.24 + .1*item.center().distance_to(arena.body.global_position)/REACH
 			if previous and previous.mesh == item.mesh: score -= .015
-			if score < best and _linked(item,false,true):
-				best = score
-				_hover = item
-				_choice = HEAVE
-			continue
-		if heave_only: continue
-		if previous and previous.mesh == item.mesh: score -= .04
-		if score >= best or not _exposed(item): continue
-		var hands := 0
-		for i in count:
-			var index := first+(_next[int(airborne)]+i)%count
-			var hand := Wield.is_left(index)
-			var bit := 1 << int(hand)
-			if hands & bit: continue
-			hands |= bit
-			if not _linked(item,hand): continue
-			score += .15*item.center().distance_to(_wrist(hand))/REACH
-			if score < best:
-				best = score
-				_hover = item
-				_choice = index
-			break
+		else:
+			if previous and previous.mesh == item.mesh: score -= .04
+			if heave_only or score >= best or not _exposed(item): continue
+		if score >= best: continue
+		var index := _pick_grip(item)
+		if index == NO_GRIP: continue
+		if not debris: score += .15*item.center().distance_to(_wrist(Wield.is_left(index)))/REACH
+		if score < best:
+			best = score
+			_hover = item
+			_choice = index
 
 func chosen_mesh() -> MeshInstance3D:
 	return _hover.mesh if _hover and _visible(_hover) else null
@@ -391,7 +452,7 @@ func badge_position() -> Vector3:
 func quick_throw() -> bool:
 	if phase != Phase.IDLE: return true
 	# A jump can precede the first airborne physics selection or draw.
-	if not arena.body.grounded and (not _displayed or (_displayed_choice != HEAVE and not Wield.is_airborne(_displayed_choice))):
+	if _displayed_grounded != arena.body.grounded or (not arena.body.grounded and not _displayed):
 		_displayed = null
 		refresh_choice()
 	# Physics may have chosen a new candidate since the last rendered
@@ -403,10 +464,12 @@ func quick_throw() -> bool:
 	_hover = null
 	_glow.hide()
 	_heaving = index == HEAVE
-	var airborne := _heaving or Wield.is_airborne(index)
+	_air_heave = _heaving and not arena.body.grounded
 	left = not _heaving and Wield.is_left(index)
-	if not _ready() or airborne == arena.body.grounded or not _linked(candidate,left,_heaving): return true
-	if not _heaving and (not is_finite(_screen_distance(candidate.center())) or not _exposed(candidate)): return true
+	if not _ready() or not _linked(candidate,left,_heaving): return true
+	var debris := _air_debris(candidate)
+	if _air_heave and _heave_spent: return true
+	if not debris and (not is_finite(_screen_distance(candidate.center())) or not _exposed(candidate)): return true
 	var heading: Vector3 = (-arena.body.camera.global_basis.z).slide(Vector3.UP).normalized()
 	if heading.is_zero_approx(): heading = arena.body.facing
 	if _heaving:
@@ -414,17 +477,18 @@ func quick_throw() -> bool:
 		_take = {"name":HEAVE_MOVE,"catch":36./30.,"release":Moves.impact_time(HEAVE_MOVE),"end":Moves.TAKES[HEAVE_MOVE][3]}
 		# One bounded arc per jump. Traversal integrates gravity and
 		# collisions throughout, including the descent after frame 48.
-		_heave_spent = true
-		arena.body.combat_float = _take.release
-		arena.body.velocity.y = 8.3
+		if _air_heave:
+			_heave_spent = true
+			arena.body.combat_float = _take.release
+			arena.body.velocity.y = 8.3
 		var side := Vector3.UP.cross(heading)
 		_spread = side*minf(candidate.size().x,candidate.size().z)*.28
 		_reach = 4./30.
 	else:
 		_take = Wield.play(arena.body.hero,index,heading)
 		if _take.is_empty(): return true
-		_next[int(airborne)] = index+1-(Wield.ground_count() if airborne else 0)
 		_reach = minf(_take.catch*.45,_wrist().distance_to(candidate.center())/arena.WEB_SPEED)
+	_advance_rotation()
 	_item = candidate
 	_suit = arena.body.hero.index
 	phase = Phase.CAST
@@ -516,6 +580,9 @@ func assisted_aim(origin: Vector3, speed: float) -> Vector3:
 		range_m = distance
 		target = who
 	if not target: return _aim_point()
+	return _lead_point(target,origin,speed)
+
+func _lead_point(target: Node, origin: Vector3, speed: float) -> Vector3:
 	var velocity: Vector3 = (target.global_position-target.previous)/_step_seconds
 	var core: Vector3 = target.core()
 	var point := core
@@ -548,7 +615,7 @@ func _heave_step() -> void:
 		end = shoulder.bezier_interpolate(shoulder+Vector3.UP*2.,
 			body.global_position+Vector3.UP*3.2-forward*1.25,
 			body.global_position+Vector3.UP*2.15+forward*.95,t)
-	if body.grounded or not body.anchor.is_empty() or arena._ray(_wrist(false),end-_spread) \
+	if (_air_heave and body.grounded) or not body.anchor.is_empty() or arena._ray(_wrist(false),end-_spread) \
 			or arena._ray(_wrist(true),end+_spread) or _blocked(from,end) < 1.:
 		cancel()
 		return
@@ -558,7 +625,16 @@ func _heave_step() -> void:
 func _throw() -> void:
 	_clear_lines()
 	var speed := 21. if _heaving or _item.kind in ["Crate","Planter"] else 29.
-	_aim = assisted_aim(_item.center(),speed)
+	if _zip_target:
+		var who: Node = _zip_target.get_ref()
+		if _ray_end(_item.center(),who.core()-_item.center(),1.):
+			cancel()
+			return
+		_aim = _lead_point(who,_item.center(),speed)
+		_zip_target = null
+		_age = 0.
+	else:
+		_aim = assisted_aim(_item.center(),speed)
 	var delta := _aim-_item.center()
 	var travel := clampf(delta.length()/speed,.025,1.65)
 	_velocity = delta/travel-GRAVITY*travel*.5
@@ -640,6 +716,7 @@ func step(dt: float) -> void:
 	if _suit != arena.body.hero.index or (_item and (not _visible(_item) or (phase >= Phase.REEL and not is_instance_valid(_item.body)))):
 		cancel()
 		return
+	if _zip_target: return # Training samples the fitted wrist after advancing P20.
 	_age += dt
 	if _posing:
 		arena.body.hero.player.advance(dt)
@@ -647,6 +724,10 @@ func step(dt: float) -> void:
 	if phase == Phase.FOLLOW:
 		if not _posing: phase = Phase.IDLE
 		return
+	if phase == Phase.FLIGHT: _flight(dt)
+	else: _step_grip(dt)
+
+func _step_grip(dt: float) -> void:
 	if phase == Phase.CAST:
 		if not _linked(_item,left,_heaving):
 			cancel()
@@ -668,12 +749,12 @@ func step(dt: float) -> void:
 			arena.strand.clear_visual()
 			phase = Phase.WINDUP
 		if _age+1e-6 >= _take.release: _throw()
-	elif phase == Phase.FLIGHT: _flight(dt)
 
 func draw() -> void:
 	if _hover and not _ready(): _hover = null
 	_displayed = _hover
 	_displayed_choice = _choice
+	_displayed_grounded = arena.body.grounded
 	_glow.visible = chosen_mesh() != null
 	if _glow.visible:
 		_glow.mesh = _hover.mesh.mesh

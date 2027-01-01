@@ -35,7 +35,9 @@ func _visible(roof) -> int:
 		var on_right := from.is_equal_approx(roof.body.hero.wrist_position(false))
 		check(on_left or on_right, "strand starts at an actual wrist")
 		check(from.y > roof.body.hero.global_position.y+.3, "no grounded wrist")
-		check(roof.melee_web.released and not roof.manual_branch and roof.web != roof.Web.PULLING, "automatic ownership")
+		var owned: bool = roof.review.lines._lines.values().any(func(line): return line.silk == silk)
+		owned = owned or roof.strike_silk._lines.values().any(func(line): return line.silk == silk)
+		check((roof.melee_web.released or owned) and not roof.manual_branch and roof.web != roof.Web.PULLING, "automatic ownership")
 		if from.distance_to(silk.segment[1]) > .02: count += 1
 	return count
 
@@ -159,7 +161,7 @@ func _web_melee(mixed: bool, easy: bool) -> void:
 				shown = true
 				visible += 1
 				check(not shot,"T-R never borrows a second line")
-			if roof.melee_web.attached and not attached:
+			if (roof.melee_web.attached or roof.review.lines.connected) and not attached:
 				attached = true
 				caught += 1
 			if not shot and (who.mark > 0. or who.primed): mark_grants += 1

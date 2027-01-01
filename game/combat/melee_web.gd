@@ -1,6 +1,6 @@
 extends RefCounted
 ## Short-lived physical lines owned by one striking animation. T, traversal and
-## Barrage each keep their own rig, hit state and lifetime.
+## I26 each keep their own rig, hit state and lifetime.
 const Spacing = preload("res://combat/body_spacing.gd")
 const AirCombat = preload("res://combat/air_combat.gd")
 const Hitbox = preload("res://combat/hitbox.gd")
@@ -210,6 +210,8 @@ func begin(technique: String, arena: Node, who: Node, other: Node = null) -> boo
 	if arena.manual_branch or arena.web == arena.Web.PULLING: return false
 	if not _valid(arena,who) or who == arena.tether or not arena._clear_to(who): return false
 	var left: bool = arena.limb != "LeftHand"
+	if arena.move == "Swinging fist": left = arena.mirrored
+	elif arena.move in ["Spring kick","Web vault"]: left = not arena.mirrored
 	if not _available(arena,left): left = not left
 	if not _available(arena,left): return false
 	if technique in [TWIN,PAIR] and not _available(arena,not left): return false

@@ -4,7 +4,10 @@ const Moves = preload("res://combat/moves.gd")
 const Rotation = preload("res://combat/rotation.gd")
 const PATTERNS := ["Arm cross", "Arm smash"]
 var next_pattern := 0
-const SLOTS := [2,5,7,10,12]
+# Two legacy reservations and seven Iron starts. Every fourth eligible
+# start stays open for ordinary strikes and crowd transfers.
+const PATTERN_SLOTS := [2,5]
+const IRON_SLOTS := [1,3,6,7,9,10,11]
 var slot := 0
 var due := false
 var tips := PackedVector3Array()
@@ -23,7 +26,7 @@ static func eligible(group: String, level: int, gap: float, loaded: bool, ground
 func reserve() -> String:
 	if not due:
 		slot = slot%12+1
-		due = slot in SLOTS
+		due = slot in PATTERN_SLOTS or slot in IRON_SLOTS
 	return PATTERNS[next_pattern] if due else ""
 
 func commit_pattern(bank: Rotation) -> void:

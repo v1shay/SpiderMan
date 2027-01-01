@@ -10,7 +10,9 @@ library is `Libraries/Authoring/venom_moves.res`. Its supplied neutral
 tracks. The archive alone does not establish public redistribution rights.
 
 Each pair plays the complete source on the right and then its left-hand
-reflection. The first six indices are grounded. The last two are airborne.
+reflection. All four Wield sources can start on the ground or in the air.
+The shared rotation also includes GS01 at indices 6–7, P20 at 10–11 and
+the two-handed G18 heave outside the one-handed index pairs.
 All four use measured forward
 wrist travel for the handoff. Their original clips have no projectile event.
 Catch and release times in the manifest are source seconds. The table gives
@@ -21,7 +23,7 @@ seconds after F at the chosen playback rate.
 | 0–1 | N6167 | WieldSwing | 0.158 | 0.213 | 1.111 |
 | 2–3 | N6168 | WieldSwing2 | 0.200 | 0.263 | 1.167 |
 | 4–5 | N6166 | WieldStomp | 0.156 | 0.248 | 1.147 |
-| 6–7 | N6157 | WieldFlySwing | 0.125 | 0.211 | 0.875 |
+| 8–9 | N6157 | WieldFlySwing | 0.125 | 0.211 | 0.875 |
 
 The review of build `a125431` retired F01 and F02, both grips of N6170.
 The remaining variants correspond to F03 through F10 in that video.

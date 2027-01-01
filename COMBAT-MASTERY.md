@@ -23,13 +23,21 @@ Near a wall, crate or rock, an ordinary R can pin the opponent. A floor pin can 
 
 Hold W or press a direction within 250 ms before R. W requests a ground launcher, A or D selects a side and S favors displacement. Full spends stamina once. A miss can end the route. Vary direction and charge because opponents learn repeated inputs, including when the animation changes.
 
-**Mechanical arms.** For Arm cross or Arm smash, charge neutral Heavy or Full on the ground within 1.75 m of an upright opponent. A loaded kit gets five opportunities per twelve eligible starts. On Full, the arm attack can follow the opener. On the training roof, face an exposed opponent and double-tap **Space** for **Arm Dash**. For a slingshot, start on the ground, hold **Y** for at least 240 ms and release. Both home in, arc high at short range, rush low across the deck and stop at the first hit. An arm body hit deals 42 base damage. Land or swing for at least 120 ms to recharge.
+**Mechanical arms.** With the kit ready, stand within 1.75 m of an upright opponent, let go of movement and press **R**. The arms come out on the first eligible Heavy or Full and on nine of every twelve eligible starts across those two tiers. A Full can deploy them after its opener. Two of every three eligible Medium attacks and every third fresh Light opener use arm thrusts. Linked Light taps keep their slide and shoulder routes.
 
-**Traversal.** Q or left mouse swings. The first two engaged catches add 20% and 40% of normal propulsion. Ground jumps use 60% lift and 45% of added drive. The first swing eases outward travel near the lip. Steer outward on the second to leave. Incoming speed can still carry you off. [Movement details](FIGHTING-SYSTEM.md#opening-movement-and-arm-dash)
+**Arm Dash and slingshot.** On the training roof, face an exposed opponent and double-tap **Space** for **Arm Dash**. For a slingshot, start on the ground, hold **Y** for at least 240 ms and release. Both home in, arc high at short range, rush low across the deck and stop at the first hit. An arm body hit deals 42 base damage. Land or swing for at least 120 ms to recharge.
+
+**Mouse webs.** On the training roof, aim away from enemies and **hold left mouse** to swing. Release to let go. With an aqua reticle or a web follow-up available, left click works like **T**. Click once to fire, click twice to reel, or hold for at least 220 ms and release to reel into a strike. Click again during that pull for the P12 follow-up.
+
+**Swing kick.** In mixed combat, start a regular swing on open space, keep **left mouse** held and steer into an opponent. The kick starts as you close in. Swing past or release early to avoid attacking. For an immediate homing kick, hold **Shift + left mouse** or **Q** within 28 m of an exposed standing opponent. Release and hold again for another kick. Rising swing kick, Switch kick and Twin zip kick rotate. Cover can break the line.
+
+**Traversal.** Away from the fight, Q or left mouse swings. The first two engaged catches add 20% and 40% of normal propulsion. Ground jumps use 60% lift and 45% of added drive. The first swing eases outward travel near the lip. Steer outward on the second to leave. Incoming speed can still carry you off. [Movement details](FIGHTING-SYSTEM.md#opening-movement-and-arm-dash)
 
 ## Web shots and grapples
 
-**Airborne F.** Jump near a crate or rock and tap **F** once. Aim at the enemy. Two webs grab nearby debris automatically, even behind you, and throw it overhead. Both wrists need a clear path within 12 m. You get one lift per jump.
+**F rotation.** Ground and air share the same seven throws. Press F on successive props to see Wield swing, GS01 sidearm, Wield swing 2, Wield stomp, G18 web heave, Flying swing and P20 overhand. Jumping or landing keeps your place. The next cycle switches sides for the one-handed throws. A blocked hand can force a mirror or skip the two-handed heave.
+
+**Airborne F.** Jump near a crate or rock and tap **F** once. Aim at the enemy. Debris can be behind you if the wrist paths are clear within 12 m. Only an airborne heave adds lift, once per jump.
 
 **Jump attacks.** Release movement and tap **R** as you rise for a snap kick, or use Medium for a double kick. Near the apex, face a grounded enemy and release **R** for a four-hit web dive. Heavy or Full selects the longer windup. See [all reviewed moves](tasks/gwen-review.md).
 
@@ -54,7 +62,7 @@ Keep the target in sight. Geometry can cut a web, and a missed shot cannot reel.
 - **Perfect dodge** a melee strike 50–260 ms into the evade to gain 20 Focus and remove 25 structure. Slip counter can follow against the same attacker. H has no combat action.
 - **Double-tap WASD** within 250 ms to dodge in that direction. The evade window runs from 50 to 320 ms. Dodge into a wall with a clear opponent nearby to rebound. During a surviving get-up, R in the final 200 ms can sweep an approaching attacker.
 - **Automatic finishers** need a confirmed strike, 50 Focus and a clear path to the same opponent within 2.5 m. Broken structure lasts up to 2.5 seconds. Alternating quick and Medium R hits builds Focus and breaks structure faster. Heavy opponents require two finisher contacts. You keep your Focus if the final hit misses or gets interrupted.
-- **U** alternates wrist casts for Web Barrage with a 30-second cooldown. F keeps its city action when there is no combat throw available.
+- **U** triggers the 360° arm volley (I26). Stand on the ground with mechanical arms ready and at least two exposed opponents on different sides within 8 m. A successful activation starts a 30-second cooldown. Walls block individual shots. F keeps its city action when there is no combat throw available.
 - **1** changes difficulty, **2** swaps weights, **3** resets, **4** shows hitboxes and decisions and **5** cycles crew size. Two opponents spawn by default. Try three for a brawler, enforcer and rifleman. The first bullet halves maximum health until the roof clears. A second ends the run.
 
 Enemies knocked off a clear outer lip get caught on a safety web. They leave the fight immediately and hang for five seconds after the line tightens. The next crew arrives seven seconds after the last defeat.

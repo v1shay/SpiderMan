@@ -88,7 +88,7 @@ gwen.res
   Sketchfab GLB. SHA-256 for both files
   e307bfb2fc46834b34606a2d0272acdd33285205875d83aa6d2d0475bf0f385e
   tools/combat/bake_gwen.gd maps the review IDs to the original takes and
-  SMV2 Motion Studio IDs. The 18 full-length clips retain the shared combat
+  SMV2 Motion Studio IDs. The 17 full-length clips retain the shared combat
   exporter's rotations at 30 Hz. G13 and G14 have identical motion with
   separate source names. Horizontal travel is removed and hip height is
   fitted to the striker rig for roof clearance and short airborne contacts.
@@ -165,3 +165,12 @@ special_v1.res
     N6252 F6252 V  WireExtend       2.000 7d5dbe690c14774449f41c97636da7c7624c4ef5b126bd165b5ac8421e6ca8aa
     N1971 F1971 S  RangedPickup     1.667 4241f2f3252cbb2850862724b7ac337ca20f58013aba64e78d7812c4f223ae30
     N1932 F0350 S  WieldThrow       1.500 39b0e4543ca63bb2a8bc12636a51df3f1b1534441448e7ca07e9ccd3a5cea4e9
+
+Reviewed rooftop motions by Kabiidev, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Adapted from supplied GLBs. Bind-relative body retargeting, root travel fitting,
+wrist and contact timing, and independent Iron Spider arm fitting to six kits.
+Brand New Day https://sketchfab.com/3d-models/spider-man-brand-new-day-mff-ae006607e5f748359fc532634b2c61cf
+Iron Spider https://sketchfab.com/3d-models/iron-spider-avengers-infinity-war-99e52e57a8dc4feda750af87b87d2955
+Homemade Suit https://sketchfab.com/3d-models/spider-man-homemade-suit-homecoming-5d5ba82cc2194dd49bcc4ec11736c090
+Pavitr Prabhakar https://sketchfab.com/3d-models/spider-man-pavitr-prabhakar-4c4dab68017c488596bdd39e8eaf383a
+Ghost-Spider https://sketchfab.com/3d-models/ghost-spider-marvel-strike-force-98f04943ecec4e71852498f124d12f59

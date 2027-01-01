@@ -16,6 +16,7 @@ var active := false
 var striking := false
 # Shared with combat so a swap can invalidate history before the next tick.
 var strike_points := PackedVector3Array()
+const IRON = preload("res://combat/iron_arms.res")
 const STRIKES = preload("res://combat/arm_strikes.res")
 
 static func for_suit(tag: String) -> int:
@@ -110,6 +111,7 @@ func _equip(rig: Node3D, id: int) -> void:
 		tips.append(joints.find_bone(side + ("20" if id == 5 else "Tip")))
 	animator = anim
 	animator.add_animation_library("combat",STRIKES)
+	animator.add_animation_library("iron",IRON)
 	animator.play("Guard")
 	animator.pause()
 	if not trails:
@@ -161,15 +163,30 @@ func strike_reach(move: String) -> float:
 	return STRIKES.get_animation(STYLES[selected]+" "+move).get_meta("reach")
 
 func sample_strike(move: String, phase: float) -> PackedVector3Array:
-	var points := PackedVector3Array()
-	if not strike_ready(): return points
+	if not strike_ready(): return PackedVector3Array()
+	var frame := _pose_kit("combat/"+STYLES[selected]+" "+move,clampf(phase,0.,1.))
+	# The sockets follow Spine2. Articulate out from them in strike space.
+	var turn := (global_basis.inverse()*frame).get_rotation_quaternion()
+	return _sample_tips(turn)
+
+func sample_iron(id: String, age: float) -> PackedVector3Array:
+	if not strike_ready(): return PackedVector3Array()
+	var key: String = STYLES[selected]+" "+id
+	if not IRON.has_animation(key): return PackedVector3Array()
+	_pose_kit("iron/"+key,clampf(age,0.,IRON.get_animation(key).length))
+	# These keys already follow the chest. Undo just the kit's rear-facing
+	# mount and this suit's neutral spine axes, preserving every body roll.
+	var neutral := preload("res://venom_motion.gd").neutral(hero,hero.bone("Spine2"))
+	return _sample_tips(Quaternion(Vector3.UP,PI)*neutral.inverse())
+
+func _pose_kit(key: String, at: float) -> Basis:
 	if not striking:
 		# The previous dash may have left a different scale at every joint.
 		joints.reset_bone_poses()
 		trails.clear()
 		striking = true
-	animator.play("combat/"+STYLES[selected]+" "+move,0.)
-	animator.seek(clampf(phase,0.,1.),true)
+	animator.play(key,0.)
+	animator.seek(at,true)
 	animator.pause()
 	align_back()
 	# Traversal renders the interpolated body at the next idle tick. Use
@@ -181,8 +198,10 @@ func sample_strike(move: String, phase: float) -> PackedVector3Array:
 		var correction: Basis = frame*hero.global_basis.orthonormalized().inverse()
 		global_transform = Transform3D(correction*global_basis,
 			get_parent().global_position+correction*(global_position-hero.global_position))
-	# The sockets follow Spine2. Articulate out from them in strike space.
-	var turn := (global_basis.inverse()*frame).get_rotation_quaternion()
+	return frame
+
+func _sample_tips(turn: Quaternion) -> PackedVector3Array:
+	var points := PackedVector3Array()
 	for socket in roots:
 		joints.set_bone_pose_rotation(socket,turn*joints.get_bone_pose_rotation(socket))
 	joints.force_update_all_bone_transforms()

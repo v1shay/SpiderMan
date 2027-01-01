@@ -22,7 +22,7 @@ const COUNTER_EXIT := {
 }
 # Source, first frame, last frame, seconds, impact frame, limb, damage,
 # reach in meters at impact, hitstop seconds, knockback speed, reaction.
-const TAKES = {
+static var TAKES := {
 	"Jump snap": ["G02", 0, 9, .30, 5, "LeftFoot", 17, .48, .055, 2., "light"],
 	"Air scissors": ["G03", 0, 31, 31./30., 5, "RightHand", 25, .7, .075, 3., "heavy"],
 	"Inverted finish": ["G11", 0, 72, 2.4, 26, "RightHand", 30, .65, .10, 6., "down"],
@@ -97,7 +97,6 @@ const TAKES = {
 	"Falling palm": ["N3884", 0, 14, 0.39, 7, "LeftHand", 19, 1.0, 0.055, 2.6, "light"],
 	"Plunge": ["N3927", 0, 12, 0.456, 3, "RightHand", 25, 1.0, 0.11, 8.0, "down"],
 	"Spring kick": ["N3929", 0, 7, 0.35, 4, "LeftFoot", 23, 1.0, 0.1, 1.8, "launch"],
-	"Vaulting fist": ["N3933", 0, 11, 0.41, 4, "LeftHand", 24, 1.0, 0.1, 1.8, "launch"],
 	"Double palm": ["N3934", 0, 12, 0.771429, 2, "RightHand", 23, 1.0, 0.11, 8.0, "down"],
 	"Descending cross": ["N3939", 0, 12, 0.612, 2, "LeftHand", 29, 1.0, 0.11, 8.0, "down"],
 	"Somersault heel": ["N3945", 0, 31, 1.306429, 6, "RightFoot", 28, 1.0, 0.1, 1.8, "launch"],
@@ -115,7 +114,6 @@ const TAKES = {
 	"Power pose": ["G19", 27, 54, .80, 0, "", 0, 0., 0., 0., ""],
 	"Combat landing": ["G24", 36, 56, .46, 0, "", 0, 0., 0., 0., ""],
 	"Defeat": ["G06", 0, 50, 50./30., 0, "", 0, 0., 0., 0., ""],
-	"Stunned": ["G23", 0, 18, .30, 0, "", 0, 0., 0., 0., ""],
 	"Stance": ["spot_wait", 0, 35, 35./30., 0, "", 0, 0., 0., 0., ""],
 	# Taking a hit. player_health.gd plays these.
 	"Hurt 1": ["spot_hit", 1, 19, .46, 0, "", 0, 0., 0., 0., ""],
@@ -125,7 +123,7 @@ const TAKES = {
 	"Kip up": ["Kip_Up", 6, 52, .85, 0, "", 0, 0., 0., 0., ""],
 }
 # Each follow-up is another contact in the same unbroken source animation.
-const FOLLOW_UPS = {
+static var FOLLOW_UPS := {
 	"Vault kick": [[115, "LeftFoot"]],
 	"Air scissors": [[18, "RightFoot"]],
 	"Inverted finish": [[46, "LeftHand"]],
@@ -144,6 +142,29 @@ const FOLLOW_UPS = {
 	"Drive hook": [[15.0, "LeftHand"]],
 	"Double hook": [[19.0, "LeftHand"]],
 }
+# Contextual actions have no standing pool. Keep each complete source clock
+# and register only real beats. Bridges, dodges and poses never deal damage.
+const ReviewClip = preload("res://combat/review_gs.gd")
+const REVIEWED = ReviewClip.BANK
+const AIR_REVIEW := ["H14","H17","B10","B14","B18","H10","H16","H18","H20","H21","H22","H24","H25","H27","H28","P05","P20","P23","I19"]
+static var reviewed := {}
+
+static func _static_init() -> void:
+	for source in [preload("res://combat/review_b.gd"),preload("res://combat/review_h.gd"),
+			preload("res://combat/review_i.gd"),preload("res://combat/review_p.gd")]:
+		reviewed.merge(source.DATA)
+	for id in reviewed:
+		var row: Dictionary = reviewed[id]
+		var beats: Array = row.beats
+		if beats.is_empty(): continue
+		var length := ReviewClip.span(id)
+		var light: bool = row.reaction == "light"
+		TAKES[id] = [id,0,length*30.,length,beats[0][0]*30.,beats[0][1],
+			16 if light else 28,.7,.055 if light else .085,2. if light else 5.,row.reaction]
+		if beats.size() > 1:
+			FOLLOW_UPS[id] = []
+			for hit in beats.slice(1): FOLLOW_UPS[id].append([hit[0]*30.,hit[1]])
+
 const DIRECTIONS = {KEY_W:"up", KEY_A:"hook", KEY_D:"hook", KEY_S:"back"}
 
 # Each original take key is a source, even for alternate edits. The Studio
@@ -151,10 +172,13 @@ const DIRECTIONS = {KEY_W:"up", KEY_A:"hook", KEY_D:"hook", KEY_S:"back"}
 static func source_id(move: String) -> String:
 	# Studio aliases of the same performance must share a rotation slot.
 	var key: String = TAKES[move][0]
-	return {"G14":"G13","G02":"N3867","G03":"gwen_atk03","G11":"N3876",
+	return {"H03":"homemade_atk_03","H17":"N3929","H01":"homemade_atk_01","H02":"homemade_atk_02","H15":"N3927",
+		"H21":"N3933","H22":"N3934","H27":"N3939","I23":"I13","I28":"I22",
+		"G14":"G13","G02":"N3867","G03":"gwen_atk03","G11":"N3876",
 		"G15":"N3880","G18":"N3883","G19":"N3884"}.get(key,key)
 
 static func source(take: Array) -> Animation:
+	if REVIEWED.has_animation(take[0]): return REVIEWED.get_animation(take[0])
 	if GWEN.has_animation(take[0]): return GWEN.get_animation(take[0])
 	if SPECIAL.has_animation(take[0]): return SPECIAL.get_animation(take[0])
 	if STUDIO.has_animation(take[0]): return STUDIO.get_animation(take[0])

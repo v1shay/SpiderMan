@@ -70,7 +70,7 @@ func _inventory(hero, partner) -> void:
 			check(base+row[1] == (0 if cross else 6) and base+row[2] == (10 if cross else 13)
 				and is_equal_approx(clip.length,.37 if cross else .56)
 				and is_equal_approx(Moves.impact_time(move),.222 if cross else .16), move+" independent kit timing")
-		elif row[6] and move != "Twip" and move not in Moves.SPECIAL_ATTACKS and move not in Moves.REVIEW_ACTIONS:
+		elif row[6] and move != "Twip" and move not in Moves.SPECIAL_ATTACKS and move not in Moves.REVIEW_ACTIONS and move not in Moves.reviewed:
 			ordinary += 1
 			var rate: float = Rhythm.PLAYBACK[Catalog.home(move)]*Rhythm.COMBAT_RATE
 			var speed: float = (row[2]-row[1])/30.*rate/clip.length
@@ -103,7 +103,7 @@ func _inventory(hero, partner) -> void:
 					check(points[joint].origin.y >= 0., move+" crosses floor at "+joint)
 		print("%s | %s | %s | %.4f | %s–%s | %s–%s | %.4f | %s" % [
 			bank,move,row[0],length,base,last,base+row[1],base+row[2],clip.length,", ".join(events)])
-	check(ordinary == 65 and patterns == 2, "attack coverage")
+	check(ordinary == 64 and patterns == 2, "attack coverage")
 	var cut := Moves.fit(hero,"Cross jab")
 	cut.length = Moves.impact_time("Cross jab",1)-.001
 	check(not _spans_final_beat("Cross jab",cut.length), "detect a cut before beat two")

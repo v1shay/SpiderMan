@@ -35,7 +35,7 @@ func clear() -> void:
 
 func step(dt: float) -> void:
 	for who in arena.targets:
-		if who.broken <= 0.: continue
+		if who.broken <= 0. or (who == target and arena.move == "B13"): continue
 		who.broken -= dt
 		if who.broken <= .000001:
 			attempted.erase(who)
@@ -141,7 +141,7 @@ func contact(who: Node, part: int, at: Vector3) -> void:
 	who.hit(damage,push,"down",part,arena.move,arena.beat,arena.mirrored,at)
 	arena.chain += 1
 	arena.total += damage
-	if kind == "Collision": arena.environment.throw_body(who,true)
+	if kind == "Collision" and arena.move != "B13": arena.environment.throw_body(who,true)
 	if kind == "Wall restraint": arena.environment.pin_on_impact(who)
 	arena.connected = true
 	arena.caption = kind.to_upper()

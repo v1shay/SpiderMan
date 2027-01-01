@@ -702,7 +702,7 @@ func _earned_finish() -> void:
 			check(peak > .14,"camera push "+scenario)
 		else:
 			check(not target.dead and roof.finish.focus == 80 and peak == 0.,"no late finish "+scenario)
-		check(roof.rhythm.ultimate == 0. and roof.body.combat_push == 0.,"Barrage independent and restored camera")
+		check(roof.rhythm.ultimate == 0. and roof.body.combat_push == 0.,"Ultimate independent and restored camera")
 		roof.free()
 
 func _finish_contact() -> void:
@@ -811,18 +811,13 @@ func _environment_actions() -> void:
 	roof = _link_roof()
 	_key(roof,KEY_H,true)
 	_tap(roof,KEY_U)
-	check(roof.pending == KEY_U,"H never prevents Barrage")
+	check(not roof.pending,"U without a kit cannot queue a fallback")
 	_key(roof,KEY_H,false)
 	roof._physics_process(DT)
-	_key(roof,KEY_H,true)
-	check(roof.move == "Barrage","H leaves Barrage alone")
-	var wrists := []
-	for tick in 180:
-		var before: int = roof.pulse
-		roof._physics_process(DT)
-		if roof.pulse > before: wrists.append(roof.body.hero.current)
-		if not roof.move: break
-	check(wrists == ["training_Twip","training_Twip_left","training_Twip","training_Twip_left","training_Twip","training_Twip_left"], "six alternating wrist casts")
+	check(not roof.move and not roof.rhythm.ultimate,"unavailable U spends nothing")
+	_tap(roof,KEY_T)
+	roof._physics_process(DT)
+	check(roof.move == "Twip","ordinary T shot remains available")
 	roof.free()
 
 func _charged_reels() -> void:

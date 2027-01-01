@@ -152,7 +152,6 @@ const CLIPS := {
 	"corner_curl_mirror": "mixamo_corkscrew_evade_5b6c469b",
 	"duck_shoulders": "ducking",
 	"duck_slide": "running_slide",
-	"idle": "locomotion_pack_idle_4b0f686d",
 	"idle_shift": "action_adventure_pack_idle_2_a494fe1b",
 	"idle_ready": "action_adventure_pack_idle_4_a3ecf475",
 	"walk": "locomotion_pack_walking_6c5a5ded",
@@ -275,9 +274,10 @@ const MIRRORED := ["swing_start_left", "swing_left", "swing_extend_right", "kick
 	"corner_slip_mirror", "corner_curl_mirror"] + MIRRORED_RELEASE_TRICKS
 const GAIT := {
 	# Source pace and left/right foot plant phases.
-	"walk": Vector3(1.68, .27, .76),
-	"walk_brisk": Vector3(1.76, .27, .77),
-	"walk_light": Vector3(1.66, .27, .76),
+	# Forward speed from planted toe travel in the packed walking cycles.
+	"walk": Vector3(1.76, .27, .76),
+	"walk_brisk": Vector3(1.87, .27, .77),
+	"walk_light": Vector3(1.71, .27, .76),
 	"jog": Vector3(2.85, .27, .77),
 	"sprint": Vector3(4.78, .37, .87),
 	"sprint_stride": Vector3(4.85, .36, .86),
@@ -515,6 +515,10 @@ func choose(who: int) -> void:
 		for clip in tricks.get_animation_list():
 			source.add_animation(clip, tricks.get_animation(clip))
 	prepared = base.duplicate() as AnimationLibrary if baked else AnimationLibrary.new()
+	# Respawn, traversal and dismounts request the idle slot directly.
+	# Replace the pre-baked clip too, while keeping the alternate Stand.
+	if prepared.has_animation("idle"): prepared.remove_animation("idle")
+	prepared.add_animation("idle", prepare_motion("idle_shift"))
 	if not baked:
 		for trick: String in STRAIGHT_RELEASE_TRICKS + BANKED_RELEASE_TRICKS + MIRRORED_RELEASE_TRICKS + ZIP_MOTIONS + POINT_MOTIONS:
 			prepare_motion(trick)
@@ -838,7 +842,7 @@ func left_foot_leads() -> bool:
 	return fposmod(gait.y - phase, 1.0) < fposmod(gait.z - phase, 1.0)
 
 func gait_rate(key: String, speed: float) -> float:
-	return clampf(speed / float(GAIT[key].x), .45, 1.78)
+	return clampf(speed / float(GAIT[key].x), .08 if key in WALKS else .45, 1.78)
 
 func air_segment(original: Animation, segment: Vector3, mirror := false, samples := 13) -> Animation:
 	var result := Animation.new()

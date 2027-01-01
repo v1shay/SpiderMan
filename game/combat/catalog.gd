@@ -15,7 +15,7 @@ const STANDING := [
 		"Intercept", "Flying kick", "Descending cross", "Inverted pair", "Turning palm"],
 ]
 const ADDITIONAL := [
-	["Cross", "Jab", "High snap", "Body hook", "Double hook", "Uppercut", "Vaulting fist", "Floor press"],
+	["Cross", "Jab", "High snap", "Body hook", "Double hook", "Uppercut", "Floor press"],
 	["Drive", "Haymaker", "Rising blow", "Flip kick", "Leg sweep", "Plunge", "Spring kick",
 		"Swing kick", "Swinging fist"],
 	["Sweep", "Windmill", "Leaping uppercut", "Axe kick", "Double palm",
@@ -32,11 +32,11 @@ const CONTEXT := {
 		"Power roundhouse", "Intercept", "Windmill", "Turning heel", "Outside crescent", "Turning crescent"],
 	"above": ["Axe kick", "Falling palm", "Floor press", "Dive and kick", "Swing kick", "Plunge", "Double palm", "Palm slam",
 		"Descending cross"],
-	"below": ["Rising blow", "High snap", "Vaulting fist", "Rising kick", "Uppercut", "Spring kick",
+	"below": ["Rising blow", "High snap", "Lead snap", "Rising kick", "Uppercut", "Spring kick",
 		"Somersault heel", "Leaping uppercut", "Inverted pair"],
 	"swing": ["Swing kick", "Intercept", "High snap", "Falling palm", "Swinging fist",
 		"Flying kick", "Spring kick", "Dive and kick", "Descending cross", "Somersault heel"],
-	"juggle": ["Rising blow", "Flip kick", "High snap", "Vaulting fist", "Rising kick", "Inverted pair",
+	"juggle": ["Rising blow", "Flip kick", "High snap", "Long cross", "Rising kick", "Inverted pair",
 		"Spring kick", "Somersault heel", "Dive and kick", "Swing kick", "Jab"],
 	"catch": ["Cross jab", "Jab", "Falling palm", "Reel catch", "Body one-two",
 		"Drive", "Push kick", "Rolling chop", "Plunge", "Drive hook", "Haymaker",
@@ -46,7 +46,7 @@ const CONTEXT := {
 	"pull": ["Cross jab", "Low jab", "Turning palm", "Reel catch", "Body one-two", "Drive",
 		"Body hook", "Rolling chop", "Haymaker", "Kick and palm", "Push kick", "Side kick", "Drive hook", "Heel thrust",
 		"Palm slam", "Turning heel", "Drop hammer", "Power roundhouse", "Double palm"],
-	"up": ["Cross jab", "Uppercut", "Rising blow", "High snap", "Vaulting fist", "Reel catch", "Drive hook",
+	"up": ["Cross jab", "Uppercut", "Rising blow", "High snap", "Lead snap", "Reel catch", "Drive hook",
 		"Rising kick", "Spring kick", "Swinging fist", "Leaping uppercut",
 		"Inverted pair", "Somersault heel"],
 	"hook": ["Body one-two", "Hook", "Body hook", "Rolling chop",
@@ -66,7 +66,7 @@ const TECHNIQUES := {
 	],
 	"rise": [["Spring kick", "Intercept", "Swinging fist"]],
 	"rise_low": [["Spring kick", "Swinging fist", "Intercept"]],
-	"rise_high": [["Vaulting fist", "Rising blow", "Intercept"]],
+	"rise_high": [["Rising blow", "Intercept", "Swinging fist"]],
 	"dive": [["Spring kick", "Swinging fist", "Intercept"]],
 	"throw": [["Reel catch", "Turning palm", "Gut hook"]],
 	"slam": [["Plunge", "Double palm", "Palm slam"]],
@@ -117,13 +117,13 @@ const STEP := 1./30.
 # Positive list by fitted cut, not source or reaction. The attack must
 # actually leave support at contact, including its non-striking foot.
 const AIRBORNE := ["Jump snap", "Air scissors", "Vault kick", "Web descent", "Silk spiral",
-	"Spring kick", "Intercept", "Vaulting fist", "Rising blow",
+	"Spring kick", "Intercept", "Rising blow",
 	"Flip kick", "Swinging fist", "Web vault"]
 
 static func air_options(group: String, tier: int) -> Array:
 	if group in ["rise", "rise_low", "rise_high", "dive", "airzip"]: return options(group,tier)
 	if group in ["throw","slam","pull","zip"]: return options("airzip",tier)
-	if tier == 0: return ["Spring kick","Vaulting fist","Intercept","Rising blow"]
+	if tier == 0: return ["Spring kick","Intercept","Rising blow"]
 	if tier == 1: return ["Swinging fist","Spring kick","Flip kick","Intercept"]
 	return ["Intercept","Flip kick","Swinging fist","Spring kick"]
 
@@ -150,7 +150,7 @@ static func _endpoint(hero: Node, clip: Animation, at: float, inward: float) -> 
 		"angular_velocity": facing.signed_angle_to(next, Vector3.UP)/inward}
 
 static func profile(hero: Node, move: String, mirrored: bool) -> Dictionary:
-	if home(move) < 0 and move not in Moves.SPECIAL_ATTACKS and move not in Moves.REVIEW_ACTIONS: return {}
+	if home(move) < 0 and move not in Moves.SPECIAL_ATTACKS and move not in Moves.REVIEW_ACTIONS and move not in Moves.reviewed: return {}
 	var clip: Animation = hero.prepared.get_animation(Moves.prepare(hero, move, mirrored))
 	if clip.has_meta("strike_profile"): return clip.get_meta("strike_profile")
 	for label in LIMBS + ["Hips", "LeftForeArm", "RightForeArm", "LeftLeg", "RightLeg"]:
@@ -168,7 +168,7 @@ static func profile(hero: Node, move: String, mirrored: bool) -> Dictionary:
 			contacts[-1].rise = maxf(0.,tip.y-Moves.tip(hero,clip,limb,at-STEP).y)
 	var data := {"entry": entry, "exit": exit_pose, "mirrored": mirrored,
 		"displacement": exit_pose.hip-entry.hip, "contacts": contacts,
-		"reaction": Moves.TAKES[move][10], "requires_floor": move not in AIRBORNE,
+		"reaction": Moves.TAKES[move][10], "requires_floor": move not in AIRBORNE and move not in Moves.AIR_REVIEW,
 		"recovery": Vector2(contacts[-1].at, clip.length)}
 	clip.set_meta("strike_profile", data)
 	return data

@@ -97,6 +97,7 @@ func _draw() -> void:
 		if dummy.flash > 0.: _label(p+Vector2.UP*34.*scale_ui,("HEAD  −%d" if dummy.last_zone == 0 else "−%d")%dummy.last_damage,GOLD,17)
 	_draw_health(center)
 	if arena.gwen_trial and not warming: arena.gwen_trial.draw(self)
+	if arena.review_trial and not warming: arena.review_trial.draw(self)
 	if arena.health.state == "dead": return
 	var aim: Vector2 = size*arena.RETICLE
 	var meter = arena.rhythm
@@ -151,13 +152,20 @@ func _draw() -> void:
 	draw_rect(Rect2(start,fill), INK)
 	fill.x *= meter.stamina/100.
 	draw_rect(Rect2(start,fill), GOLD if meter.stamina < meter.COST[2] else AQUA)
-	var ready := "READY" if meter.ultimate <= 0. else "%.1fs"%meter.ultimate
 	var energy := "LOW STAMINA" if meter.exhaustion > 0. else "STAMINA  %d"%int(meter.stamina)
 	var info := energy+"     FOCUS  %d%s"%[arena.finish.focus,"  READY" if arena.finish.focus >= 50 else " / 50"]
-	if not arena.gwen_trial: info += "     U  Barrage  "+ready
+	if arena.review.allows(arena,"I"):
+		var hint := "2+ SIDES"
+		if meter.ultimate > 0.: hint = "%.1fs"%meter.ultimate
+		elif not arena.body.grounded or not arena.body.anchor.is_empty(): hint = "LAND"
+		elif not arena.review.arms.ready(arena,"I26"): hint = "NEEDS ARMS"
+		info += "     U  360° Volley  "+hint
 	_label(Vector2(center.x,start.y-17.*scale_ui),info,GOLD if meter.exhaustion > 0. else AQUA,13)
 	var mode := "EASY" if arena.easy else "HARD"
-	var controls := "Double-tap WASD  Dodge     R  Strike     T  Web · reel     F  Throw"
+	var web_hint := "T / Click  Web" if arena.click_route() == arena.Opening.Mouse.WEB else "T  Web    Hold click  Swing"
+	if not arena.review_trial and arena.body.combat_opening.mouse == arena.Opening.Mouse.SWING:
+		web_hint = "Steer into enemy to kick"
+	var controls := "WASD ×2  Dodge    R  Strike    "+web_hint+"    Q  Swing kick    F  Throw"
 	if arena.gwen_trial: controls = "GWEN ONLY     Double-tap WASD  Dodge     R  Strike     Air F  Heave"
 	_label(Vector2(center.x,size.y-68*scale_ui),controls,Color.WHITE,14)
 	_label(Vector2(center.x,size.y-37*scale_ui),"1  %s      2  Swap weights      3  Reset      4  Hitboxes + AI      5  Crew of %d      W + R  Launch"%[mode,arena.crew],AQUA,13,true)

@@ -15,7 +15,7 @@ const REASONS := {
 }
 const CONTACTS := {
 	"Arm Dash":"dash capsule", "Collision":"thrown body", "Object throw":"released object",
-	"Arm cross":"kit tip", "Arm smash":"kit tip", "Twip":"web projectile", "Barrage":"radial pulse",
+	"Arm cross":"kit tip", "Arm smash":"kit tip", "Twip":"web projectile",
 }
 const NEUTRAL := {"N3979":"spot_hit","N3872":"gwen_hit","N3921":"homemade_hit","N3920":"homemade_die"}
 
@@ -65,11 +65,7 @@ func _initialize() -> void:
 			var row := _contact(move,beat,response,false)
 			row.joint = CONTACTS.get(move,"")
 			row.impact = "sweep"
-			if move == "Barrage":
-				row.source = Moves.source_id("Twip")
-				row.attacker_exit = 1.75
-				row.impact = .16+.25*beat
-			elif move == "Object throw":
+			if move == "Object throw":
 				row.source = "Wield projectile"
 			elif Moves.TAKES.has(move):
 				row.source = Moves.source_id(move)
@@ -77,7 +73,10 @@ func _initialize() -> void:
 				if move == "Twip": row.release = Moves.impact_time(move)
 				else:
 					row.impact = Moves.impact_time(move,beat)
-					if not row.joint: row.joint = Moves.limb_of(move,false,beat)
+					if move in ["B13","I19","I23"]: row.joint = "thrown body"
+					elif move in Moves.reviewed and beat in Moves.reviewed[move].get("tips",[]): row.joint = "kit tip"
+					elif move == "I26": row.joint = "web projectile"
+					elif not row.joint: row.joint = Moves.limb_of(move,false,beat)
 			row.reflected = Reactions.outgoing(move,beat,true,false)
 			row.knockdown = Reactions.outgoing(move,beat,false,true)
 			contacts.append(row)

@@ -1,4 +1,4 @@
-# Gwen-only playtest · 18 takes
+# Gwen-only playtest · 17 takes
 
 [Play the Gwen trial](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall&combat=gwen) · [Return to the mixed game](http://127.0.0.1:8898/?native=1&fps=auto&intro=fall)
 
@@ -28,13 +28,12 @@ For the rising attacks, start holding R just before jumping and release on the w
 
 ## Reactions and movement
 
-Press **7** while idle on the roof to preview these six clips in order. Wait for each one to end before pressing again. Previewing them also checks them off.
+Press **7** while idle on the roof to preview these five clips in order. Wait for each one to end before pressing again. Previewing them also checks them off.
 
 - [ ] **G06 · Defeat** — Get knocked out.
 - [ ] **G07 · Hurt** — Take a nonfatal hit.
 - [ ] **G19 · Power pose** — Clear the roof and stand still.
-- [ ] **G23 · Stunned** — Try an attack with insufficient stamina.
 - [ ] **G24 · Landing** — Jump and land still near an enemy.
-- [ ] **G26 · Walk** — Walk near an enemy without sprinting.
+- [ ] **G26 · Walk** — Sprint near an enemy to see the G26 running stride. Walk normally to check foot planting.
 
 This trial isolates player combat. T, U, Wield throws, equipped R attacks and mixed automatic follow-ups are disabled here. City traversal and enemy animations keep their usual motion sets.

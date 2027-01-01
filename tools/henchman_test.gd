@@ -272,7 +272,7 @@ func _dash_training() -> void:
 	var departed: Henchman = roof.targets[1]
 	var stationary: Henchman = roof.targets[2]
 	var replacement: Henchman = roof.targets[3]
-	roof.move = "Barrage"
+	roof.move = "Arm volley"
 	roof.pending = KEY_T
 	player.dash_started.emit()
 	check(roof.move == "" and roof.pending == 0 and player.hero.training_heading == Vector3.ZERO, "launch cancels prior action")
@@ -550,7 +550,7 @@ func _learning() -> void:
 	check(man.memory[tap] <= 2, "Disengaging lets him forget, %d" % man.memory[tap])
 	man.restrain()
 	man.hit(int(Henchman.HEALTH), Vector3.ZERO, "light")
-	check(man.dead and man.bound == 0. and man.state != "stun", "Defeat ends Web Barrage restraint")
+	check(man.dead and man.bound == 0. and man.state != "stun", "Defeat ends volley restraint")
 
 func _balance() -> void:
 	var total := 0.

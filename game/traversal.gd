@@ -712,12 +712,12 @@ func _merge_touch(commands: Dictionary) -> void:
 	if _held_touch & 32: commands.sling_hold = true
 
 func swing_cast_down() -> bool:
-	return Input.is_action_just_pressed("swing")
+	return Input.is_action_just_pressed("swing") and swing_held()
 
 func swing_held() -> bool:
 	# Portrait clicks share the mouse with swing. A held keyboard swing must
 	# survive a trip to the locker, even if the pointer is still over the grid.
-	if not ui_pointer: return Input.is_action_pressed("swing")
+	if not ui_pointer and not combat_opening.mouse_web: return Input.is_action_pressed("swing")
 	return Input.is_key_pressed(KEY_Q)
 
 func _physics_process(dt: float) -> void:
@@ -977,6 +977,11 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 	wall_run.sprinting = sprint
 	var held: bool = controls.get("swing", false)
 	var jump: bool = controls.get("jump", false)
+	# The combat tether moves the capsule until recovery or interruption.
+	if combat_opening.kicking:
+		if not held: _swing_consumed = false
+		_web_input_held = held
+		return
 	if nyc_active and not preview_mode:
 		var travel=wish.normalized() if has_move else look
 		if pole.active:
@@ -1212,6 +1217,18 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 		_exit_loop()
 
 	_target_timer -= dt
+	# A held city swing can transfer once when it reaches the training deck.
+	if held and not zip_frame and not jump and (not _swing_consumed or not anchor.is_empty()) \
+			and combat_opening.swing.is_valid() and combat_opening.swing.call():
+		clear_flight()
+		cancel_charge()
+		_air_from_swing = false
+		_swing_consumed = true
+		_web_input_held = true
+		grounded = false
+		_coyote = 0.
+		phase = "Swing kick"
+		return
 	var ready_to_catch := held and not zip_frame and not _swing_consumed and anchor.is_empty() and _reattach <= 0.0
 	var fresh_cast:bool = ready_to_catch and (not street.browser_city or not _web_input_held or flow.refresh)
 	if fresh_cast:flow.refresh=false
@@ -2334,10 +2351,18 @@ func find_anchor(travel: Vector3, side := 0.0) -> Dictionary:
 	var queued_turn := smoothstep(.18, .66, 1.0 - direction.dot(_requested_course)) if _aim_turn_time > 0.0 else 0.0
 	var clearance_weight := .25
 	var minimum_height := lerpf(4.2, 2.65, low_aim) if grounded else .62
+	# Some sides of the training deck face only low roof edges. Allow the
+	# usual downward-aim clearance there if no higher anchor is visible.
+	var deck_launch := grounded and TrainingRoof.over_deck(global_position)
+	var low_edge := {}
+	var low_score := -INF
 	for item in pool:
 		var offset: Vector3 = item.point - start
 		var distance := offset.length()
-		if distance < 2.8 or offset.y < minimum_height or distance > (145. if item.has("vehicle") else range_limit):
+		var fallback := offset.y < minimum_height
+		if fallback and (not deck_launch or offset.y < 2.65 or (item.type != "wall" and item.label != "Roof edge")):
+			continue
+		if distance < 2.8 or distance > (145. if item.has("vehicle") else range_limit):
 			continue
 		var bearing := horizontal(offset).normalized().dot(direction)
 		if bearing < .06 and not (item.has("vehicle") and offset.normalized().dot(-camera.global_basis.z) > .97):
@@ -2371,7 +2396,8 @@ func find_anchor(travel: Vector3, side := 0.0) -> Dictionary:
 		if item.has("vehicle"):
 			var camera_alignment := offset.normalized().dot(-camera.global_basis.z)
 			rating += smoothstep(.70, .995, camera_alignment) * 1.28
-		if rating <= score:
+		var threshold := low_score if fallback else score
+		if rating <= threshold or (fallback and not best.is_empty()):
 			continue
 		if item.has("vehicle"):
 			var hit := street.hit(start, item.point)
@@ -2381,11 +2407,15 @@ func find_anchor(travel: Vector3, side := 0.0) -> Dictionary:
 			continue
 		if turn_intent > .02:
 			rating -= turn_intent * _turn_path_cost(start, direction, incoming, item.point, floor_at, speed)
-			if rating <= score:
+			if rating <= threshold:
 				continue
+		if fallback:
+			low_score = rating
+			low_edge = item
+			continue
 		score = rating
 		best = item
-	return best
+	return low_edge if best.is_empty() else best
 
 func _turn_path_cost(start: Vector3, travel: Vector3, incoming: Vector3, point: Vector3,
 		floor_at: float, speed: float) -> float:
@@ -3054,12 +3084,14 @@ func _update_pose(wish: Vector3, sprint: bool) -> void:
 				"sprint_light": .54 if hero.index in [0, 2] else .18,
 			})
 		rate = hero.gait_rate(clip, speed)
-	elif speed > .22 or wish.length_squared() > .02:
+	elif speed > .22:
 		phase = "Walking"
-		clip = _gait_motion("walk", Hero.WALKS, 2.4, {
+		# Keep one gait throughout a continuous walk. Re-pick on the next
+		# departure instead of crossfading two planted feet mid-stride.
+		clip = hero.current if hero.current in Hero.WALKS else hero.pick_motion("walk", Hero.WALKS, {
 			"walk": .34, "walk_brisk": smoothstep(1.0, 2.15, speed) * .54,
 			"walk_light": .58 if hero.index in [0, 2] else .20,
-		})
+		}, false)
 		rate = hero.gait_rate(clip, speed)
 	else:
 		phase = "Ready"

@@ -62,6 +62,10 @@ static func retarget_span(hero, original: Animation, span: Vector3, mirrored: bo
 	var clip := Animation.new()
 	clip.length = span.z
 	var samples := maxi(9, ceili(span.z * 30.0) + 1)
+	# Preserve the original hand and arm keys on full-length fitted takes.
+	# Float rounding in a 30 Hz duration can otherwise insert an extra sample.
+	if original.get_meta("preserve_key_grid",false) and span.x == 0. and is_equal_approx(span.y,original.length):
+		samples = original.track_get_key_count(0)
 	var reflection := Basis.from_scale(Vector3(-1.0, 1.0, 1.0))
 	var rig: Skeleton3D = hero.rig
 	var root_path := str(hero.model.get_path_to(rig)) + ":"

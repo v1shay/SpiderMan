@@ -251,7 +251,7 @@ func restrain(low := false, tie: RefCounted = null) -> void:
 	_dress()
 
 func release_restraint(tie: RefCounted) -> void:
-	# A later Barrage or a reset supersedes the original anchor.
+	# A later volley or a reset supersedes the original anchor.
 	if restraint != tie: return
 	restraint = null
 	bound = 0.

@@ -7,6 +7,14 @@ const RANGE := 15.
 const TIME_EPSILON := 1e-9
 # Roof attacks remain available after both assisted web catches are spent.
 var charge := preload("res://combat/roof_charge.gd").new()
+# Traversal offers the current swing press to training on the combat deck.
+var swing: Callable
+var kicking := false
+# Latch the route through camera turns, hitstop and recovery until release.
+enum Mouse { DEFAULT, WEB, SWING }
+var mouse := Mouse.DEFAULT
+var mouse_web: bool:
+	get: return mouse == Mouse.WEB
 var state := State.IDLE
 var incoming := Vector3.ZERO
 var guarding_landing := false
@@ -17,6 +25,8 @@ var blocked: Callable
 var _line_scale := 1.
 
 func reset() -> void:
+	mouse = Mouse.DEFAULT
+	kicking = false
 	incoming = Vector3.ZERO
 	state = State.IDLE
 	guarding_landing = false

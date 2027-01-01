@@ -9,7 +9,7 @@ const INCOMING := {
 	"Rifle butt":"stock", "Front kick":"boot", "Haymaker":"hook",
 	"Jab":"jab", "Gut hook":"gut", "Elbow":"elbow", "Headbutt":"butt", "Bullet":"shot",
 }
-const OUTGOING := {
+static var OUTGOING := {
 	"Jump snap":["heel"], "Air scissors":["jab","heel"], "Inverted finish":["jab","smash"],
 	"Wheel rush":["smash","elbow","knee","heel","boot"], "Web heave":["catch"],
 	"Vault kick":["knee","boot"], "Web descent":["smash","hook","boot","heel"],
@@ -34,15 +34,19 @@ const OUTGOING := {
 	"Inverted pair":["jab","rise"], "Rolling chop":["smash","elbow"],
 	"Turning palm":["hook"], "Falling palm":["smash"],
 	"Plunge":["smash"], "Spring kick":["rise"],
-	"Vaulting fist":["rise"], "Double palm":["cross"], "Descending cross":["smash","cross"],
+	"Double palm":["cross"], "Descending cross":["smash","cross"],
 	"Somersault heel":["rise"],
 	"Dive and kick":["smash","boot"], "Floor press":["smash"],
 	"Reel catch":["catch"], "Swinging fist":["hook"],
 	"Arm cross":["stock"], "Arm smash":["smash"], "Twip":["snare"], "Arm Dash":["boot"],
-	"Barrage":["snare","jab","snare","jab","snare","catch"],
 	"Silk hook":["hook"], "Web vault":["boot"], "Sling strike":["gut"],
 	"Slip counter":["rise"], "Object throw":["stock"], "Collision":["boot"],
 }
+
+static func _static_init() -> void:
+	for id in Moves.reviewed:
+		if id in Moves.TAKES:
+			OUTGOING[id] = Moves.reviewed[id].beats.map(func(hit): return hit[2])
 
 static var henry := _henry_library()
 
@@ -61,7 +65,6 @@ static func outgoing(move: String, beat: int, mirror: bool, fall: bool) -> Strin
 	if Moves.TAKES.has(move):
 		var limb := Moves.limb_of(move,mirror,beat)
 		if limb: left = limb.begins_with("Left")
-	elif move == "Barrage": left = (beat%2 == 1) != mirror
 	return OUTGOING[move][beat] + (" down" if fall else "") + (" left" if left else "")
 
 static func incoming(move: String, terminal: bool) -> String:

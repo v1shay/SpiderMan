@@ -33,8 +33,7 @@ const BUFFER_MS := 300
 const Dodge = preload("res://combat/dodge.gd")
 const Rhythm = preload("res://combat/rhythm.gd")
 const RETICLE := Vector2(.5, .45)
-const BARRAGE_RADIUS := 8.
-const BARRAGE_PULSES := 6
+const VOLLEY_RADIUS := 8.
 const LINK_TIME := 1.15
 const LUNGE_SPEED := 14.
 const WEB_SPEED := 125.
@@ -42,6 +41,8 @@ const AIM_GRACE_MS := 200
 const WEB_RANGE := 46.
 const LINE_RANGE := WEB_RANGE + 2.
 const WEB_ASSIST := 1.35
+# Expand acquisition on a regular swing only. The kick still needs contact.
+const SWING_KICK_ASSIST := 1.75
 # A press shorter than this is one shot. Longer keeps the line.
 const HOLD_MS := 220
 # How long a released line waits for the second press.
@@ -53,6 +54,7 @@ var body
 var hud
 var targets: Array[Target] = []
 var melee_web := MeleeWeb.new()
+var strike_silk := preload("res://combat/strike_silk.gd").new()
 
 var exchange := preload("res://combat/web_exchange.gd").new()
 var auto_strands: Array[WebRig3D] = []
@@ -113,10 +115,6 @@ var queued_aim := Vector3.FORWARD
 var level := 0
 var intent := ""
 var cast_left := true
-var pulse := 0
-var barrage_cast := 0
-var burst_ends := PackedVector3Array()
-var strands: Array[WebRig3D] = []
 var caught: Array[Target] = []
 var age := 0.
 var duration := 0.
@@ -132,6 +130,12 @@ var lunge_left := 0.
 var stance := false
 const GwenTrial = preload("res://combat/gwen_trial.gd")
 var gwen_trial: GwenTrial
+const ReviewTrial = preload("res://combat/review_trial.gd")
+const ReviewClip = preload("res://combat/review_gs.gd")
+const ReviewCombat = preload("res://combat/review_combat.gd")
+var review_trial: ReviewTrial
+var review := ReviewCombat.new()
+var reviewed_cast := false
 var solo_full := 0
 var linked_heavy := 0
 var gwen_context := preload("res://combat/gwen_context.gd").new()
@@ -228,6 +232,7 @@ func setup(game) -> void:
 	body.combat_opening.blocked = blocked
 	body.combat_opening.charge.crew = _charge_crew
 	body.combat_opening.charge.acquire = _charge_target
+	body.combat_opening.swing = _try_swing_kick
 	body.dash_started.connect(_on_dash_started)
 	if body.has_signal("combat_departed"): body.combat_departed.connect(interrupt_sequence)
 	body.dash_segment.connect(_on_dash_segment)
@@ -256,7 +261,7 @@ func setup(game) -> void:
 	squad.setup(self)
 
 func _auto_strand(index: int) -> WebRig3D:
-	if auto_strands.size() <= index:
+	while auto_strands.size() <= index:
 		var silk := Silk.new()
 		silk.render_thin_strand = true
 		silk.strand_scale = 1.22
@@ -343,8 +348,6 @@ func _clear_crew() -> void:
 	body.combat_opening.reset()
 	dash_contact.reset()
 	cancel()
-	for silk in strands: silk.queue_free()
-	strands.clear()
 	squad.clear()
 	for dummy in targets + beaten: dummy.queue_free()
 	targets.clear()
@@ -391,7 +394,7 @@ func _warm_takes() -> void:
 	# variants still bind on demand to the current suit.
 	var count := 0
 	for take in Moves.TAKES:
-		if Moves.TAKES[take][6] or take in ["Object pull","Object hold","Yank","Stance","Combat walk","Power pose","Combat landing","Defeat","Stunned","Hurt 1","Hurt 2","Hurt heavy","Shot","Kip up"]:
+		if Moves.TAKES[take][6] or take in ["Object pull","Object hold","Yank","Stance","Combat walk","Power pose","Combat landing","Defeat","Hurt 1","Hurt 2","Hurt heavy","Shot","Kip up"]:
 			if Catalog.home(take) >= 0: Catalog.profile(body.hero, take, false)
 			else: Moves.prepare(body.hero, take, false)
 			count += 1
@@ -444,8 +447,41 @@ func blocked() -> bool:
 	return (not host.nyc.ready_for_play or host.paused or host.browser_open or host.starter != null
 		or body.preview_mode or body.ui_pointer or (host.quick_locker and host.quick_locker.open))
 
+func _web_exchange_live() -> bool:
+	return pending == KEY_T or move == "Twip" or web in [Web.LINE,Web.FLYING,Web.PULLING] or can_reconnect()
+
+func click_route() -> Opening.Mouse:
+	if gwen_trial or not body.anchor.is_empty() or not _live_deck(): return Opening.Mouse.DEFAULT
+	if holding or (is_instance_valid(focus) and not focus.dead) or _web_exchange_live(): return Opening.Mouse.WEB
+	return Opening.Mouse.SWING
+
 func handle(event: InputEvent) -> void:
-	if not active or not (event is InputEventKey) or event.echo or blocked(): return
+	if not active: return
+	# An aimed shot or follow-up shares T's buffer. A fresh off-target
+	# press on the roof must keep its swing even if a foe crosses the aim.
+	var mouse := event is InputEventMouseButton
+	if mouse:
+		if event.button_index != MOUSE_BUTTON_LEFT: return
+		var opening: Opening = body.combat_opening
+		if not event.pressed:
+			if opening.mouse_web and not Input.is_key_pressed(KEY_T):
+				_release_web(Time.get_ticks_msec())
+			opening.mouse = Opening.Mouse.DEFAULT
+			return
+		opening.mouse = Opening.Mouse.DEFAULT if event.shift_pressed else click_route()
+		if not opening.mouse_web: return
+		if Input.is_key_pressed(KEY_T): return
+		event = InputEventKey.new()
+		event.keycode = KEY_T
+		event.pressed = true
+	if not (event is InputEventKey) or event.echo or blocked(): return
+	if event.keycode == KEY_U:
+		if not event.pressed or rhythm.ultimate > 0. or rhythm.charging: return
+		if review.volley.targets_for(self).is_empty(): return
+	if review_trial and event.keycode in [KEY_6,KEY_7,KEY_8,KEY_9]:
+		if event.pressed: review_trial.input(self,event.keycode)
+		host.get_viewport().set_input_as_handled()
+		return
 	if gwen_trial and event.keycode in [KEY_6,KEY_7,KEY_T,KEY_U]:
 		if event.pressed:
 			if event.keycode == KEY_6: gwen_trial.expanded = not gwen_trial.expanded
@@ -456,10 +492,10 @@ func handle(event: InputEvent) -> void:
 	var now := Time.get_ticks_msec()
 	if not event.pressed:
 		dodge.release(event.keycode)
-		if event.keycode == KEY_T: _release_web(now)
+		if event.keycode == KEY_T and not body.combat_opening.mouse_web: _release_web(now)
 		if event.keycode == KEY_R and rhythm.charging:
 			rhythm.charging = false
-			if pending != KEY_R and move != "Barrage":
+			if pending != KEY_R and move != "Arm volley":
 				queued_ms = clampi(now-rhythm.pressed_at, 0, Rhythm.FULL)
 				queued_direction = branch
 				queued_airborne = not body.grounded
@@ -521,6 +557,14 @@ func handle(event: InputEvent) -> void:
 			_clear_crew()
 			enter()
 		KEY_T:
+			# Remember a second press through the cast, flight and hitstop.
+			# Explicit R always wins over a T follow-up or automatic reel.
+			if review.allows(self,"P") and not rhythm.charging and (pending != KEY_R or auto_reel_pending) \
+					and _web_exchange_live():
+				if web_released_at >= 0 and _web_ms() >= HOLD_MS and (web != Web.PULLING or move == "Yank"):
+					review.follow = "P12"
+				elif _web_ms() < HOLD_MS and (review_trial or review.every("draw",3)):
+					review.follow = "P19"
 			if cinematic.target:
 				_release_frame()
 				_select_target()
@@ -537,16 +581,18 @@ func handle(event: InputEvent) -> void:
 			elif rhythm.shot <= 0. and web not in [Web.FLYING, Web.PULLING] and move != "Twip":
 				tap_target = null
 				reel_queued = false
+				review.follow = ""
+				review.air_shot = null
 				web_pressed_at = now
 				release_reel = false
 				web_released_at = -1
 				_snapshot_web()
 				_queue(KEY_T, now)
 		KEY_U:
-			if rhythm.ultimate <= 0. and not rhythm.charging:
-				_queue(KEY_U, now)
+			_queue(KEY_U, now)
 		KEY_R:
-			if move == "Barrage" or rhythm.charging: return
+			if move == "Arm volley" or rhythm.charging: return
+			review.follow = ""
 			if auto_reel_pending:
 				# The player can still choose a charge or direction during Yank.
 				auto_reel_pending = false
@@ -570,7 +616,7 @@ func handle(event: InputEvent) -> void:
 			if tether: branch_target = tether
 			last_press = -1000
 		_: return
-	host.get_viewport().set_input_as_handled()
+	if not mouse: host.get_viewport().set_input_as_handled()
 
 func incoming_melee(who: Henchman) -> float:
 	if not who.strike or who.struck_player or who.dead or who.actor.speed_scale <= 0.: return INF
@@ -598,6 +644,8 @@ func _start_finish() -> bool:
 	if not finish.commit(who,style): return false
 	victim = who
 	move = "Inverted finish" if gwen_trial else finish.move_name()
+	if style == "Collision" and review.allows(self,"B") and review.people.can_start(self,who,"B13"):
+		move = "B13"
 	rotation_bank.record_external(move)
 	place = "finish"
 	level = 2
@@ -656,7 +704,7 @@ func enter() -> void:
 		squad.members.append(dummy)
 	if not squad.nav.ready: squad.nav.setup(homes[0])
 	throwables.enter()
-	if gwen_trial: finish.focus = 50
+	if gwen_trial or (review_trial and review_trial.family == "B"): finish.focus = 50
 	active = true
 
 func leave() -> void:
@@ -671,6 +719,10 @@ func leave() -> void:
 	body.camera.v_offset = 0.
 
 func _finish_move() -> void:
+	body.combat_opening.kicking = false
+	strike_silk.clear()
+	if move == "P20": throwables.end_zip()
+	review.clear(self)
 	exchange.clear()
 	air.closing = false
 	if finish.target: finish.cancel()
@@ -680,8 +732,7 @@ func _finish_move() -> void:
 	observed.clear()
 	melee_web.clear()
 	web_assist = ""
-	if move == "Barrage":
-		for silk in strands: silk.clear_visual()
+	if move == "Arm volley":
 		caught.clear()
 	body.hero.training_heading = Vector3.ZERO
 	stance = false
@@ -716,6 +767,8 @@ func _committed_line() -> bool:
 	return reel_attack or place in AirCombat.TETHERED or manual_branch in ["strike","reel_strike","uppercut","swing_kick"]
 
 func _break_line() -> void:
+	review.follow = ""
+	review.air_shot = null
 	inputs.clear()
 	tap_target = null
 	reel_queued = false
@@ -730,6 +783,7 @@ func _break_line() -> void:
 		sequence.clear()
 
 func _drop_web() -> void:
+	if web in [Web.LINE,Web.PULLING,Web.FLYING]: review.follow = ""
 	auto_reel_pending = false
 	if web in [Web.LINE, Web.PULLING] and move not in ArmStrikes.PATTERNS: arm_strikes.clear()
 	web_delta = Vector3.ZERO
@@ -774,6 +828,10 @@ func try_follow_launch() -> bool:
 	return true
 
 func interrupt_sequence(_reason: String) -> void:
+	review.follow = ""
+	review.post = false
+	review.air_shot = null
+	if review.arms.take == "I31": review.arms.clear()
 	if not active or health.busy(): return
 	if _reason not in ["finish","pursuit"]: _cancel_impact()
 	finish.cancel()
@@ -794,7 +852,7 @@ func interrupt_sequence(_reason: String) -> void:
 		manual_branch = ""
 	sequence.clear()
 	inputs.clear()
-	if move in ["Safety","Review"] or (move in Moves.TAKES and Moves.TAKES[move][6]):
+	if move in ["Safety","Review"] or review.arms.take == "I26" or (move in Moves.TAKES and Moves.TAKES[move][6]):
 		_finish_move()
 		_break_combo()
 		if struck: struck.resume()
@@ -806,6 +864,9 @@ func interrupt_sequence(_reason: String) -> void:
 
 func cancel() -> void:
 	gwen_context.reset()
+	review.follow = ""
+	review.air_shot = null
+	review.post = false
 	last_body_position = Vector3.INF
 	_cancel_impact()
 	finish.cancel()
@@ -847,7 +908,7 @@ func cancel() -> void:
 func _can_dodge() -> bool:
 	return (body.grounded and body.anchor.is_empty() and not health.busy()
 		and not body.combat_dodging and web not in [Web.FLYING, Web.PULLING]
-		and move != "Barrage" and _can_attack())
+		and move != "Arm volley" and _can_attack())
 
 func _begin_dodge(key: int) -> void:
 	var look: Vector3 = (-body.camera.global_basis.z).slide(Vector3.UP).normalized()
@@ -859,6 +920,13 @@ func _begin_dodge(key: int) -> void:
 	body.velocity.x = 0.
 	body.velocity.z = 0.
 	move = "Cartwheel kick" if gwen_trial else row[0]
+	var retreat := review.dodge(self) if key == ReviewClip.DODGE_KEY else ""
+	if retreat:
+		move = retreat
+		var speed := 2. if move == "GS02" else 1.4
+		ReviewClip.play(body.hero,move,look,false,speed)
+		duration = body.hero.player.current_animation_length/speed
+		return
 	Moves.play(body.hero, move, row[1], look, false, Rhythm.COMBAT_RATE)
 	duration = body.hero.player.current_animation_length/Rhythm.COMBAT_RATE
 
@@ -900,7 +968,10 @@ func _step_dodge(dt: float) -> void:
 		_finish_move()
 		return
 	# Exit the travel only when a fitted counter can take over.
-	var exit_at: float = duration*.78 if gwen_trial else Moves.COUNTER_EXIT[move]/Rhythm.COMBAT_RATE
+	var exit_at := duration*.78
+	if move == "GS02": exit_at = ReviewClip.GS_EXIT/2.
+	elif move == "H33": exit_at = ReviewClip.H_EXIT/1.4
+	elif not gwen_trial: exit_at = Moves.COUNTER_EXIT[move]/Rhythm.COMBAT_RATE
 	if dodge.attacker and age >= exit_at and age-dt < exit_at and pending in [0,KEY_R]:
 		if _dodge_counter(): return
 	var step := Dodge.progress(age/duration) - Dodge.progress((age-dt)/duration)
@@ -942,7 +1013,10 @@ func _can_attack() -> bool:
 		or body.street.carrying() or body.flair.move >= 0)
 
 func _charge_crew() -> bool:
-	if not active or not host.ready_for_play or blocked() or health.busy(): return false
+	return _live_deck() and not health.busy()
+
+func _live_deck() -> bool:
+	if not active or not host.ready_for_play or blocked(): return false
 	if not ChargeRoof.over_deck(body.global_position): return false
 	for dummy in targets:
 		if not dummy.dead: return true
@@ -961,6 +1035,71 @@ func _charge_target() -> Target:
 		score = cost
 		best = dummy
 	return best
+
+# A regular mouse swing can lead into a kick only after takeoff. Look
+# partway down the arc, allowing a small steering correction as we close.
+func _in_swing_path(offset: Vector3, travel: Vector3) -> bool:
+	var heading := travel.normalized()
+	var ahead := offset.dot(heading)
+	var reach := clampf(2.5 + travel.length() * .45, 5., 11.)
+	if ahead < .35 or ahead > reach * SWING_KICK_ASSIST: return false
+	var height := 4. + clampf(-body.velocity.y * .2,0.,2.)
+	if absf(offset.y) > height * SWING_KICK_ASSIST: return false
+	var side := offset.slide(Vector3.UP) - heading * ahead
+	return side.length() <= minf(3.2, 1.35 + .3 * ahead) * SWING_KICK_ASSIST
+
+# Q and Shift-click can start a kick on foot. For a regular swing, keep
+# the environment line until a reachable opponent enters the flight path.
+func _try_swing_kick() -> bool:
+	var riding: bool = body.combat_opening.mouse == Opening.Mouse.SWING and not Input.is_key_pressed(KEY_Q)
+	var travel: Vector3 = body.velocity.slide(Vector3.UP)
+	# The first assisted catch on the deck has only 20% propulsion.
+	if riding and (body.anchor.is_empty() or body.rope_time < .08 or travel.length() < 1.25 / SWING_KICK_ASSIST): return false
+	if not _charge_crew() or gwen_trial or review_trial or not _can_attack(): return false
+	if pending or move or object_action or rhythm.charging or freeze > 0. or body.combat_dodging: return false
+	if web not in [Web.NONE,Web.LOOSE] or holding or throwables.active or finish.pending: return false
+	var who: Target
+	var nearest := 28. * 28.
+	for other in targets:
+		if other.dead or other.pulled or other.gripping or other.bound > 0. or other.downed(): continue
+		if not ChargeRoof.over_deck(other.global_position): continue
+		var offset: Vector3 = other.global_position-body.global_position
+		if riding and not _in_swing_path(offset,travel): continue
+		var gap := offset.length_squared()
+		if gap >= nearest or not _clear_to(other): continue
+		who = other
+		nearest = gap
+	if not who: return false
+	if not body.anchor.is_empty(): body.detach(false)
+	_finish_move()
+	air.clear()
+	sequence.clear()
+	inputs.clear()
+	manual_branch = ""
+	victim = who
+	move = review.pick(self,["H16","H18","H20"])
+	var delta: Vector3 = who.global_position-body.global_position
+	queued_aim = delta.slide(Vector3.UP).normalized()
+	body.velocity = Vector3.ZERO
+	held_ms = 0
+	level = 0
+	age = 0.
+	mirrored = false
+	spent_hit = false
+	strike_direction = 0
+	precise_link = false
+	place = "swing_kick"
+	intent = move
+	sequence.begin(level,"air",who,combat_time)
+	sequence.current = move
+	_play_strike(delta,false,false)
+	if not move: return false
+	if riding: review.lines.carry_swing(travel)
+	rotation_bank.record_external(move)
+	last_strike = move
+	lunge_left = 0.
+	body.combat_opening.kicking = true
+	return true
 
 func _on_dash_started() -> void:
 	if active and not health.busy(): cancel()
@@ -1026,6 +1165,7 @@ func _apply_dash_hits(hits: Array[Dictionary], travel: Vector3, kind := "arm", p
 func _physics_process(dt: float) -> void:
 	_combat_tick(dt)
 	if gwen_trial and active: gwen_trial.observe(body.hero)
+	if review_trial and active: review_trial.observe(body.hero)
 	last_body_position = body.global_position if active else Vector3.INF
 
 func _combat_tick(dt: float) -> void:
@@ -1046,6 +1186,18 @@ func _combat_tick(dt: float) -> void:
 	if not active:
 		if distance < ENTER: enter()
 		if not active: return
+	if body.grounded: review.air_shot = null
+	if pending == KEY_U and (not body.grounded or not body.anchor.is_empty()): pending = 0
+	if body.combat_opening.mouse != Opening.Mouse.DEFAULT and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		body.combat_opening.mouse = Opening.Mouse.DEFAULT
+	if review.arms.take and not review.arms.valid(self): cancel()
+	# A solo preview is observational. Keep the crew from interrupting it
+	# and return immediately to play on a live input or traversal change.
+	if review_trial and move == "Review":
+		if not pending and not rhythm.charging and body.grounded and _can_attack() and body._move_intent.is_zero_approx():
+			_advance(dt)
+			return
+		_finish_move()
 	if (arm_strikes.kit != null or move in ArmStrikes.PATTERNS) and not arm_strikes.valid(body):
 		if move in ArmStrikes.PATTERNS or rhythm.charging: cancel()
 		else: arm_strikes.clear()
@@ -1061,11 +1213,12 @@ func _combat_tick(dt: float) -> void:
 	rhythm.tick(dt)
 	if rhythm.charging and not Input.is_key_pressed(KEY_R):
 		rhythm.charging = false
-	if holding and not Input.is_key_pressed(KEY_T): _release_web(Time.get_ticks_msec())
+	if holding and not body.combat_opening.mouse_web and not Input.is_key_pressed(KEY_T): _release_web(Time.get_ticks_msec())
 	if freeze > 0.:
 		if air.partner and victim == air.partner and not air.grip: air.track(body,forward,true)
 		if web == Web.LINE: _resolve_web_tap()
 		if arm_strikes.kit: arm_strikes.hold(self)
+		if review.arms.kit: review.arms.step(self,review.arms.last_age,0.,beat,false)
 		freeze = maxf(0., freeze-real_dt)
 		for dummy in targets:
 			if dummy == struck: dummy.hold(dt)
@@ -1146,7 +1299,7 @@ func _combat_tick(dt: float) -> void:
 	elif not finish.pending and not pending and not rhythm.charging and not sequence.remaining.is_empty() and not air.grip and _ready_for_next():
 		_continue_sequence()
 	_hold_stance(dt)
-	if not gwen_trial: _arm_visuals(dt)
+	if not gwen_trial and not review.arms.kit: _arm_visuals(dt)
 
 # Raise as R approaches heavy charge. The grapple keeps the same grip
 # through the internal transitions into and out of Yank, until hand contact.
@@ -1170,13 +1323,13 @@ func _buffering_strike() -> bool:
 	return move in Moves.TAKES and Moves.TAKES[move][6] > 0 and move != "Twip"
 
 func _ready_for_next(melee := true) -> bool:
-	if exchange.throwing: return false
+	if exchange.throwing or review.bridge or move == "H25": return false
 	if air.falling and pending == KEY_R and (not queued_target or queued_target == air.falling): return false
 	if move in ["","Safety","Review"]: return true
 	if air.grip: return false
 	if move == "Yank": return web != Web.PULLING or (melee and age > .1)
 	if move == "Twip": return web != Web.NONE
-	if body.combat_dodging or move == "Barrage": return false
+	if body.combat_dodging or move == "Arm volley": return false
 	var final_hit := beat+1 == Moves.hit_count(move)
 	var end: float = Moves.TAKES[move][3]/rate
 	return freeze <= 0. and Links.ready(age,end,final_hit,contact,spent_hit)
@@ -1187,6 +1340,14 @@ func _brake(dt: float) -> void:
 	body.velocity.z *= keep
 
 func _hold_stance(dt: float) -> void:
+	if review.hold_pose(self):
+		body.hero.player.advance(dt)
+		review.arms.step(self,body.hero.player.current_animation_position,dt,0,false)
+		if not body.hero.player.is_playing():
+			review.arms.clear()
+			body.hero.training_heading = Vector3.ZERO
+			stance = false
+		return
 	gwen_context.step(self,dt)
 
 func _select_target() -> void:
@@ -1401,7 +1562,8 @@ func _air_candidates(group: String, tier: int, direction: int) -> Array:
 	if group == "dive" and victim and victim.global_position.y < body.global_position.y-.65:
 		return ["Spring kick","Swinging fist"]
 	if not direction and tier == 0 and air.chasing(victim,body):
-		return ["Spring kick"] if victim.core().y-body.global_position.y < .72 else ["Vaulting fist","Rising blow"]
+		# Short recoveries leave time to pursue a rebound while steering.
+		return ["Spring kick"] if victim.core().y-body.global_position.y < .72 else ["Jump snap","Rising blow"]
 	var options := Catalog.air_options(group,tier)
 	# The longer windup brings the foot down after the apex.
 	if group == "rise_low" and victim and approach.y > 0.: return ["Web vault"] + options
@@ -1498,8 +1660,13 @@ func _full_opener(group: String, direction: int, explicit: String, reserved: Str
 
 func _request() -> void:
 	var key := pending
-	auto_reel_pending = false
 	pending = 0
+	var volley_targets := {}
+	if key == KEY_U:
+		if rhythm.ultimate > 0.: return
+		volley_targets = review.volley.targets_for(self)
+		if volley_targets.is_empty(): return
+	auto_reel_pending = false
 	if Dodge.OPTIONS.has(key) and (not _can_dodge() or rhythm.charging): return
 	if counter_move and (key != KEY_R or not is_instance_valid(counter) or counter.dead
 			or not _clear_to(counter) or counter.global_position.distance_to(body.global_position) > 2.8):
@@ -1511,7 +1678,6 @@ func _request() -> void:
 		counter_move = ""
 		return
 	if key == KEY_T and rhythm.shot > 0.: return
-	if key == KEY_U and rhythm.ultimate > 0.: return
 	if key in [KEY_R,KEY_T]: inputs.push(key,queued_ms if key == KEY_R else 0,combat_time)
 	manual_branch = ""
 	var previous_target := link_target
@@ -1532,7 +1698,10 @@ func _request() -> void:
 		return
 	if key == KEY_U:
 		_drop_web()
-		_begin_barrage()
+		duration = 1.75/Rhythm.COMBAT_RATE
+		if review.volley.begin(self,volley_targets):
+			move = "Arm volley"
+			rhythm.ultimate = Rhythm.VOLLEY_WAIT
 		return
 	if key == KEY_T:
 		_drop_web()
@@ -1606,8 +1775,7 @@ func _request() -> void:
 		var harness = body.get("harness")
 		var equipped: bool = harness != null and harness.strike_ready()
 		if ArmStrikes.eligible(group, level, delta.slide(Vector3.UP).length(), equipped, body.grounded):
-			if level == 3: reserved = arm_strikes.reserve()
-			else: move = arm_strikes.choose(rotation_bank)
+			reserved = arm_strikes.reserve()
 	sequence.random = rotation_bank.random
 	var follow := sequence.remaining.duplicate() if combat_time-sequence.last_hit <= LINK_TIME else []
 	# The rolling torso may briefly read as "down" even several metres up.
@@ -1619,7 +1787,23 @@ func _request() -> void:
 	if web_variant:
 		explicit = rotation_bank.pick("web strike",level,["Drive","Sling strike"],["Sling strike"])
 	var route := "air_switch" if switching else air.air_route(victim,body,direction,level)
-	if gwen_trial:
+	var reviewed := review.choose(self,airborne,descending != null,direction,linked,reserved != "",group) if not switching else ""
+	if reviewed:
+		move = reviewed
+		if reserved: arm_strikes.due = false
+		reserved = ""
+		explicit = ""
+		mirrored = false
+		manual_branch = ""
+		place = "review"
+		if on_line:
+			_drop_web()
+			on_line = false
+		rotation_bank.record_external(move)
+	elif reserved and level != 3:
+		move = arm_strikes.choose(rotation_bank)
+		reserved = ""
+	elif gwen_trial:
 		move = gwen_trial.choose(self,airborne,descending != null,direction)
 		rotation_bank.record_external(move)
 		if airborne: body.velocity.y = _jump_speed(move,body.velocity.y)
@@ -1636,7 +1820,7 @@ func _request() -> void:
 		air.direction = queued_direction
 		explicit = "Swinging fist"
 	var countered := counter_move != ""
-	sequence.crowd = not gwen_trial and level == 3 and not airborne and not on_line and not countered and not direction and not reserved and not explicit and victim != null and not victim.downed()
+	sequence.crowd = not reviewed and not gwen_trial and level == 3 and not airborne and not on_line and not countered and not direction and not reserved and not explicit and victim != null and not victim.downed()
 	if countered:
 		if not gwen_trial: explicit = "Intercept" if airborne else counter_move
 		counter_move = ""
@@ -1656,7 +1840,7 @@ func _request() -> void:
 	elif (not move and not airborne and not distant and not on_line and not manual_branch and not queued_direction
 			and level < 2 and linked and victim == previous_target and not inputs.suffix([KEY_T,KEY_R])):
 		explicit = exchange.select(self,victim)
-	if distant and level < 3 and not gwen_trial:
+	if distant and level < 3 and not gwen_trial and not reviewed:
 		move = rotation_bank.pick("approach",level,Links.APPROACH[level],[])
 	if level == 3 and victim and not move and not reserved and not explicit and not special and not on_line:
 		if distant or (Catalog.family(group) == "ground" and MeleeWeb.moving(victim) and not (sequence.crowd and _crowd_target(victim) != victim)):
@@ -1670,7 +1854,7 @@ func _request() -> void:
 	if not move and (level < 3 or not victim):
 		var turn := Basis(Vector3.UP, forward.signed_angle_to(previous_heading, Vector3.UP))
 		move = _ordinary(group, mini(level,2), direction, preferred, previous, turn)
-	if not move or (airborne and move not in Catalog.AIRBORNE):
+	if not move or (airborne and move not in Catalog.AIRBORNE and move not in Moves.AIR_REVIEW):
 		if on_line: _break_line()
 		_finish_move()
 		sequence.clear()
@@ -1809,13 +1993,21 @@ func _play_strike(delta: Vector3, linked: bool, on_line: bool) -> void:
 		observed.append(victim)
 	_aim_strike(delta,on_line)
 	# These long, continuous takes include their own anticipation and recovery.
-	if move in ["Wheel rush","Silk spiral","Web descent","Inverted finish"]: rate = 1.
+	if move in ["Wheel rush","Silk spiral","Web descent","Inverted finish"] or move in Moves.reviewed: rate = 1.
 	reel_attack = on_line
 	Moves.play(body.hero, move, mirrored, forward, linked or on_line, rate)
 	var final_hit := Moves.impact_time(move, Moves.hit_count(move)-1)/rate
 	duration = maxf(body.hero.player.current_animation_length/rate, final_hit+Rhythm.RECOVERY[level])
 	connected = false
 	_set_beat(0)
+	if move in Moves.reviewed:
+		review.air_shot = null
+		sequence.remaining.clear()
+		if move == "H25": sequence._divide([["H25"],["H27"]],roundi(1.25*Rhythm.power(28,held_ms)))
+		if not review.begin(self):
+			_finish_move()
+			sequence.clear()
+		return
 	if place == "crowd_zip":
 		lunge_left = 0.
 		if not melee_web.begin(MeleeWeb.ZIP,self,victim):
@@ -1846,11 +2038,22 @@ func _set_beat(index: int) -> void:
 		return
 	previous_tip = _joint(limb)
 	tip_at = Catalog.profile(body.hero, move, mirrored).contacts[beat].tip
+	if move in Moves.reviewed:
+		lunge_left = minf(lunge_left,.55) if beat else lunge_left
+		if beat in Moves.reviewed[move].get("tips",[]):
+			tip_at = Vector3(0.,1.,ReviewCombat.ARM_GAP.get(move,1.)-.08)
 
 func _play_cast() -> void:
 	var hero = body.hero
 	cast_left = true
 	var high: bool = cast_point.y > body.global_position.y+2.
+	reviewed_cast = hero.get("rig") != null and not high and review.allows(self,"GS") and (review_trial != null or review.every("cast",3))
+	if reviewed_cast:
+		cast_left = body.grounded
+		ReviewClip.play(hero,"GS01",forward,cast_left != ReviewClip.SHOT_LEFT,2.4)
+		duration = hero.player.current_animation_length/2.4
+		impact = ReviewClip.SHOT_TIME/2.4
+		return
 	if high or (not body.grounded and body.velocity.y >= 0.):
 		# Use the forward WireAttack cut for takeoff. The suit's ordinary
 		# swing cast raises both arms overhead and only fits elevated targets.
@@ -1925,9 +2128,10 @@ func _advance(dt: float) -> void:
 		return
 	match move:
 		"Safety","Review":
+			if review.arms.kit: review.arms.step(self,age,dt,0,false)
 			if age >= duration: _finish_move()
-		"Barrage":
-			_step_barrage()
+		"Arm volley":
+			_step_volley(stride)
 		"Twip":
 			if web == Web.NONE and age >= impact and not contact:
 				contact = true
@@ -1946,7 +2150,15 @@ func _advance(dt: float) -> void:
 			if body.grounded: _brake(dt)
 			if age >= duration and web != Web.PULLING: _finish_move()
 		_:
-			_melee(dt)
+			if move in Moves.reviewed:
+				if not review.step(self,dt):
+					_finish_move()
+					sequence.clear()
+					return
+				if review.bridge: return
+				if move == "P20": throwables.step_zip(dt)
+			if move not in ReviewCombat.GROUP and (move not in Moves.reviewed or is_instance_valid(victim)):
+				_melee(dt)
 			if age >= duration:
 				# A swing that met nothing leaves him open for a moment.
 				if not connected:
@@ -1956,6 +2168,7 @@ func _advance(dt: float) -> void:
 					if pending == KEY_R and release_time < combat_time-BUFFER_MS*.001: pending = 0
 					sequence.clear()
 					inputs.clear()
+				review.post = review.arms.kit != null and connected and is_instance_valid(victim) and victim.state == "fall"
 				_finish_move()
 
 func _face(dummy: Target) -> void:
@@ -1980,17 +2193,21 @@ func _melee(dt: float) -> void:
 			_face(tether)
 			previous_tip = _joint(limb)
 			return
-		if victim and lunge_left > 0. and not contact and age - dt < impact: _lunge(dt)
+		if victim and move != "H16" and lunge_left > 0. and not contact and age - dt < impact: _lunge(dt)
 	Spacing.pose(self)
 	if move in ArmStrikes.PATTERNS:
 		arm_strikes.step(self,dt)
 		return
 	if place == "intercept": air.reach(self,dt)
+	if move in Moves.reviewed and review.mechanical(self,dt):
+		_next_beat()
+		return
 	var tip := _joint(limb)
 	if not contact and age >= impact - .035 and age - dt <= impact + .075:
 		var size := _strike_radius(limb)
 		var root := _joint(from_joint)
 		for dummy in targets:
+			if move in Moves.reviewed and dummy != victim: continue
 			if place == "finish" and dummy != finish.target: continue
 			if (exchange.active or place in ["counter","crowd_zip"] or place in AirCombat.WEB_ROUTES) and dummy != victim: continue
 			if place == "intercept" and (dummy != victim or not air.can_catch(dummy,body)): continue
@@ -2004,6 +2221,9 @@ func _melee(dt: float) -> void:
 			_land(dummy, part, Hitbox.point)
 			break
 	previous_tip = tip
+	_next_beat()
+
+func _next_beat() -> void:
 	if beat+1 < Moves.hit_count(move) and not (sequence.flexible() and sequence.target.dead):
 		var next := Moves.impact_time(move, beat+1)/rate
 		if contact or age >= minf(impact+.075, next-.05):
@@ -2040,6 +2260,7 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 	var zone: int = Hitbox.PARTS[part][3]
 	if place == "finish":
 		finish.contact(dummy,zone,at)
+		if review_trial and connected and move == "B13": review_trial.hits[move] = true
 		return
 	# Fast swings can start outside target selection range. Reward the
 	# approach to the body actually struck, even when no target was selected.
@@ -2110,6 +2331,9 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 		push = forward*1.35
 		reaction = "light"
 	dummy.hit(damage, push*scale_hit, reaction, zone, move, beat, mirrored, at)
+	if move == "P20" and finisher: throwables.zip_kick(dummy)
+	if review_trial and move in review_trial.ids: review_trial.hits[move] = true
+	if move == "H18": ReviewCombat.H.swap(self,dummy)
 	if dummy.dead and not finisher and sequence.crowd:
 		# Keep the rest of this performance, but don't redirect its remaining
 		# contacts or their damage. Only the next whole strike may switch.
@@ -2146,7 +2370,7 @@ func _land(dummy: Target, part: int, at: Vector3) -> void:
 				elif not broken_before and dummy.broken > 0. and not finish.pending: accent = "break"
 		sequence.hit_at = combat_time
 		sequence.confirm(dummy, scale_hit >= .8, sequence.timed, sequence.changed)
-		if gwen_trial or air.falling or exchange.active: sequence.remaining.clear()
+		if gwen_trial or move in Moves.reviewed or air.falling or exchange.active: sequence.remaining.clear()
 		elif juggling and sequence.tier == 0 and sequence.remaining:
 			# Keep the bonus kick. A downward finish still needs a player input.
 			if sequence.remaining[0][0] in Catalog.AIRBORNE: sequence.remaining.resize(1)
@@ -2322,6 +2546,8 @@ func _start_sweep() -> void:
 	_play_strike(delta,true,false)
 
 func _failed_shot() -> void:
+	review.follow = ""
+	review.air_shot = null
 	inputs.clear()
 	reel_queued = false
 	strike_after_cast = false
@@ -2362,6 +2588,8 @@ func _strike_web() -> void:
 	var tap := short_press and not holding
 	var impulse := Rhythm.web_push(shot, offset, tap) if found.bound <= 0. else Vector3.ZERO
 	found.hit(damage, impulse, "web", zone, "Twip", 0, not cast_left, shot_end)
+	if reviewed_cast and review_trial: review_trial.hits["GS01"] = true
+	if not body.grounded: review.air_shot = found
 	total += damage
 	combo_left = maxf(combo_left, LINK_TIME)
 	caption = "TWIP" + ("   HEADSHOT" if zone == Hitbox.HEAD else "")
@@ -2420,7 +2648,48 @@ func _valid_tether() -> bool:
 func _reel_strike_due() -> bool:
 	return pending == KEY_R or (rhythm.charging and charging_on_line and branch_target == tether)
 
+func _review_follow() -> bool:
+	if not review.follow or freeze > 0. or (pending and not auto_reel_pending) or rhythm.charging: return false
+	var id := review.follow
+	var who := tether
+	if not who: return false
+	review.follow = ""
+	if not _valid_tether() or (web == Web.PULLING and move != "Yank"): return false
+	if not body.anchor.is_empty() or not _clear_to(who) or who.dead or who.bound > 0.: return false
+	if who.downed() and who.is_on_floor(): return false
+	# Hand ownership passes directly to this clip. The projectile already
+	# paid its cooldown. There is no second automatic R or pull controller.
+	if auto_reel_pending: pending = 0
+	_drop_web()
+	_finish_move()
+	tap_target = null
+	tap_left = 0.
+	reel_queued = false
+	release_reel = false
+	inputs.clear()
+	manual_branch = ""
+	victim = who
+	move = id
+	place = "review"
+	held_ms = 0
+	level = 0
+	age = 0.
+	mirrored = false
+	spent_hit = false
+	strike_direction = 0
+	precise_link = false
+	intent = id
+	sequence.begin(level,"web",who,combat_time)
+	sequence.current = id
+	last_strike = id
+	rotation_bank.record_external(id)
+	var delta: Vector3 = who.global_position-body.global_position
+	queued_aim = delta.slide(Vector3.UP).normalized()
+	_play_strike(delta,true,false)
+	return true
+
 func _step_web(dt: float) -> void:
+	if review.follow and _review_follow(): return
 	if web == Web.NONE: return
 	web_age += dt
 	if web in [Web.LINE, Web.PULLING] and not _valid_tether():
@@ -2511,8 +2780,8 @@ func _process(dt: float) -> void:
 		var size := burst_size*(.55+.75*sqrt(burst_age/.13))
 		burst.global_basis = camera.global_basis.rotated(camera.global_basis.z, burst_roll).scaled(Vector3.ONE*size)
 		burst.transparency = smoothstep(.06, .13, burst_age)
-	if move == "Barrage":
-		_draw_barrage()
+	strike_silk.draw(self)
+	review.draw()
 	melee_web.draw()
 	exchange.draw()
 	throwables.draw()
@@ -2570,58 +2839,15 @@ func _draw_outlines() -> void:
 					mesh.surface_add_vertex(pair[1])
 	mesh.surface_end()
 
-# One damage event per pulse and target, independent of the visible strands.
-func _begin_barrage() -> void:
-	move = "Barrage"
-	rhythm.ultimate = Rhythm.BARRAGE_WAIT
-	pulse = 0
-	barrage_cast = 0
-	burst_ends.clear()
-	# Keep the radial pulses on their own clock. Each wrist cast finishes before the next.
-	Moves.play(body.hero, "Twip", false, forward, false, Rhythm.COMBAT_RATE)
-	duration = 1.75/Rhythm.COMBAT_RATE
-	if strands.is_empty():
-		for i in 8:
-			var silk := Silk.new()
-			silk.render_thin_strand = true
-			add_child(silk)
-			silk.set_physics_process(false)
-			strands.append(silk)
+func _in_volley(dummy: Target) -> bool:
+	return body.global_position.distance_squared_to(dummy.global_position) <= VOLLEY_RADIUS*VOLLEY_RADIUS and _clear_to(dummy)
 
-func _in_barrage(dummy: Target) -> bool:
-	return body.global_position.distance_squared_to(dummy.global_position) <= BARRAGE_RADIUS*BARRAGE_RADIUS and _clear_to(dummy)
-
-func _step_barrage() -> void:
-	var elapsed := age*Rhythm.COMBAT_RATE
-	if barrage_cast < pulse and pulse < BARRAGE_PULSES and elapsed >= .25*pulse:
-		barrage_cast = pulse
-		Moves.play(body.hero, "Twip", pulse%2 == 1, forward, false, Rhythm.COMBAT_RATE)
-	if pulse < BARRAGE_PULSES and elapsed >= .16+.25*pulse:
-		pulse += 1
-		burst_ends.clear()
-		for dummy in targets:
-			if dummy.dead or not _in_barrage(dummy): continue
-			dummy.hit(8, Vector3.ZERO, "web", Hitbox.BODY, "Barrage", pulse-1, false, dummy.chest())
-			_opening_hit(dummy)
-			if not caught.has(dummy): caught.append(dummy)
-			chain += 1
-			total += 8
-			caption = "WEB BARRAGE"
-			combo_left = LINK_TIME
-			burst_ends.append(dummy.chest())
-		var center: Vector3 = body.global_position+Vector3.UP
-		var radial: Vector3 = (body.hero.wrist_position(true)-center).slide(Vector3.UP).normalized()
-		for i in range(burst_ends.size(), strands.size()):
-			var end := center+radial.rotated(Vector3.UP, TAU*i/8.)*BARRAGE_RADIUS
-			burst_ends.append(_ray(center,end).get("position",end))
+func _step_volley(dt: float) -> void:
+	review.volley.step(self,dt)
 	if age >= duration:
 		for dummy in caught:
-			if not dummy.dead and _in_barrage(dummy): dummy.restrain()
+			if is_instance_valid(dummy) and dummy in targets and not dummy.dead and _in_volley(dummy): dummy.restrain()
 		_finish_move()
-
-func _draw_barrage() -> void:
-	for i in burst_ends.size():
-		strands[i].prepare_surface(body.hero.wrist_position(pulse%2 == 1), burst_ends[i])
 
 func _aim_strike(delta: Vector3, on_line: bool) -> void:
 	attack_origin = body.global_position

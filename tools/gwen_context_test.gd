@@ -4,7 +4,7 @@ const Reactions = preload("res://combat/reactions.gd")
 
 func run() -> void:
 	var clips := {"Combat walk":"G26", "Power pose":"G19", "Combat landing":"G24",
-		"Defeat":"G06", "Hurt 2":"G07", "Stunned":"G23", "Stance":"spot_wait"}
+		"Defeat":"G06", "Hurt 2":"G07", "Stance":"spot_wait"}
 	for name in clips:
 		var take: Array = Moves.TAKES[name]
 		check(take[0] == clips[name] and not take[6], name+" non-damaging source")
@@ -37,17 +37,20 @@ func _walk(roof, dt: float) -> void:
 	body.velocity = Vector3.RIGHT*2.15
 	var start := body.position
 	for i in roundi(1.3/dt): roof._physics_process(dt)
-	check(hero.current == "training_Combat_walk" and hero.player.is_playing(), "continuous G26 loop")
+	check(not roof.stance and hero.training_heading == Vector3.ZERO, "normal walking keeps traversal foot planting")
 	check(body.position == start and body.velocity == Vector3.RIGHT*2.15, "walk leaves travel alone")
+	body.velocity = Vector3.RIGHT*5.
+	roof._physics_process(dt)
+	check(hero.current == "training_Combat_walk" and hero.player.is_playing(), "G26 runs at combat pace")
 	var phase := hero.player.current_animation_position
-	body.velocity = Vector3.LEFT*2.15
+	body.velocity = Vector3.LEFT*5.
 	body._move_intent = Vector3.LEFT
 	roof._physics_process(dt)
 	check(hero.training_heading == Vector3.LEFT and hero.player.current_animation_position > phase, "turn preserves phase")
 	body.velocity *= 3.
 	roof._physics_process(dt)
 	check(not roof.stance and hero.training_heading == Vector3.ZERO, "sprint hands back to traversal")
-	body.velocity = Vector3.LEFT*2.15
+	body.velocity = Vector3.LEFT*5.
 	var partner: Partner = roof.targets[0]
 	var home := partner.position
 	partner.position += Vector3.BACK*20.
@@ -93,9 +96,9 @@ func _reactions(roof, dt: float) -> void:
 	roof.rhythm.stamina = 0.
 	_press_r(roof)
 	roof._physics_process(dt)
-	check(body.hero.current == "training_Stunned" and not health.busy() and not roof.move, "G23 on exhausted attack")
+	check(roof.rhythm.exhaustion > 0. and not roof.stance and not health.busy() and not roof.move, "low stamina without a forced pose")
 	health.hurt("light", 8, Vector3.LEFT, "Jab")
-	check(body.hero.current.begins_with("training_pair_hero_jab") and not roof.stance, "matched hit overrides G23")
+	check(body.hero.current.begins_with("training_pair_hero_jab") and not roof.stance, "matched hit during low stamina")
 	health.reset()
 	health.hurt("heavy", 100, Vector3.LEFT, "Haymaker")
 	check(health.last_contact.response == Reactions.incoming("Haymaker", true) and body.hero.current.begins_with("training_pair_hero_hook_down"), "paired KO")
@@ -132,6 +135,9 @@ func _clear(roof, dt: float) -> void:
 	roof.cancel()
 	roof._physics_process(dt)
 	check(not roof.stance, "no repeated celebration during rematch countdown")
+	# The dedicated Gwen trial always replays her G19. The mixed game
+	# alternates it with the reviewed clears in mixed_review_test.
+	roof.gwen_trial = preload("res://combat/gwen_trial.gd").new()
 	roof.cleared = 0.
 	_add_partner(roof, body.position + Vector3.BACK*1.25)
 	roof._physics_process(dt)

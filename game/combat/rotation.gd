@@ -6,6 +6,9 @@ const WINDOW := 1800
 var random := RandomNumberGenerator.new()
 var buckets := {}
 var last_play := {}
+# A source can have multiple fitted cuts. Keep its recency shared, but
+# remember which individual cut was played when breaking a tie.
+var last_cut := {}
 var recent := PackedStringArray()
 var sequences := {}
 var triples := {}
@@ -92,6 +95,7 @@ func record_external(move: String) -> void:
 	var chosen := Moves.source_id(move)
 	turn += 1
 	last_play[chosen] = turn
+	last_cut[move] = turn
 	if recent.size() >= 3:
 		var sequence := _sequence(chosen)
 		var slot := (turn-4)%WINDOW

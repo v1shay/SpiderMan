@@ -160,3 +160,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Reviewed rooftop motions by Kabiidev, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Adapted from supplied GLBs. Bind-relative body retargeting, root travel fitting,
+wrist and contact timing, and independent Iron Spider arm fitting to six kits.
+Brand New Day https://sketchfab.com/3d-models/spider-man-brand-new-day-mff-ae006607e5f748359fc532634b2c61cf
+Iron Spider https://sketchfab.com/3d-models/iron-spider-avengers-infinity-war-99e52e57a8dc4feda750af87b87d2955
+Homemade Suit https://sketchfab.com/3d-models/spider-man-homemade-suit-homecoming-5d5ba82cc2194dd49bcc4ec11736c090
+Pavitr Prabhakar https://sketchfab.com/3d-models/spider-man-pavitr-prabhakar-4c4dab68017c488596bdd39e8eaf383a
+Ghost-Spider https://sketchfab.com/3d-models/ghost-spider-marvel-strike-force-98f04943ecec4e71852498f124d12f59

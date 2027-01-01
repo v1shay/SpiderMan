@@ -2,7 +2,7 @@ extends "res://../tools/rooftop_test.gd"
 ## Review IDs are action-specific. Drive actual R through the live input and hitbox path.
 func run() -> void:
 	var kept := PackedStringArray(["G01","G02","G03","G06","G07","G10","G11","G13","G14",
-		"G15","G18","G19","G20","G21","G22","G23","G24","G26"])
+		"G15","G18","G19","G20","G21","G22","G24","G26"])
 	check(PackedStringArray(Moves.GWEN.get_animation_list()) == kept,"exact review selection")
 	var used := {}
 	for take in Moves.TAKES.values():

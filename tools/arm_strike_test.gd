@@ -67,7 +67,7 @@ func _attempt(scene: PackedScene, style: int, pattern: String, mode: String) -> 
 	for i in (1 if pattern == "Arm cross" else 4):
 		_press_r(roof,395)
 		roof._physics_process(DT)
-		if i == 0: check(roof.move == "Turning heel",label+" ordinary opener")
+		if i == 0: check(roof.move == "I02",label+" Iron opener")
 		roof.cancel()
 		roof.rhythm.stamina = 100.
 	target.memory.clear()
@@ -169,8 +169,12 @@ func _phases(scene: PackedScene, style: int) -> void:
 	Input.parse_input_event(key)
 	Input.flush_buffered_events()
 	roof.handle(key)
-	for i in 30: roof._physics_process(DT)
-	check(not kit.arms.visible, "ordinary opener folds")
+	roof._physics_process(DT)
+	check(roof.move == "I02" and kit.arms.visible,"charge transitions into Iron opener "+roof.move)
+	for i in 150:
+		roof._physics_process(DT)
+		if not roof.move: break
+	check(not kit.arms.visible, "Iron opener folds")
 	roof.free()
 	roof = _equipped(scene,style)
 	kit = roof.body.harness

@@ -744,6 +744,11 @@ func _input(event: InputEvent) -> void:
 	if not paused and quick_locker and quick_locker.handle(event):
 		get_viewport().set_input_as_handled()
 		return
+	if training and training.review_trial and not training.active and not training.blocked() \
+			and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_3:
+		training.restart()
+		get_viewport().set_input_as_handled()
+		return
 	if training and training.active: training.handle(event)
 	if full_city and not paused and event.is_action_pressed("inspect_city", false):
 		_inspect()
@@ -1333,8 +1338,8 @@ func _gameplay_clips() -> Array[Dictionary]:
 		motions.merge(Hero.CONTACT_CLIPS)
 		var sorted: Array = motions.keys()
 		sorted.sort()
-		sorted.erase("idle")
-		sorted.push_front("idle")
+		sorted.erase("idle_shift")
+		sorted.push_front("idle_shift")
 		for key: String in sorted:
 			var source: String = motions[key]
 			_gameplay_catalog.append({"id": "game/" + key, "name": key.capitalize(),
@@ -1799,8 +1804,12 @@ func deploy_city():
 	player.get_parent().add_child(nyc)
 	nyc.start(self)
 	training = preload("res://combat/training.gd").new()
-	if OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('combat') === 'gwen'"):
-		training.gwen_trial = preload("res://combat/gwen_trial.gd").new()
+	if OS.has_feature("web"):
+		var trial = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('combat')")
+		if trial == "gwen":
+			training.gwen_trial = preload("res://combat/gwen_trial.gd").new()
+		elif trial is String and trial in training.ReviewTrial.SOURCES:
+			training.review_trial = training.ReviewTrial.new(trial)
 	nyc.add_child(training)
 	training.setup(self)
 	rifts=nyc.rifts
