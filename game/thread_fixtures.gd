@@ -100,7 +100,7 @@ static func support(chunk: Node3D, pose: Transform3D, crane: bool) -> void:
 	var row: Array = tank_frames.get(Vector3i(pose.origin.round()),[])
 	if row.is_empty():return
 	var frame := MeshInstance3D.new()
-	frame.mesh = preload("res://assets/thread/tank.res")
+	frame.mesh = load("res://assets/thread/tank.res")
 	frame.transform = Transform3D(Basis.looking_at(row[2],U).scaled_local(Vector3(1.,row[3],1.)),row[1])
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	frame.lod_bias = .35

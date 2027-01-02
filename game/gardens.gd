@@ -66,7 +66,9 @@ func trim39(center:Vector2i):
 		single_keys39.erase(k)
 		tiles.erase(k)
 
+var streaming_enabled:=true
 func sync(eye:Vector3)->void:
+	if not streaming_enabled:return
 	if eye.distance_squared_to(last_eye)<100.:return
 	var center:=key(eye)
 	window39(center)

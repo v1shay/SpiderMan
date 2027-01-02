@@ -208,6 +208,50 @@ func _pair(hits: Array[Dictionary], forward: Vector3) -> bool:
 	heading = forward
 	return true
 
+# Advance only on a successful launch. Anchor count affects web endpoints,
+# never which animation is available.
+var next_draw:=0
+
+func begin_draw(hero):
+	hero.takes.draw_index=next_draw
+	hero.takes.draw_left=single_left if pins.size()==1 else false
+	hero.play_motion("jump_charge",1.,true,hero.Takes.SEATED if next_draw==hero.Takes.DRAWS.size() else hero.Takes.DRAW)
+
+func draw_phase()->float:
+	return .36*smoothstep(0.,CONTACT,age)+.64*power
+
+func render(hero, feet: Vector3) -> void:
+	var t:=release if releasing() else 0.
+	var hold:=smoothstep(.025,CONTACT,age)*(1.-smoothstep(0.,.12,t))
+	var across:=heading.cross(UP)
+	var local:Basis=hero.rig.global_basis.orthonormalized().inverse()
+	var variant:int=hero.takes.draw_index
+	if variant==hero.Takes.DRAWS.size():
+		_render_seated(hero,feet)
+		return
+	# Keep the source torso, neck and shoulder rotations. Plant the feet
+	# against the ground and release the constraints as the body extends.
+	var load:=draw_phase()
+	var hip:Vector3=hero.rig.to_global(hero.rig.get_bone_global_pose(hero.hips).origin)
+	var height:=lerpf(.92,[.65,.71,.73][variant],load)
+	var seat:=feet+UP*height-heading*(.15*load)
+	hero.global_position+=(seat-hip)*hold
+	for left in [true,false]:
+		var sign_side:float=-1. if left else 1.
+		var lateral:=across*sign_side
+		var stride:float=[.21,.12,.29][variant]*sign_side*(-1. if hero.takes.draw_left else 1.)
+		var sole:=feet+lateral*(.18+.07*load)+heading*(.06-stride)
+		if hold>.001:hero.lock_web_foot(left,sole,heading+lateral*.14,hold,local*(heading+lateral*.32))
+	# The cast and recoil are already keyed. Drive the silk from the
+	# animated wrists without replacing the counterbalance or twisting hands.
+	# Each wrist owns a strand, even when both meet at one pin.
+	for i in 2:
+		var left := i == 0
+		var lateral:=across*(-1. if left else 1.)
+		var grip:Vector3=hero.wrist_position(left)
+		lines[i].draw_pull(grip,pins[mini(i,pins.size()-1)],lateral,smoothstep(.08,CONTACT,age),smoothstep(.04,.125,t))
+
+# Original seated brace (46b9fda). A single available anchor takes both strands.
 static func _brace(seconds: float) -> float:
 	var t := fposmod(seconds, 2.75)
 	var yield_forward := smoothstep(0., 1.12, t)
@@ -215,79 +259,10 @@ static func _brace(seconds: float) -> float:
 	var settle := smoothstep(1.94, 2.75, t)
 	return yield_forward - 1.26 * pull_back + .26 * settle
 
-# Keep the free hand behind the hip as the single web takes tension.
-func _brace_single(hero, feet:Vector3, t:float) -> void:
-	var load:=smoothstep(.09,.43,age)*(1.-smoothstep(0.,.14,t))
-	if load<=0.:return
-	var free:=not single_left
-	var side:=heading.cross(UP).normalized()*(-1. if free else 1.)
-	var basis:Basis=hero.rig.global_basis.inverse().orthonormalized()
-	var press:=smoothstep(.14,1.35,age)*(1.-smoothstep(0.,.14,t))
-	var hip:Vector3=hero.rig.to_global(hero.rig.get_bone_global_pose(hero.hips).origin)
-	var head:int=hero.bone("Head")
-	if head<0:return
-	var neck:int=hero.bone("Neck")
-	var trail:=feet-heading*.68+side*.39
-	var hit:Dictionary=owner37.street.hit(trail+UP*.48,trail-UP*.42) if press>.001 else {}
-	var supported:bool=not hit.is_empty() and hit.normal.y>.86
-	var h:float=hit.position.y if supported else feet.y
-	var seat:=feet-heading*.19+UP*.31
-	hero.global_position+=(seat-hip)*press
-	hero.aim_joint(hero.hips,hero.limb_direction(hero.hips,head),basis*(UP*.76-heading*.58+side*.12),press)
-	var spine:int=hero.bone("Spine2")
-	if spine>=0:
-		var other:int=hero.left_upper if single_left else hero.right_upper
-		var back_arm:int=hero.left_upper if free else hero.right_upper
-		hero.aim_joint(spine,hero.limb_direction(other,back_arm),basis*(side*.72-heading*.49-UP*.56),press)
-	if neck>=0:
-		hero.aim_joint(neck,hero.limb_direction(neck,head),basis*(UP+heading*.35),press)
-	var upper:int=hero.left_upper if free else hero.right_upper
-	var shoulder:Vector3=hero.rig.to_global(hero.rig.get_bone_global_pose(upper).origin)
-	var rear:=shoulder+(-heading*.74+side*.31-UP*.65).normalized()*.70
-	trail.y=h+.071
-	rear=rear.lerp(trail,press if supported else 0.)
-	var direction:=(-heading+side*.21-UP*.38).normalized()
-	hero.align_grip(free,rear,1.,load,true,basis*(side*.7+UP*.4-heading))
-	# The general grip solver retains 5% of the source pose. Correct the
-	# remaining wrist error only once braced against a real surface.
-	if supported and press>.8:
-		hero.align_grip(free,rear,1.,smoothstep(.8,1.,press),true,basis*(side*.7+UP*.4-heading))
-		var gap:float=hero.wrist_position(free).y-trail.y
-		hero.global_position.y-=clampf(gap,0.,.065)*smoothstep(.8,1.,press)
-	for left in [false,true]:
-		var lateral:=heading.cross(UP)*(-1. if left else 1.)
-		var foot:=feet+heading*(.18 if left==free else .56)+lateral*.24
-		hero.lock_web_foot(left,foot,heading+lateral*.22,press,basis*(UP+heading*.36+lateral*.55))
-	hero.preview_wrist("Left" if free else "Right",basis*direction,basis*(-UP),load,1.45,.01,.72)
-	# Keep the web arm on its own side of the chest through the draw.
-	var pull:int=hero.left_upper if single_left else hero.right_upper
-	var front:Vector3=hero.rig.to_global(hero.rig.get_bone_global_pose(pull).origin)
-	var line:=front.direction_to(pins[0])
-	hero.align_grip(single_left,front+line*(.64-.20*power)-side*.12-UP*.13,1.,load,true,basis*(-UP-side*.6))
-
-func render(hero, feet: Vector3) -> void:
+func _render_seated(hero, feet: Vector3) -> void:
 	var t := release if releasing() else 0.
-	if pins.size() == 1:
-		_brace_single(hero,feet,t)
-		var chain := "LeftHand" if single_left else "RightHand"
-		var wrist: int = hero.bone(chain)
-		var knuckle: int = hero.bone(chain+"Middle1")
-		var close := smoothstep(.07, CONTACT, age)*(1.-smoothstep(.0,.12,t))
-		var grip: Vector3 = hero.wrist_position(single_left)
-		if wrist >= 0 and knuckle >= 0:
-			var local: Vector3 = hero.rig.to_local(pins[0])
-			var aim: Vector3 = (local-hero.rig.get_bone_global_pose(wrist).origin).normalized()
-			hero.aim_joint(wrist,hero.limb_direction(wrist,knuckle),aim,close*.55)
-			_close_hand(hero,chain,wrist,knuckle,close,1. if single_left else -1.)
-			grip = grip.lerp(hero.rig.to_global(hero.rig.get_bone_global_pose(knuckle).origin),.84*close)
-		var side := heading.cross(UP) * (-1. if single_left else 1.)
-		lines[0].draw_pull(grip,pins[0],side,smoothstep(.08,CONTACT,age),smoothstep(.04,.125,t))
-		return
 	var drive := smoothstep(.0, .135, t)
 	var cast := smoothstep(.0, .13, age)
-	# Let the authored draw lead until the wrists meet the taut lines.
-	var draw: bool = hero.takes.active == "Spiderman_WebZip"
-	var guide := cast * (lerpf(.22, .58, power) if draw else 1.)
 	var catch := smoothstep(CONTACT, .52, age)
 	var pull := smoothstep(.53, FULL, age)
 	# Slide the heels forward during the catch. Keep them in front on
@@ -310,15 +285,13 @@ func render(hero, feet: Vector3) -> void:
 	# then extend the legs as speed builds. All targets are in rig space.
 	var hip: Vector3 = hero.rig.to_global(hero.rig.get_bone_global_pose(hero.hips).origin)
 	var drop := feet + UP * (.91 - .735 * load + legs * .019) - heading * (.34 * load - .043 * legs)
-	if draw:
-		drop = feet + UP * (.94 - .43 * load + legs * .012) - heading * (.16 * load)
 	hero.global_position += (drop - hip) * smoothstep(0., .35, age) * (1. - drive)
 	var spine: int = hero.bone("Spine2")
 	var spring := smoothstep(.018, .14, t)
 	var chest := up * (1. - .54 * spring) + forward * (.12 - .46 * load + 1.08 * spring + .17 * reach)
-	hero.aim_joint(hero.hips, hero.limb_direction(hero.hips, spine), chest, guide * ease_out)
+	hero.aim_joint(hero.hips, hero.limb_direction(hero.hips, spine), chest, cast * ease_out)
 	# Square the shoulder line independently of the charge clip's twist.
-	hero.aim_joint(spine, hero.limb_direction(hero.left_upper, hero.right_upper), side + forward * (.035 * reach), guide * ease_out)
+	hero.aim_joint(spine, hero.limb_direction(hero.left_upper, hero.right_upper), side + forward * (.035 * reach), cast * ease_out)
 	var neck: int = hero.bone("Neck")
 	var head: int = hero.bone("Head")
 	if mini(neck, head) >= 0:
@@ -334,15 +307,13 @@ func render(hero, feet: Vector3) -> void:
 		var lower: int = hero.left_lower if left else hero.right_lower
 		var hand: int = hero.left_hand if left else hero.right_hand
 		var shoulder: Vector3 = hero.rig.get_bone_global_pose(upper).origin
-		var aim: Vector3 = (hero.rig.to_local(pins[i]) - shoulder).normalized()
+		var aim: Vector3 = (hero.rig.to_local(pins[mini(i,pins.size()-1)]) - shoulder).normalized()
 		var sign_side := -1. if left else 1.
 		var out := side * sign_side
 		var lateral := across * sign_side
 		# Feet out in front of the seated pelvis. An upward pole keeps the
 		# knees above the heels even when the thighs approach horizontal.
 		var sole := feet + lateral * (.17 + .06 * seat) + heading * (.20 + .365 * seat - sign_side * .042)
-		if draw:
-			sole = feet + lateral * (.19 + .06 * seat) + heading * (.04 - sign_side * .28)
 		hero.lock_web_foot(left, sole, heading + lateral * .17, smoothstep(.02, .34, age) * (1. - drive),
 			up + out * (.22 + .80 * seat * seat) + forward * .36)
 		var sweep := smoothstep(.018, .15, t)
@@ -358,16 +329,14 @@ func render(hero, feet: Vector3) -> void:
 		var forearm := aim.lerp(fist, catch)
 		arm = arm.lerp(-forward * .86 - up * .62 + out * .21, drive)
 		forearm = forearm.lerp(-forward * .56 - up * .81 + out * .12, drive)
-		hero.aim_joint(upper, hero.limb_direction(upper, lower), arm, guide * ease_out)
-		hero.aim_joint(lower, hero.limb_direction(lower, hand), forearm, guide * ease_out)
+		hero.aim_joint(upper, hero.limb_direction(upper, lower), arm, cast * ease_out)
+		hero.aim_joint(lower, hero.limb_direction(lower, hand), forearm, cast * ease_out)
 		# During the hold the fists travel together along the taut lines.
 		# Solve the elbows from the wrists rather than animating them separately.
 		var brace := smoothstep(.31, 1., pull) * (1. - drive)
 		if brace > .001:
 			var rest_grip := feet + lateral * .37 + UP * .446 - heading * .235
-			if draw:
-				rest_grip = feet + lateral * .46 + UP * .80 - heading * .10
-			var handle := rest_grip + rest_grip.direction_to(pins[i]) * (.14 * reach)
+			var handle := rest_grip + rest_grip.direction_to(pins[mini(i,pins.size()-1)]) * (.14 * reach)
 			hero.align_grip(left, handle, 1., brace, true, -up - forward * .54 + out * .29)
 		var chain := "LeftHand" if left else "RightHand"
 		var middle: int = hero.bone(chain + "Middle1")
@@ -379,7 +348,7 @@ func render(hero, feet: Vector3) -> void:
 			if close > .001:
 				_close_hand(hero, chain, hand, middle, close, sign_side)
 			grip = grip.lerp(hero.rig.to_global(hero.rig.get_bone_global_pose(middle).origin), .80 * close)
-		lines[i].draw_pull(grip, pins[i], lateral,
+		lines[i].draw_pull(grip, pins[mini(i,pins.size()-1)], lateral,
 			smoothstep(.12, CONTACT, age), smoothstep(.04, .125, t))
 
 func _close_hand(hero, chain: String, hand: int, middle: int, weight: float, side: float) -> void:

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled;
 uniform float city_clock;
+uniform vec3 near_limits=vec3(101.,188.,165.);
 uniform float night_weight;
 uniform vec3 sky_tint;
 uniform vec2 conditions;
@@ -18,7 +19,7 @@ void vertex(){
  float span=data.x;
  int code=int(round(abs(data.w)));
  float meters=length(MODEL_MATRIX[3].xyz-CAMERA_POSITION_WORLD);
- if(meters>1080.+span || meters+span<(human?98.:260.)){
+ if(meters>1080.+span || meters+span<(min(near_limits.x,min(near_limits.y,near_limits.z))-10.)){
    VERTEX=vec3(0.);paint=vec3(0.);
  }else{
  float travel=0.;
@@ -46,7 +47,7 @@ void vertex(){
  unit.z-=travel;
  vec3 point=(MODEL_MATRIX*vec4(unit,1.)).xyz;
  float dist=length(point-CAMERA_POSITION_WORLD);
- float start=human?101.:(span>0.?271.:280.);
+ float start=(human?near_limits.x:(span>0.?near_limits.y:near_limits.z))-5.;
  float scale=smoothstep(start-5.,start+5.,dist)*(1.-smoothstep(910.,1040.,dist));
  VERTEX=(unit+vec3(0.,0.,travel))*scale-vec3(0.,0.,travel);
  }

@@ -83,7 +83,7 @@ func advance(p,dt:float,at:Vector3,vent:Vector3,lift:float,skim:float):
 	var pin:Vector3=p.anchor.get("point",Vector3.INF)
 	var tag:String=p.hero.CHARACTERS[p.hero.index]
 	var black:bool=p._uses_symbiote()
-	var electric:=tag in ["miles","street"]
+	var electric:=tag in ["miles","street","miles_alt","miles_jacket"]
 	var metal:=tag in ["iron_spider","gold_unmasked","hybrid"]
 	var comic:=tag in ["ultimate_1610","battle_pass","web_shadows"]
 	var tint:=Color("c6efff")

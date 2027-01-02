@@ -393,8 +393,17 @@ func shape(dt:float):
 	var pivot:Vector3=h.rig.to_global(h.rig.get_bone_global_pose(h.hips).origin)
 	var local:Basis=h.rig.global_basis.inverse().orthonormalized()
 	var favor:=-1. if free else 1.
-	var head:Vector3=h.rig.to_global(h.rig.get_bone_global_pose(h.bone("Head")).origin)
-	h.aim_joint(h.hips,local*(head-pivot),local*(UP*.46+across*favor*.69+ahead*.35),skim)
+	# A single hips-to-head vector leaves twist unconstrained. Solve the
+	# shoulder plane and gaze in travel space before placing hands and feet.
+	var up_axis:Vector3=(UP*.58+across*favor*.66+ahead*.28).normalized()
+	var chest_frame:=Basis.looking_at(ahead,up_axis,true)
+	var chest:int=h.bone("Spine2")
+	var neck:int=h.bone("Neck")
+	var head:int=h.bone("Head")
+	_orient(h,h.hips,chest,local*chest_frame,skim)
+	var eyes:=Basis.looking_at(ahead-UP*.09,UP.lerp(up_axis,.38),true)
+	_orient(h,neck,head,local*eyes,skim*.42)
+	_orient(h,head,head,local*eyes,skim*.84)
 	joint=h.rig.to_global(h.rig.get_bone_global_pose(shoulder).origin)
 	var target:=Vector3(joint.x,plane36+.085,joint.z)
 	var lower:=minf(joint.y-target.y-.48,pivot.y-plane36-.34)
@@ -419,3 +428,11 @@ func shape(dt:float):
 
 func effects(dt:float,at:Vector3):
 	fx.advance(player,dt,at,outlet,lift,skim if landed36 else 0.)
+
+func _orient(h, pivot:int, tip:int, target:Basis, weight:float):
+	if pivot<0 or tip<0:return
+	var rest:Quaternion=h.VenomMotion.neutral(h,tip)
+	var current:Quaternion=h.rig.get_bone_global_pose(tip).basis.orthonormalized().get_rotation_quaternion()
+	var change:Quaternion=(target.get_rotation_quaternion()*rest*current.inverse()).normalized()
+	if change.w<0.:change=-change
+	if change.w<.999999:h.rotate_joint(pivot,change.get_axis(),change.get_angle()*weight)

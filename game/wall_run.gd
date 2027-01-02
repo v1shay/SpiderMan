@@ -226,6 +226,10 @@ func try_enter(collider: Object, contact: Vector3, outward: Vector3, wish: Vecto
 	_heading = side * signf(along) if absf(along) > .35 else side
 	_from_orientation = body.hero.global_basis.orthonormalized().get_rotation_quaternion()
 	_pose_basis = Basis(_from_orientation)
+	lookout=0.
+	rest_weight=0.
+	rest_age=0.
+	pin=Vector3.INF
 	_run_clip = ""
 	age = 0.0
 	_miss = 0.0
@@ -494,9 +498,17 @@ func render(dt: float, render_at: Vector3) -> void:
 	# collision-safe while the visible body leans out over the street.
 	if not is_instance_valid(_pose_rig) or _pose_rig != hero.rig:
 		_pose_rig = hero.rig
+		_bound.clear()
+		lookout_digits.clear()
+		for side in ["Left","Right"]:
+			for digit in ["Thumb","Index","Middle","Ring","Pinky"]:
+				for segment in range(1,4):
+					var joint:int=hero.bone(side+"Hand"+digit+str(segment))
+					if joint>=0:lookout_digits.append(joint)
 		_foot_ids.clear()
 		for name: String in ["LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
 			_foot_ids.append(hero.bone(name))
+	_update_rest(hero,dt,pickup)
 	var lowest := INF
 	for bone in _foot_ids:
 		if bone < 0:
@@ -506,6 +518,12 @@ func render(dt: float, render_at: Vector3) -> void:
 	if not is_inf(lowest):
 		_pose_offset = normal * clampf(.045 - lowest, -.28, 1.05) * pickup
 		hero.global_position += _pose_offset
+	if rest_weight > .001:
+		var blend:=smoothstep(0.,1.,lookout)
+		if blend<1.:
+			for side in ["Left","Right"]:
+				_touch(hero,side,rest_weight*(1.-blend),false)
+		if blend>.001:_touch(hero,"Right" if facing_side>0 else "Left",blend*pickup,true)
 
 func carry_pose(dt: float) -> void:
 	if _pose_offset.length_squared() > .0001:
@@ -513,3 +531,121 @@ func carry_pose(dt: float) -> void:
 		body.hero.global_position += _pose_offset
 	else:
 		_pose_offset = Vector3.ZERO
+
+# Sample the catalog poses only at rest. Wall0 is the menu beam hold
+# baked in wall space, including the raised knee and the trailing leg.
+const RESTS := ["Wall143","Wall59","Wall117","Wall263",""]
+var _bound := {}
+var rest_index := -1
+var rest_weight := 0.
+var rest_age := 0.
+var lookout := 0.
+var facing_side := 1.
+var pin := Vector3.INF
+var lookout_digits := PackedInt32Array()
+
+func _blend_hold(hero, name:String, mirrored:bool, weight:float):
+	if name.is_empty() or weight<.001:return
+	var key:=name+str(mirrored)
+	var rig:Skeleton3D=hero.rig
+	if not _bound.has(key):
+		if not Hero.infinity_bank:Hero.infinity_bank=load("res://infinity_air.res")
+		if not Hero.infinity_bank or not Hero.infinity_bank.has_animation(name):return
+		var src:Animation=Hero.infinity_bank.get_animation(name)
+		var clip:=Hero.VenomMotion.retarget_span(hero,src,Vector3(0,src.length,src.length),mirrored)
+		var ids:=PackedInt32Array()
+		for t in clip.get_track_count():
+			ids.append(rig.find_bone(clip.track_get_path(t).get_subname(0)))
+		_bound[key]=[clip,ids]
+	var anim:Animation=_bound[key][0]
+	var joints:PackedInt32Array=_bound[key][1]
+	var time:=fposmod(rest_age,anim.length)
+	for t in joints.size():
+		var j:=joints[t]
+		if j<0:continue
+		var original:=rig.get_bone_pose_rotation(j)
+		if not hero._open_digits.has(j):hero._open_digits[j]=original
+		rig.set_bone_pose_rotation(j,original.slerp(anim.rotation_track_interpolate(t,time),weight))
+
+func _update_rest(hero,dt:float,pickup:float):
+	var resting:bool=_run_clip=="wall_cling" and speed<.26 and not hero.awaiting_bank
+	if resting and rest_age==0.:rest_index=(rest_index+1)%RESTS.size()
+	rest_weight=move_toward(rest_weight,float(resting),dt*(4. if resting else 7.))
+	if rest_weight<=0.:
+		rest_age=0.
+		lookout=0.
+		pin=Vector3.INF
+		return
+	rest_age+=dt
+	var view:float=body.look.dot(UP.cross(-normal))
+	if lookout<=.001:
+		facing_side=signf(view)
+		pin=Vector3.INF
+	var target:=smoothstep(.34,.79,absf(view)) if resting and facing_side*view>0. else 0.
+	lookout=move_toward(lookout,target,dt*(3.6 if target>lookout else 7.))
+	var w:=smoothstep(0.,1.,lookout)
+	for j in lookout_digits:
+		if not hero._open_digits.has(j):hero._open_digits[j]=hero.rig.get_bone_pose_rotation(j)
+	if w<1.:_blend_hold(hero,RESTS[rest_index],false,smoothstep(0.,1.,rest_weight)*pickup)
+	_blend_hold(hero,"Wall0",facing_side>0.,w*pickup)
+	# Turn the whole beam stance onto the facade. This keeps every leg
+	# angle intact while bringing the trailing boot clear of the wall.
+	var hip:Vector3=hero.rig.to_global(hero.joint_position(hero.hips))
+	var pitch:=lerpf(.16 if rest_index==0 else .0,.26,w)*rest_weight*pickup
+	var yaw:=facing_side*.55*w*pickup
+	var turn:=Basis(UP.cross(-normal),pitch)*Basis(UP,yaw)
+	hero.global_basis=turn*hero.global_basis
+	hero.global_position+=hip-hero.rig.to_global(hero.joint_position(hero.hips))
+
+func _touch(hero,side:String,weight:float,locked:bool):
+	if weight<.001:return
+	var rig:Skeleton3D=hero.rig
+	var left:=side=="Left"
+	var arm:int=hero.bone(side+"Arm")
+	var elbow:int=hero.bone(side+"ForeArm")
+	var wrist:int=hero.bone(side+"Hand")
+	if mini(arm,mini(elbow,wrist))<0:return
+	var a:=rig.to_global(hero.joint_position(arm))
+	var e:=rig.to_global(hero.joint_position(elbow))
+	var h:=rig.to_global(hero.joint_position(wrist))
+	var lateral:=UP.cross(-normal)*(1. if left else -1.)
+	var reach:float=(a.distance_to(e)+e.distance_to(h))*.974
+	var gap:=normal.dot(a-wall_point)
+	var depth:=.075 if locked else .062
+	var radius:=sqrt(maxf(0.,reach*reach-pow(gap-depth,2)))
+	var offset:Vector3=(h-a).slide(normal)
+	if offset.length()<.1:offset=UP*.18+lateral*.12
+	var goal:=a+normal*(depth-gap)+offset.limit_length(radius)
+	if locked:
+		if not pin.is_finite() or weight<.999:pin=goal
+		goal=pin
+	var local:=rig.global_basis.orthonormalized().transposed()
+	hero.align_grip(left,goal,1.,weight/.95,true,local*(e-a).normalized())
+	var stem:=side+"Hand"
+	if mini(hero.bone(stem+"Middle1"),mini(hero.bone(stem+"Pinky1"),hero.bone(stem+"Index1")))<0:return
+	var palm:Vector3=local*(-normal)
+	var forward:Vector3=local*(UP+lateral*.30).normalized()
+	var ray:Vector3=(forward+palm*.25).normalized()
+	var start:=rig.get_bone_global_pose(wrist).basis.orthonormalized()
+	hero.set_joint_basis(wrist,start.slerp(hero.hand_frame(side,ray,palm),weight))
+	# Fan the fingers and arch the distal joints down to the wall plane.
+	var across:=palm.cross(forward)*(1. if left else -1.)
+	var fan:=[.34,.04,-.23,-.52,1.35]
+	var finger:=0
+	for digit in ["Index","Middle","Ring","Pinky","Thumb"]:
+		var line:Vector3=(forward+across*float(fan[finger])).normalized()
+		finger+=1
+		var chain:=PackedInt32Array()
+		for n in range(1,5):
+			var j:int=hero.bone(stem+digit+str(n))
+			if j<0:break
+			chain.append(j)
+		for n in range(chain.size()-1):
+			var joint:=chain[n]
+			var at:=rig.to_global(hero.joint_position(joint))
+			var child:=chain[n+1]
+			var length:=at.distance_to(rig.to_global(hero.joint_position(child)))
+			var remaining:=chain.size()-1-n
+			var delta:=normal.dot(at-wall_point)-.007
+			var pitch:=clampf(delta/maxf(.0001,length*remaining)*(.48 if remaining==3 else (.77 if remaining==2 else 1.)),-.5,.97)
+			hero.aim_joint(joint,hero.limb_direction(joint,child),line*sqrt(1.-pitch*pitch)+palm*pitch,weight)

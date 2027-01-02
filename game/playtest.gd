@@ -118,12 +118,15 @@ var starter: CraneStart
 var quick_locker: QuickLocker
 var suit_scan: SuitScan
 var _hold_web_locker := false
+var preparing_street := false
 var _light_start := false
 var phone := false
 var ios_game := OS.has_feature("ios") and OS.has_feature("full_city_web")
 var native_pad: CanvasLayer
+var _world_display: TextureRect
 var _phone_display: TextureRect
 var _phone_input: JavaScriptObject
+var _priming_locker := false
 var _reveal_locker: JavaScriptObject
 var _web_look: JavaScriptObject
 var _inspect_in := 0.
@@ -170,7 +173,7 @@ func _ready() -> void:
 		# A slow asset upload should not cascade into a burst of catch-up physics ticks.
 		Engine.max_physics_steps_per_frame = 3
 		# Limit drawing while the startup shaders and city assets are warming.
-		Engine.max_fps = 30
+		Engine.max_fps = 0 if OS.has_feature("web") else 30
 		if ios_game and OS.has_environment("CITY_FILM"):
 			# AVPlayer owns the window until the selector has drawn. Let
 			# UIKit submit its first frame before building the city.
@@ -226,10 +229,17 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		wardrobe=str(JavaScriptBridge.eval("document.documentElement.dataset.filmSuit || ''"))
 	var initial_suit := 1
+	if OS.has_feature("web") and city.web_packs:
+		city.web_packs.groups["character-peter"]=JavaScriptBridge.get_interface("window").peterPack
+		if wardrobe not in Hero.CHARACTERS:wardrobe="peter"
 	if (ios_game or city.web_packs) and wardrobe in Hero.CHARACTERS:
 		var model_path := "res://characters/%s.glb" % wardrobe
 		if ResourceLoader.exists(model_path) or (city.web_packs and await city.web_packs.fetch("character-"+wardrobe)):
 			initial_suit = Hero.CHARACTERS.find(wardrobe)
+	if OS.has_feature("web") and city.web_packs and initial_suit==1 and not ResourceLoader.exists("res://characters/peter.glb"):
+		if not await city.web_packs.fetch("character-peter"):
+			JavaScriptBridge.get_interface("window").smv2Failure("Opening suit unavailable. Check your connection and reload.")
+			return
 	player = Traversal.new()
 	world_parent.add_child(player)
 	player.configure(city, initial_suit)
@@ -268,49 +278,82 @@ func _ready() -> void:
 			player.web.prepare_surface(view * Vector3(-.32,-.22,-1.2), view * Vector3(.34,.35,-2.6))
 			await RenderingServer.frame_post_draw
 			player.web.clear_visual()
-		elif not phone:
+		elif not phone and (not open_locker or ios_game):
 			await _warm_web_rendering()
 		if ios_game: RenderingServer.render_loop_enabled = true
 		_hold_web_locker = open_locker
 		if open_locker:
 			start_locker()
 			if OS.has_feature("web"):
+				# The wardrobe only needs its live rig and UI. Give it a real
+				# full-resolution draw before any city dependencies are requested.
+				preparing_street=true
+				_resize_world_view()
+				starter.reveal_menu()
+				starter.tick(.016)
+				await RenderingServer.frame_post_draw
+				# Commit the scan and cached UI viewports before parking the
+				# renderer. Otherwise the last film frames pay for first use.
+				await RenderingServer.frame_post_draw
+				_publish_locker()
 				JavaScriptBridge.get_interface("window").beginStreetPack39()
+				JavaScriptBridge.get_interface("window").beginStreet34()
 				var street_pack=JavaScriptBridge.get_interface("window").streetPack34
 				city.web_packs.groups["street34"]=street_pack
 				var page39=JavaScriptBridge.get_interface("window")
+				city.web_packs.groups["gameplay"]=page39.gameplayBank
 				city.web_packs.groups["contacts39"]=page39.contacts39
 				city.web_packs.groups["population39"]=page39.population39
-				# Pack callbacks and mounts run on process frames. The video
-				# covers the canvas, so stop drawing the incomplete world while
-				# the network is active. Resume for the explicit shader warmup.
-				RenderingServer.render_loop_enabled = false
-				# Each staged mount and texture yields to a process frame. During
-				# this non-rendering interval there are no hidden draws to limit.
-				Engine.max_fps = 0
-				var opening_groups := ["street34","contacts39","population39"]
+				# Keep streaming through early reveal. Only park the renderer under cover.
+				if _hold_web_locker:
+					RenderingServer.render_loop_enabled = false
+					Engine.max_fps = 0
+				var opening_groups := ["street34","contacts39"]
 				city.web_packs.groups["print_paper"]=page39.printPaper
 				if int(page39.smv2CityStyle)==4: opening_groups.append("print_paper")
 				for group39 in opening_groups:
-					var tries39:=0
-					while not await city.web_packs.fetch(group39):
-						tries39+=1
-						if tries39>=4:
-							RenderingServer.render_loop_enabled = true
-							page39.smv2Failure("Could not mount "+group39+". Check the connection and reload.")
-							return
-						await get_tree().create_timer(1.85).timeout
+					await opening_checkpoint()
+					if not await _mount_opening_pack(group39):return
 					await get_tree().process_frame
-				# Fetch just the equipped harness. Its asynchronous prime draw
-				# needs a hidden warm-up frame before we freeze the ready locker.
-				if not phone: player.prepare_dash()
+				page39.beginMotionBank()
+				player.thread_gap.gardens.streaming_enabled=false
 				JavaScriptBridge.eval("performance.mark('locker-city-start')")
+				await opening_checkpoint()
 				await deploy_city()
+				await opening_checkpoint()
 				JavaScriptBridge.eval("performance.mark('locker-city-built')")
-				# Warm-up advances by draw fences. The hidden viewport is already
-				# small, so service the fences on the next browser frame.
+				# Only the small shader viewport needs a new scene per sample.
+				if _hold_web_locker:
+					_world_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+					_world_display.hide()
+					starter.hide()
 				RenderingServer.render_loop_enabled = true
+				# Decode the street finish alongside shader preparation. It is
+				# optional and never a dependency of the locker or Play.
+				city.web_packs.groups["street_detail"]=page39.streetDetail
+				nyc.stream_surface_detail()
 				await nyc.prepare_opening()
+				_world_display.show()
+				starter.show()
+				await opening_checkpoint()
+				if _hold_web_locker:RenderingServer.render_loop_enabled=false
+				if not await _mount_opening_pack("gameplay"):return
+				await opening_checkpoint()
+				player.hero.mount_gameplay()
+				# Restore full pixels before the live departure.
+				if _hold_web_locker and _world_view.size.x > 640:
+					_world_display.hide()
+					starter.hide()
+					_world_view.size = Vector2i(Vector2(_world_view.size) * (640. / _world_view.size.x))
+				RenderingServer.render_loop_enabled=true
+				_world_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+				# Keep secondary models off the wire until the traversal bank is mounted.
+				player.thread_gap.gardens.streaming_enabled=true
+				if not phone: player.prepare_dash()
+				city.web_packs.groups["fleet_detail"]=page39.fleetDetail
+				city.web_packs.groups["terrain_detail"]=page39.terrainDetail
+				await opening_checkpoint()
+				JavaScriptBridge.eval("performance.mark('locker-motion-ready')")
 			if ios_game:
 				# Keep the scan finish but put its invisible lead-in behind AVPlayer.
 				starter.update_locker(0.)
@@ -318,10 +361,15 @@ func _ready() -> void:
 					if starter.preview_film():
 						OS.set_environment("CITY_PREVIEW","1")
 						_world_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-			if not phone:
+			if not phone and _hold_web_locker and not ios_game:
+				await _warm_web_rendering()
+			if not phone and (ios_game or _hold_web_locker):
 				await _warm_departure()
 			# Submit the actual locker at the selected size before signalling ready.
-			if not ios_game: _resize_world_view()
+			if not ios_game:
+				_resize_world_view()
+				_world_display.show()
+				starter.show()
 			await RenderingServer.frame_post_draw
 		if ios_game:
 			native_pad = load("res://iphone_controls.gd").new()
@@ -346,28 +394,20 @@ func _ready() -> void:
 			if OS.get_environment("SMV2_PROBE") in ["1","play"] and starter:
 				_probe_locker()
 			return
-		_world_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		_reveal_locker = JavaScriptBridge.create_callback(func(_args: Array) -> void:
-			RenderingServer.render_loop_enabled = true
+		if not open_locker:_publish_locker()
+		if _hold_web_locker and not starter.play_when_ready:
+			_world_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+			RenderingServer.render_loop_enabled=false
+		elif open_locker and OS.has_feature("web") and starter.play_when_ready:
 			_hold_web_locker = false
-			if city.web_packs: city.web_packs.loading_cover = false
-			_world_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-			# Display calibration may complete between world creation and settings binding.
-			_read_target(_frame_clock)
-			Engine.max_fps = _frame_limit())
-		_web_look = JavaScriptBridge.create_callback(func(args: Array) -> void:
-			if ready_for_play and not starter and not paused and not player.ui_pointer:
-				_steer_camera(Vector2(float(args[0]), float(args[1]))))
-		var window := JavaScriptBridge.get_interface("window")
-		window.smv2RevealLocker = _reveal_locker
-		window.smv2Look = _web_look
-		if phone:
-			_phone_input = JavaScriptBridge.create_callback(_phone_event)
-			window.smv2Touch = _phone_input
-		ready_for_play = true
-		if _hold_web_locker: RenderingServer.render_loop_enabled = false
-		JavaScriptBridge.eval("window.dispatchEvent(new Event('smv2-ready'))")
-		if nyc:nyc._start_flights()
+			city.web_packs.loading_cover = false
+			Engine.max_fps = _frame_limit()
+			JavaScriptBridge.get_interface("window").smv2ReleaseLocker()
+		preparing_street=false
+		if starter:starter.street_prepared()
+		if open_locker and nyc and OS.has_feature("web"):
+			# Expand the horizon only once the departure is ready.
+			JavaScriptBridge.eval("performance.mark('departure-ready');window.dispatchEvent(new Event('smv2-departure-ready'));window.expandHorizon76()")
 		if not phone and not open_locker: player.prepare_dash()
 		return
 	ready_for_play = true
@@ -375,6 +415,59 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if open_locker:
 		start_locker()
+
+func opening_checkpoint() -> void:
+	if not _hold_web_locker:
+		while not starter.play_when_ready and (starter.busy or _frame_clock.smv2Browsing()):
+			await get_tree().process_frame
+		if not starter.play_when_ready:return
+		_hold_web_locker = true
+		city.web_packs.loading_cover = true
+		# Preserve the actual selected locker frame across offscreen warm-up.
+		await RenderingServer.frame_post_draw
+		_frame_clock.smv2HoldLocker()
+
+func _mount_opening_pack(group: String) -> bool:
+	for attempt in 4:
+		if await city.web_packs.fetch(group):return true
+		if attempt<3:await get_tree().create_timer(1.85).timeout
+	RenderingServer.render_loop_enabled=true
+	JavaScriptBridge.get_interface("window").smv2Failure("Could not mount "+group+". Check the connection and reload.")
+	return false
+
+func _locker_painted() -> void:
+	JavaScriptBridge.eval("window.dispatchEvent(new Event('smv2-locker-painted'))")
+
+func _publish_locker() -> void:
+	_reveal_locker = JavaScriptBridge.create_callback(func(_args: Array) -> void:
+		if not hud_enabled:instruments.hide()
+		_priming_locker = not _args.is_empty() and _args[0] == true
+		# The film can finish after the locker has already drawn underneath it.
+		# Unlock input without repeating layout, posing or first-frame work.
+		if not _hold_web_locker: return
+		RenderingServer.render_loop_enabled = true
+		_hold_web_locker = false
+		_world_display.show()
+		starter.reveal_menu()
+		_resize_world_view()
+		RenderingServer.frame_post_draw.connect(_locker_painted,CONNECT_ONE_SHOT)
+		if city.web_packs: city.web_packs.loading_cover = false
+		_world_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		# Display calibration may complete between world creation and settings binding.
+		_read_target(_frame_clock)
+		Engine.max_fps = _frame_limit())
+	_web_look = JavaScriptBridge.create_callback(func(args: Array) -> void:
+		if ready_for_play and not starter and not paused and not player.ui_pointer:
+			_steer_camera(Vector2(float(args[0]), float(args[1]))))
+	var window := JavaScriptBridge.get_interface("window")
+	window.smv2RevealLocker = _reveal_locker
+	window.smv2Look = _web_look
+	if phone:
+		_phone_input = JavaScriptBridge.create_callback(_phone_event)
+		window.smv2Touch = _phone_input
+	ready_for_play = true
+	if _hold_web_locker: RenderingServer.render_loop_enabled = false
+	JavaScriptBridge.eval("window.dispatchEvent(new Event('smv2-ready'))")
 
 func start_locker() -> void:
 	if starter or not full_city: return
@@ -434,11 +527,46 @@ func _warm_departure() -> void:
 	sample.material_override = rail_material
 	await RenderingServer.frame_post_draw
 	sample.queue_free()
-	starter.departure = starter.RELEASE
-	starter._hanging()
-	if city.mirror and city.mirror.enabled: city.mirror.warm_departure(eye, CraneStart.STREET)
+	# The orbit exposes road and instanced buildings under both the
+	# portrait rim and the gameplay sun. Neither endpoint covers both.
+	if nyc and not _hold_web_locker:
+		if ink: ink.hide()
+		starter._hanging()
+		return
+	if nyc and _hold_web_locker:
+		# Approach paving may still be in the worker. Submit the actual
+		# road materials in the main shadow viewport without waiting on tiles.
+		var patches: Array[MeshInstance3D] = []
+		for surface in nyc.materials:
+			var patch := MeshInstance3D.new()
+			patch.mesh = QuadMesh.new()
+			patch.material_override = surface
+			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			patch.scale = Vector3.ONE * .04
+			eye.add_child(patch)
+			patch.position = Vector3(0.,0.,-2.)
+			patches.append(patch)
+		for phase in [.19, .36, .56]:
+			if not _hold_web_locker:break
+			starter.sample_departure(phase)
+			await RenderingServer.frame_post_draw
+		for patch in patches:patch.free()
+		if not _hold_web_locker:
+			if ink: ink.hide()
+			starter._hanging()
+			return
+		# Submit actual HUD materials while covered. present() alone
+		# updates the controls but a hidden CanvasItem never draws.
+		player.hero.prepare_venom("idle")
+		instruments.show()
+	starter.sample_departure(1.)
+	if city.mirror and (city.mirror.enabled or (nyc and _reflections and _quality.mode != WebQuality.POLY)):
+		var mirror_was_enabled:bool=city.mirror.enabled
+		city.mirror.enabled=true
+		city.mirror.warm_departure(eye, CraneStart.STREET)
+		city.mirror.enabled=mirror_was_enabled
 	await RenderingServer.frame_post_draw
-	starter.departure = -1.
+	if nyc and not hud_enabled:instruments.hide()
 	if ink: ink.hide()
 	starter._hanging()
 
@@ -448,11 +576,15 @@ func _make_world_view() -> void:
 	# Keep the canvas and interface at display size while resizing the 3D scene.
 	var browser := JavaScriptBridge.get_interface("window")
 	_frame_clock = browser
+	if browser:
+		_tracker_callback = JavaScriptBridge.create_callback(_tracker_action)
+		browser.smv2TrackerAction = _tracker_callback
 	phone = ios_game or browser != null and browser.smv2Phone == true
 	if phone:
 		_reflections = false
 		# Avoid a spiral of catch-up ticks after a slow WebKit frame.
 		Engine.max_physics_steps_per_frame = 2
+	if browser and browser.smv2Saver==true:_reflections=false
 	_light_start = ios_game or browser != null and browser.smv2LightStart == true
 	var preferred_width := 1600.0 if ios_game else 1280.0
 	if ios_game and OS.has_environment("SIMULATOR_UDID"): preferred_width = 560.0
@@ -479,6 +611,10 @@ func _make_world_view() -> void:
 	add_child(_world_view)
 	get_window().size_changed.connect(_resize_world_view)
 	var display := TextureRect.new()
+	_world_display = display
+	if not phone and OS.has_feature("web"):
+		JavaScriptBridge.eval("document.documentElement.dataset.direct233=1")
+		RenderingServer.viewport_set_render_direct_to_screen(get_window().get_viewport_rid(),true)
 	_present = ShaderMaterial.new()
 	_present.shader = preload("res://shaders/web_present.gdshader")
 	display.material = null if phone and mode == WebQuality.POLY else _present
@@ -491,18 +627,21 @@ func _make_world_view() -> void:
 	display.texture = _world_view.get_texture()
 
 var native_render=false
+var scene_tier:=0.
+var applied_pressure:=0.
 func _web_scale() -> float:
 	if not _frame_clock or not ready_for_play or paused: return 1.
 	var desired: Variant = _frame_clock.smv2WorldScale
-	return clampf(float(desired), .40625, 1.) if desired != null else 1.
+	return clampf(float(desired), .25, 1.) if desired != null else 1.
 
 func _resize_world_view() -> void:
+	_refresh_pause_preview()
 	var extent := get_window().size
 	if extent.x < 2 or extent.y < 2: return
 	if native_render:
 		_world_view.scaling_3d_scale = 1.
 		_resolution.scale = _web_scale()
-	_applied_scale = snappedf(_resolution.scale, .03125)
+	_applied_scale = snappedf(_resolution.scale, 1. / 64. if native_render else .03125)
 	if _applied_scale != 1.:
 		var pixels := Vector2(extent) * _applied_scale
 		extent = Vector2i(maxi(8, roundi(pixels.x / 8.) * 8), maxi(8, roundi(pixels.y / 8.) * 8))
@@ -521,6 +660,11 @@ func _begin_work() -> void:
 		_work_start = Time.get_ticks_usec()
 
 func _end_work() -> void:
+	if _last_frame and player and player.camera:
+		var view := player.camera.get_camera_transform()
+		if view != _camera_sample:
+			_camera_changes += 1
+			_camera_sample = view
 	if _work_start:
 		_work_seconds = (Time.get_ticks_usec() - _work_start) * .000001
 		_work_start = 0
@@ -554,7 +698,16 @@ func _frame_limit() -> int:
 		return 0
 	return _target_fps
 
+# Browser settings are HTML over a frozen scene. Keep the engine processing
+# input and async requests, but redraw only for setting and size changes.
+var _pause_preview_until := 0
+func _refresh_pause_preview() -> void:
+	if native_render and paused and not browser_open:
+		RenderingServer.render_loop_enabled = true
+		_pause_preview_until = Time.get_ticks_msec() + 300
+
 func _settings_action(args: Array) -> void:
+	_refresh_pause_preview()
 	var key := str(args[0])
 	var value := int(args[1])
 	if key.begins_with("camTune"):
@@ -696,7 +849,11 @@ func _apply_detail_pressure() -> void:
 	var weight := clampf(maxf(_quality.detail, .42 * smoothstep(60., 120., _target_fps)) + _detail_bias, 0., 1.)
 	if phone: weight = maxf(weight,.88)
 	if _light_start and _quality.mode == WebQuality.POLY: weight = maxf(weight, .78)
-	if native_render:weight=0.
+	if native_render:
+		# Native drawing buffer and scene complexity are independent.
+		weight=maxf(scene_tier,snappedf(_quality.detail*.5,.125))
+		if nyc:nyc.set_workload(weight,scene_tier)
+	applied_pressure=weight
 	RenderingServer.global_shader_parameter_set("city_detail_pressure", weight)
 	if city.mirror: city.mirror.quality = weight
 	city._print.set_shader_parameter("reflection_steps", 10 if weight < .45 else (6 if weight < .84 else 4))
@@ -761,7 +918,89 @@ func bind(action: StringName, keys: Array, buttons: Array = []) -> void:
 		input.button_index = code
 		InputMap.action_add_event(action, input)
 
+# Freeze gameplay without opening the suit browser, which would respawn the player.
+var _tracker_open := false
+var _tracker_callback: JavaScriptObject
+var _travel_deadline := 0
+
+func _tracker_action(args: Array) -> void:
+	if not nyc or not ready_for_play or starter: return
+	match str(args[0]):
+		"open":
+			if paused or not nyc.ready_for_play or (quick_locker and (quick_locker.open or quick_locker.busy)): return
+			if args.size() > 2:
+				var point := Vector2(float(args[1]),float(args[2])) * instruments.size
+				if not instruments.tracker_hit(point): return
+			var db = player.grind.rails.route_data
+			var pos = player.global_position
+			if not _frame_clock.smv2TrackerOpen(pos.x,pos.y,pos.z,JSON.stringify([db[1],db[2],db[3]]),instruments.tracker_style()): return
+			_tracker_open = true
+			paused = true
+			_frame_clock.smv2Paused = true
+			player.preview_mode = true
+			player.set_process(false)
+			player.scheme.reset()
+			if quick_locker:
+				quick_locker.pointer = false
+				quick_locker.swallow_click = false
+			player.ui_pointer = false
+			set_pointer_capture(false)
+		"data":
+			if not _tracker_open: return
+			for file in ["inland.bin","decks.bin","height_world.bin","height_entry.bin"]:
+				if _frame_clock.smv2TrackerNeeds(file) and FileAccess.file_exists("res://"+file):
+					_frame_clock.smv2TrackerData(file,Marshalls.raw_to_base64(FileAccess.get_file_as_bytes("res://"+file)))
+		"overview":
+			# The normal terrain trigger follows the rider. Browsing can leave
+			# the entry area first, so share the same one-shot terrain request.
+			if _tracker_open and not FileAccess.file_exists("res://height_world.bin"):
+				nyc.request_terrain(Vector2(float(args[1]),float(args[2])),true)
+		"travel":
+			if not _tracker_open or _travel_deadline: return
+			if args.size()<3:return
+			var point:=Vector2(float(args[1]),float(args[2]))
+			if not point.is_finite() or maxf(absf(point.x),absf(point.y))>=32768.:
+				_frame_clock.smv2TrackerArrived(false)
+				return
+			# Reserve the clicked cell directly. Portal stops are authored flight paths.
+			nyc.rifts._reset()
+			nyc.rifts.destination=Vector3(point.x,0.,point.y)
+			nyc.rifts.stream.reserve(nyc.rifts.destination)
+			nyc.pin(point)
+			_travel_deadline = Time.get_ticks_msec()+15000
+		"close":
+			if not _tracker_open: return
+			if _travel_deadline:
+				nyc.rifts._reset()
+				_travel_deadline = 0
+			_tracker_open = false
+			_set_overlay(false,false)
+
+func _tracker_travel() -> void:
+	var gate = nyc.rifts
+	if Time.get_ticks_msec() > _travel_deadline:
+		gate._reset()
+		_travel_deadline = 0
+		_frame_clock.smv2TrackerArrived(false)
+	elif nyc.warm_exit() and gate.stream.warm_exit():
+		var target:Vector3=gate.destination
+		if not gate.stream.ready_cell(target):return
+		# Allow clearance at parapets without moving the pin sideways.
+		var height:=-.45
+		for offset in [Vector3.ZERO,Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+			var at:Vector3=target+offset*.42
+			var hit:=city.hit(at+Vector3.UP*1100.,at+Vector3.DOWN,1)
+			if not hit.is_empty():height=maxf(height,hit.position.y)
+		target.y=height+1.
+		nyc.teleport(target,player.yaw)
+		gate._reset()
+		_travel_deadline = 0
+		_frame_clock.smv2TrackerArrived(true,player.global_position.x,player.global_position.z)
+
 func _input(event: InputEvent) -> void:
+	if _tracker_open:
+		get_viewport().set_input_as_handled()
+		return
 	# The native pad owns touch gestures. Only the settings GUI needs
 	# the mouse click synthesized from the primary finger.
 	if ios_game and not paused and event is InputEventMouse:
@@ -770,7 +1009,7 @@ func _input(event: InputEvent) -> void:
 	if not ready_for_play:
 		return
 	if starter:
-		if not _hold_web_locker:
+		if not _hold_web_locker and not _priming_locker:
 			starter.handle_input(event)
 		get_viewport().set_input_as_handled()
 		return
@@ -965,8 +1204,12 @@ func _load_web_library(library: String) -> bool:
 func _set_overlay(pause_active: bool, show_browser: bool) -> void:
 	var leaving_browser := browser_open and not show_browser
 	paused = pause_active
+	if native_render and _frame_clock: _frame_clock.smv2Paused = paused
 	if city.web_packs: city.web_packs.menu_open = paused
 	browser_open = show_browser
+	if native_render:
+		RenderingServer.render_loop_enabled = true
+		_refresh_pause_preview()
 	player.preview_mode = paused
 	if paused:
 		player.scheme.reset()
@@ -1462,12 +1705,22 @@ func panel(color: Color, border: Color) -> PanelContainer:
 	container.add_theme_stylebox_override("panel", skin)
 	return container
 
+var rest_time := 0.
+var rest_ready := false
+var rest_eye := Transform3D.IDENTITY
+var _draw_start := 0
+var _camera_sample := Transform3D.IDENTITY
+var _camera_changes := 0
+
 func _update_performance() -> void:
 	var now := Time.get_ticks_usec()
 	if native_render and _resolution and _web_scale() != _applied_scale:
 		_resize_world_view()
 	if _last_frame == 0:
 		_sample_begin = now
+		_draw_start = Engine.get_frames_drawn()
+		_camera_changes = 0
+		_camera_sample = player.camera.get_camera_transform() if player and player.camera else Transform3D.IDENTITY
 		_frame_samples.clear()
 	else:
 		var frame_time := float(now - _last_frame) * .000001
@@ -1482,10 +1735,16 @@ func _update_performance() -> void:
 				var cadence := float(interval) if interval != null and float(interval) > 0. else frame_time
 				var previous := _quality.detail
 				if not starter:
-					_quality.sample(cadence, _work_seconds, _target_fps, player.velocity.length_squared(), _cadence_slack)
-					if city.stream and city.web_packs:
-						city.stream.travel_velocity = Vector2(player.velocity.x, player.velocity.z)
+					if not native_render or not _frame_clock or not _frame_clock.smv2Resting:
+						_quality.sample(cadence, _work_seconds, _target_fps, player.velocity.length_squared(), _cadence_slack)
+					if city.web_packs:
+						if city.stream:city.stream.travel_velocity = Vector2(player.velocity.x, player.velocity.z)
 						city.web_packs.observe_submission(_work_seconds,_target_fps)
+				if native_render and _frame_clock and not starter:
+					var tier:=float(_frame_clock.smv2LoadTier)
+					if tier!=scene_tier or maxf(tier,snappedf(_quality.detail*.5,.125))!=applied_pressure:
+						scene_tier=tier
+						_apply_detail_pressure()
 				if not native_render:
 					if previous != _quality.detail:
 						_apply_detail_pressure()
@@ -1509,7 +1768,14 @@ func _update_performance() -> void:
 	var elapsed := float(now - _sample_begin) * .000001
 	if elapsed < 1.0:
 		return
-	var fps := _frame_samples.size() / elapsed
+	var draws := Engine.get_frames_drawn()
+	var fps := (draws - _draw_start) / elapsed
+	_draw_start = draws
+	var camera_hz := roundi(_camera_changes / elapsed)
+	_camera_changes = 0
+	var gaps := 0
+	for ms in _frame_samples:
+		if ms > 1500. / maxf(1.,_target_fps):gaps += 1
 	_frame_samples.sort()
 	var p95 := _frame_samples[floori((_frame_samples.size() - 1) * .95)]
 	var worst := _frame_samples[-1]
@@ -1523,7 +1789,10 @@ func _update_performance() -> void:
 			stats.worldWidth = str(_world_view.size.x)
 			stats.worldHeight = str(_world_view.size.y)
 			stats.internalScale = str(_applied_scale * _world_view.scaling_3d_scale)
-			stats.drawn = str(Engine.get_frames_drawn())
+			stats.drawn = str(draws)
+			stats.cameraHz = str(camera_hz)
+			stats.frameGaps = str(gaps)
+			stats.worstMs = str(snappedf(worst,.1))
 			stats.drawTimeMs = str(now * .001)
 			stats.drawCalls = str(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 			stats.primitives = str(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
@@ -1531,7 +1800,16 @@ func _update_performance() -> void:
 			stats.renderScale = str(percent)
 			stats.renderFps = str(roundi(fps))
 			stats.renderP95 = str(snappedf(p95, .1))
-			stats.detailPressure = str(0. if native_render else _quality.detail)
+			if nyc:
+				stats.districtBatches=str(nyc.art.district_batches)
+				stats.localBatches=str(nyc.art.local_batches)
+				stats.hiddenPeople=str(nyc.people.hidden_people)
+				if _frame_clock.smv2RouteAudit == true:
+					stats.routePosition=str(player.global_position)
+				stats.vehicleBodies=str(nyc.traffic.fleet.contacts.size())
+				stats.hiddenCars=str(nyc.traffic.fleet.blockers.hidden_count)
+				stats.visibleCars=str(nyc.traffic.fleet.count)
+			stats.detailPressure = str(applied_pressure)
 			stats.measuredPressure = str(_quality.detail)
 			stats.meshThreshold = str(_world_view.mesh_lod_threshold)
 			stats.reflectionSteps = str(city._print.get_shader_parameter("reflection_steps"))
@@ -1679,6 +1957,7 @@ func _show_traversal_prompts(dt: float) -> void:
 	spidey_sense.present(camera, head, amount, dt)
 
 func _process(dt: float) -> void:
+	if _travel_deadline: _tracker_travel()
 	if not ready_for_play:
 		return
 	if starter:
@@ -1686,12 +1965,27 @@ func _process(dt: float) -> void:
 			if _resolution and not starter.preview: _update_performance()
 			starter.tick(dt)
 		return
+	if native_render and paused and not browser_open and Time.get_ticks_msec() > _pause_preview_until:
+		# No frame_post_draw fires while asleep. Do not charge the paused
+		# duration to the first gameplay frame or adaptive quality sample.
+		if RenderingServer.render_loop_enabled: RenderingServer.render_loop_enabled = false
+		_work_start = 0
+		_last_frame = 0
+		return
 	if not nyc and full_city and city.stream and not rifts and not paused:
 		rifts = preload("res://city_rifts.gd").new()
 		city.add_child(rifts)
 		rifts.setup(self)
 	if not paused and not ios_game and not (city.web_packs and city.web_packs.phone) and not (quick_locker and quick_locker.open):
 		player.prepare_dash()
+	if native_render and _frame_clock and player and player.camera:
+		var view_now:=player.camera.global_transform
+		var quiet:bool=not paused and not browser_open and player.grounded and player.velocity.length_squared()<.01 and view_now.origin.distance_squared_to(rest_eye.origin)<.0004 and view_now.basis.z.dot(rest_eye.basis.z)>.99999
+		rest_eye=view_now
+		rest_time=rest_time+dt if quiet else 0.
+		if rest_ready!=(rest_time>2.5):
+			rest_ready=rest_time>2.5
+			_frame_clock.smv2RestReady=rest_ready
 	_update_performance()
 	if _resolution and not native_render and not paused and not nyc:
 		# Ease the far plane and haze together as fill and geometry load
@@ -1727,6 +2021,7 @@ func _process(dt: float) -> void:
 		if player.phase in ["Airborne", "Float"]:
 			movement = Hero.RELEASE_TRICK_NAMES.get(player.hero.current.trim_suffix("_mirror"), movement)
 		var motion_source := "" if player.hero.current_venom.is_empty() else "\nVenom · " + player.hero.current_venom.capitalize()
+		if not player.hero.takes.active.is_empty():motion_source = "\nCatalog · " + player.hero.takes.active
 		phase_label.text = movement + run + motion_source
 		lookup_label.text = target
 	if not full_city:
@@ -1747,6 +2042,7 @@ func _process(dt: float) -> void:
 				if Input.is_action_pressed(binding):
 					held = binding
 					break
+			instruments.facing = Vector2(player.facing.x,player.facing.z)
 			instruments.present(dt, player.hero.index, player.global_position, -player.camera.global_basis.z,
 				player.velocity.length(), 1. - player._reattach/.17, action, held)
 	var reticle_strength := 1.0 - .75 * player.air_float
@@ -1789,7 +2085,7 @@ func _update_wind(dt: float) -> void:
 			shutter.set_shader_parameter("panel_energy", clampf(player.burst * weight,0.,1.) if not _reduced else 0.)
 		if shutter != fx: shutter.set_shader_parameter("travel_focus", _focus)
 		shutter.set_shader_parameter("travel_blur", strength)
-		shutter.set_shader_parameter("travel_samples", 4 if phone or _range_pressure > .23 else 6)
+		shutter.set_shader_parameter("travel_samples", 3 if scene_tier>=.75 else (4 if phone or _range_pressure > .23 or scene_tier>0. else 6))
 	fx.set_shader_parameter("calm", player.air_float if not paused else 0.0)
 
 func _probe_locker() -> void:
@@ -1850,6 +2146,10 @@ func _nyc_bind_settings() -> void:
 	_nyc_setting("skyTempo",_nyc_tempo)
 
 func _nyc_style_applied(index:int) -> void:
+	var fused:bool=index==0 and _world_display.material==_present and not phone and not JavaScriptBridge.get_interface("window").smv2FullPost
+	nyc.print_pass.visible=not fused
+	_present.set_shader_parameter("film_grade",fused)
+	_refresh_pause_preview()
 	var web=JavaScriptBridge.get_interface("window")
 	web.smv2PortalStyle(index)
 	_quality.reset(NYC_QUALITY[index])
@@ -1857,7 +2157,7 @@ func _nyc_style_applied(index:int) -> void:
 	_apply_quality()
 
 func _nyc_material_options() -> void:
-	for surface in [nyc.clay,nyc.skim_material,nyc.lawns,nyc.traffic.fleet._shader]+nyc.materials:
+	for surface in [nyc.clay,nyc.skim_material,nyc.lawns,nyc.traffic.fleet._shader,nyc.traffic.fleet.opaque]+nyc.materials:
 		surface.set_shader_parameter("enable_city_bounce",_reflections)
 	nyc.print_pass.water_trace=_reflections
 	nyc.print_pass.ink.set_shader_parameter("water_trace",_reflections)

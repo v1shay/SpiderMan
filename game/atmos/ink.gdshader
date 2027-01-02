@@ -1,6 +1,7 @@
 shader_type sky;
 render_mode disable_fog;
 uniform sampler2D paper: filter_linear_mipmap, repeat_enable;
+
 uniform vec3 high;
 uniform vec3 low;
 uniform vec3 shade;
@@ -40,8 +41,9 @@ float constellations(vec2 v,float k){
 	vec2 cell=floor(v);
 	vec2 u=fract(v)-.5;
 	float seed=hash(cell);
+	if(seed<.87)return 0.;
 	float t=length(u+.6*vec2(hash(cell+83.),hash(cell-29.))-.3);
-	return step(.87,seed)*(1.-smoothstep(.0,.026+.068*pow(seed,36.),t))*(.75+.25*sin(atlas_motion.x*1.7+seed*213.))*k;
+	return (1.-smoothstep(.0,.026+.068*pow(seed,36.),t))*(.75+.25*sin(atlas_motion.x*1.7+seed*213.))*k;
 }
 // Angular cloud sheets meet continuously overhead. The first noise pass
 // bends the wind into curls, the second breaks their edges into wisps.
@@ -52,6 +54,10 @@ float billow(vec2 p){
 	return .56*n+.248*field(p*2.37+.046*flow)+.13*field(p*5.12)+.062*field(p*10.7);
 }
 void sky(){
+	vec3 hazeColor=1.055*pow(max(vec3(.001),mix(low,high,.28)*(.54-.22*dark)),vec3(.416667))-.055;
+	if(!AT_CUBEMAP_PASS && EYEDIR.y<=-.025){
+		COLOR=max(hazeColor,vec3(.00001));
+	}else{
 	vec3 orb=AT_CUBEMAP_PASS?capture_sun:atlas_sun;
 	vec3 side=AT_CUBEMAP_PASS?capture_side:normalize(cross(orb,vec3(0.,1.,0.)));
 	float clock=AT_CUBEMAP_PASS?capture_clock:atlas_motion.x;
@@ -163,5 +169,7 @@ void sky(){
 	color=mix(color,low,.58*(1.-smoothstep(-.05,.068,h)));
 	color=mix(color,mix(shade,pearl,haze),cloudsea*(1.-smoothstep(.0,.13,d.y)));
 	color=mix(color,vec3(dot(color,vec3(.27,.61,.12))),ash);
+	if(!AT_CUBEMAP_PASS)color=mix(hazeColor,color,smoothstep(-.025,.085,EYEDIR.y));
 	COLOR=max(color,vec3(.00001));
+	}
 }

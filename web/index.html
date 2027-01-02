@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-motion="239">
 	<head>
 <script defer src="bridge.js"></script>
 		<meta charset="utf-8">
@@ -31,6 +31,8 @@ body {
 	height: 100vh;
 }
 
+html[data-game-scene="intro"]:not([data-dock]) #canvas { visibility:hidden }
+html[data-direct233] :is(#canvas,#locker-hold canvas) {transform:scaleY(-1)}
 #canvas:focus {
 	outline: none;
 }
@@ -77,25 +79,73 @@ html[data-intro="glitch"] #freefall { object-fit: cover; }
 	transition: opacity .2s;
 }
 
+#intro {
+ --hud-edge:clamp(16px,3.2vw,74px);
+ --hud-floor:max(4.8vh,env(safe-area-inset-bottom),20px);
+ --ice:#69f5ff;
+ --glass:#071830e8;
+}
+#locker-hold {position:fixed;inset:0;z-index:2147483640;background:#060919}
+#locker-hold canvas {display:block;width:100%;height:100%}
+#locker-hold::after {content:"";position:absolute;right:4vw;bottom:5vh;width:22px;height:22px;
+ border:2px solid #fff6;border-top-color:#63f7ff;border-radius:50%;opacity:0;
+ animation:spin .85s linear infinite,locker-wait .18s .45s forwards}
+@keyframes locker-wait {to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#locker-hold::after{animation:none;opacity:1}}
+#loading-indicator,#intro-actions {
+ position:absolute;bottom:var(--hud-floor);font-size:clamp(12px,1.06vw,22px);
+ color:white;filter:drop-shadow(0 2px 3px #01091ef0);
+}
 #loading-indicator {
-	position: absolute;
-	right: clamp(18px, 3vw, 48px);
-	bottom: clamp(18px, 3vw, 48px);
-	display: flex;
-	align-items: center;
-	gap: clamp(9px, 1.4vw, 20px);
-	color: #fff8f0;
-	font: 650 clamp(14px, 1.5vw, 21px) SignalWide, sans-serif;
-	text-shadow: 0 2px 4px #090710, 0 0 12px #090710;
+ left:var(--hud-edge);display:flex;align-items:center;pointer-events:none;
+ transform:rotate(-3deg);transform-origin:left center;
 }
-
-#loading-logo {
-	width: clamp(34px, 4vw, 52px);
-	aspect-ratio: 1;
-	clip-path: circle(45.5%);
-	animation: spin 2.8s linear infinite;
+#load-dial {width:4.6em;height:4.6em;position:relative;z-index:1;display:grid;place-items:center;
+ border-radius:50%}
+#load-dial svg {position:absolute;inset:0;width:100%;height:100%;fill:none}
+#load-dial img {width:74%;clip-path:circle(45.5%);transform-origin:center}
+#load-dial .rotating {animation:spin 2.7s linear infinite}
+#load-arc {transition:stroke-dashoffset .24s;stroke:var(--ice)}
+#load-data {margin-left:-1.2em;width:18em;position:relative;padding-bottom:.6em}
+#load-row {display:flex;align-items:center;justify-content:space-between;padding:.25em .65em .2em 1.45em;gap:.4em}
+#intro #load-label .lettering {height:.76em;max-width:11.5em;filter:none}
+#load-number {font:900 1.04em/1.32 SignalWide,sans-serif;-webkit-text-stroke:.045em currentColor;white-space:nowrap}
+#load-track {
+ height:.48em;padding:2px;margin-left:1.22em;transform:skewX(-36deg);
+ border:1px solid #e4faff;box-shadow:0 0 .35em #19a9ff85;
 }
-
+#load-bar {height:100%;transform:scaleX(.015);transform-origin:left;transition:transform .24s;
+ background:linear-gradient(90deg,#169efc,#56f7ff 60%,white 99%)}
+#load-data::after {content:"";position:absolute;left:1em;bottom:.16em;width:75%;height:.16em;
+ transform:skewX(-38deg);background:linear-gradient(90deg,var(--ice) 31%,transparent 31% 33%,#76ebff 33% 64%,transparent 64% 66%,#93e4ff 66%)}
+#intro-actions {right:var(--hud-edge);transform:rotate(3deg);transform-origin:right center;min-height:4.6em;display:flex;align-items:center}
+#intro-actions button {
+ position:relative;display:flex;align-items:center;gap:.8em;cursor:pointer;
+ color:white;font-size:inherit;padding:.45em 1em .45em 1.4em;min-height:44px;
+ border:0;background:transparent;
+}
+#intro-actions button::before {
+ content:"";position:absolute;inset:0;z-index:-1;
+ clip-path:polygon(12% 0,100% 0,88% 100%,0 100%);
+ border-bottom:1px solid #7feaff;
+}
+#intro-actions button::after {content:"";width:.55em;height:1.25em;transform:skew(-32deg);
+ background:linear-gradient(90deg,#fff 30%,transparent 30% 49%,var(--ice) 49%)}
+#intro-actions button:is(:focus-visible,:hover)::before {border-bottom:2px solid white}
+#intro-actions button:active {transform:translateY(2px)}
+#intro #intro-actions .lettering {height:.84em;filter:none}
+@media(pointer:coarse){#intro-actions kbd{display:none}}
+#intro .signal-burst {display:block;animation:signal-cut .29s steps(2,end)}
+@keyframes signal-cut {
+ 0%,32% {transform:translateX(-4px);filter:drop-shadow(4px 0 #ff174b) drop-shadow(-3px 0 #00efff);clip-path:polygon(0 0,100% 0,100% 44%,10% 44%,10% 58%,100% 58%,100% 100%,0 100%)}
+ 33%,62% {transform:translateX(3px);filter:drop-shadow(-3px 0 #ff174b) drop-shadow(2px 0 #00efff)}
+ 63% {transform:translateX(-1px)}
+}
+@media(max-width:540px) {
+ #intro-actions {top:max(10px,env(safe-area-inset-top));bottom:auto}
+ #load-data {width:min(18em,65vw)}
+}
+@media(prefers-reduced-motion:reduce){#intro .signal-burst{animation:none}#load-bar,#load-arc{transition:none}}
 #snow-idle { position:absolute; inset:0; pointer-events:none; }
 #freefall.playing, #snow-idle.playing { opacity: 1; }
 #intro[hidden], #intro [hidden] { display:none !important; }
@@ -107,21 +157,6 @@ html[data-intro="glitch"] #freefall { object-fit: cover; }
 	display:block; height:clamp(10px,1.06vw,16px); width:auto; max-width:65vw;
 	fill:currentColor; filter:drop-shadow(0 1px 2px #060915) drop-shadow(0 0 7px #04091c);
 }
-#load-track { height:2px; margin-top:8px; background:#ffffff38; }
-#load-bar {
-	height:100%; transform:scaleX(.015); transform-origin:left;
-	background:#9deaff; box-shadow:0 0 6px #31bfff; transition:transform .25s;
-}
-#intro-actions { position:absolute; top:3%; right:3%; }
-#intro-actions button {
-	padding:14px 4px; border:none; background:none; color:white; cursor:pointer;
-	display:flex; align-items:center; gap:12px;
-}
-#intro-actions button::after {
-	content:""; width:10px; height:10px; transform:rotate(45deg);
-	border:solid currentColor; border-width:2px 2px 0 0; filter:drop-shadow(0 1px 3px #06152a);
-}
-#intro-actions button:is(:focus-visible,:hover) { color:#9deaff; }
 #intro a {
 	display:inline-block; border:1px solid #d3ecffaa; background:#07172bcf;
 	padding:.65em 1em; color:white; border-radius:4px;
@@ -146,7 +181,7 @@ html[data-intro="glitch"] #freefall { object-fit: cover; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-	#loading-logo { animation: none; }
+	#load-dial .rotating { animation: none; }
 	#intro { transition: none; }
 }
 #settings[hidden], #settings [hidden] { display:none; }
@@ -178,11 +213,13 @@ html[data-intro="glitch"] #freefall { object-fit: cover; }
 	display:flex; flex-direction:column;
 	background:linear-gradient(165deg,rgba(10,24,49,.59),rgba(12,29,64,.53) 58%,rgba(10,37,87,.71));
 	backdrop-filter:blur(2px) saturate(.79); -webkit-backdrop-filter:blur(2px) saturate(.79);
+}
+#glass,#tracker {
 	clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);
 }
 /* The outer clip cuts the bevels. A matching inner cutout keeps the
    highlight continuous around the top, sides and all four diagonals. */
-#glass::after {
+#glass::after,#tracker::after {
 	content:""; position:absolute; inset:0; pointer-events:none;
 	background:linear-gradient(#75e9ff, #51cbeb var(--row), #83ceff66 17%, #83ceff66 82%, #66dfff);
 	clip-path:polygon(evenodd,
@@ -202,16 +239,16 @@ html[data-intro="glitch"] #freefall { object-fit: cover; }
 	color:white; background:linear-gradient(transparent 35%,#219ac838);
 	box-shadow:inset 0 -2px #74eaff;
 }
-#glass #settings-close {
+#glass #settings-close,#tracker .exit {
  display:grid;place-items:center;height:100%;width:44px;margin-left:9px;
  border-left:1px solid var(--rule);color:#b4f6ff;touch-action:manipulation;
 }
 #settings-close svg {width:21px;height:21px;pointer-events:none}
-#glass #settings-close:hover {background:#3ddcff33;color:white}
+#glass #settings-close:hover,#tracker .exit:hover {background:#3ddcff33;color:white}
 #glass nav .tab:hover {color:#fff;}
 #glass nav i {width:1px;height:54%;border-left:1px dashed #40c9fd;}
 /* Blank cap from the traversal keycap baker. Share one texture and keep the legends as text. */
-:is(#glass,#dev-notes) kbd {
+:is(#glass,#dev-notes,#intro-actions,#tracker) kbd {
 	display:inline-grid;place-items:center;box-sizing:border-box;
 	font:900 .84em/1 SignalWide,sans-serif;color:#ab1026;text-shadow:0 1px #ffffff80;
 	height:1.72em;min-width:1.9em;padding:0 .44em .27em;
@@ -219,7 +256,7 @@ html[data-intro="glitch"] #freefall { object-fit: cover; }
 	background:url(data:image/webp;base64,UklGRhwOAABXRUJQVlA4TBAOAAAvT8AREM2ISRO817+xISL6n57N8Cto28hN+QaM8T/8/Q+j2g8gAV+2tSmSZNvW+EQNPCiZmXnynK+MxZxV4DmfmJmZmecMnxkOZmryf62Z/CJmOWcFKEeS5EiS1LLB4eOfypN74e50iW0jSZJEZe/enf/WvtMhRdu2ZYvO5/twq+6QLFHd3aFS2QGJgw1wsAc6UWYmT5rk0qZ5df3e14EkqXEjQUwkwIMOPwLKJ86lD7yu6f7Pr+Mrn5+jrzz+jN3dZ+Y/aoUfC/sCBRAEALQojPM9OSo81u3dwv4wgRCg74wU5wAM4IIBDIwFYFwYqryb+svbsE5IvnqESsAABgAYSFvX7tV8tr798/54LF9vbp7/b//5/tx86vPn56/vW1yv9K5Xbbd/v59Mn18T959/Z+97/HaxnFsOwgKMKhV7UgZQAGBYAIYlNRdMp8OqfLKfMjAqlhKlU6JAoDAMFwAWY135F3vib/3fvHs/PLjn+h/P99W/Hv+mPvT/n69ve57b7telPj8miv156+NftXLpnnEqVSbLBRK8QhiNHAAAGTIEZIAZPA/3EGM6FyfJ187Fld6QUafE3LdXcb5sMMuueAAXTSxcrJ0l6Xfe6u3d/0e+TTziufzq/p0+/TCyuM+J5NHeuntTzq4468u/+mELGQsG0dhbCZ+FYHEBAHOEhUEwCAAAlHL1nNvPuefBwgIAsD1P3NpXnI5z1CIAALxc9ZpwZxXf3OOm1d2LGx8nbzg3st6tnewaRPV4i7Jc22uzh5flQBqmC0vGBZaUaRTHhmBQAABAAAABBKOclI46iUlSnEmmTgwAABIo8igeRODvE1eturFruLZbW+wWl8tqfPD5r1zgtu/rJ+eXSwGHOwMgjtGfbtERgAEIAJhStmM7Nr5Epxhg2fiykY1sdioAAEDjwrlqnonbl3+g4BpWLDKTZVmnOCnX78d558xZAWNpoxjQ4jGAxQUD9n6Nmk3aSIYKQIj8SH/KSTln4aUAQLEwi5hiYWpoaTgnEG7DU+bHghVXcHVNPqDuCbI4GdPmzFGZNjWKAdMADhYAJgMM0MVNBrC0wQmgWyAgaX4t3SSTTDEdBABAOZSTaZSYloRkrEuM+8qlYIE5X91vPZ/igf9/+psjBDadMowEo6UJEIzM0JhbHMEQXAbauRPAAsadmFHGEiU++s039zgd/3295uWuw+ua0xIIAcYemOWAEDlO0gTZiwCQfgRBCCAouqYBCKABQCDKauyWKP9YahQIu6ElsbBocRAjSWdJYLi0dM2PMrQA0jJROqUgxN4CCMaYIgAWKAtwoSgAIBqiln3WPg6RaUJouABAUTBaHCNZfbgAuq6iATRSZRaNsmBABKZiPTwaiIZNo9dwYQF9XBMkCdIGR6P5LUSnwAUklZEhCJdP3bAgswgggwCCBcE03z4ui4wlS2cRSAagIIJKaxg2GgRAiOzAwmI4ZBwuFoA00yULYDkgGEUnyco5xg8CaFCaBYCGBgAGwwIYCQfBNMnpxpMANAFEsjodTyAAZAUE0pJjWJIgRPJFMIM4FgTTBME0QTBEB929ReieYKQAAEuFBwZjOAAAGECwNF8AxjI0D2mi6f/2NoFxzFKMxcUlxAEIoOGShMJIAkaTCGYvKQ7JVgIggAoAIyGAFg0AKB/7nlNzHQaLR8SeQcMAAIzmAejiOlNwSdovggAGIwowWimPJWK5iYCjxvWxEQdIPiwtLgsD9HEKC6Z5OgAQOgsRRgMSoNFUA2lhIat414MP37NBgOWu+99fzk8sgGjLQLB0caD59V1hpG0ZKwFAB4EBQKOWpIAghEu8wevJ5nTZydpraQJEA9dwJElrpOFIaR3DUEZHDoSDuZAuEAAMo8QNbEtgvWGJgoBxJ1jyRzJ9lAaRA6V0+YiOMitBAGABWlaGYSy86olLIspuOfbAEEIwBkUO0gBiWHm3DjYATHBxCAzGmBsDwDhhoxEsQ0UOWwQAmPRxsgQoEQAAYABg44VgAJekXegQAgPGDwwCxnwAMFw0AIZBAUaYCo1AFI2WGgQCxbgAwIJJUyygvYAFpEzHdAxAAGAARlcbi0ui02CE1GUHSsDjK48XABgMqFLLwjBcgAOkKdBKAv0LAGbcXARAJCQLJnMYDgwjAQTCzLGDTKBlN4A7FRUMo+GMpsaWy1hAyozBZBgGhsWSDo7BiGWWWYQKj68/BwALi2NXYrgYAANYGAPWPNhhjGZ6LgZgY7TmsDgYltY0HDV2YwctFQENAAwinLrUYEQBltHWsIzXISnm4IAF9D+OVKXBEpjLDpSKAAWACC27UuHFkUBZDsA6OtYjrPTHpYdzSVxGoJpqtKkIgDYcI2BgWI7J15cOjuts8vY7Oq4mVSh1BLQBjhAkABzIsRamefxvOoNBMAJg/0cLSwRNhANgjrCOjX1tVAaoqAUAR4gWC9A4OIIB/5eO0aYixi8fH8CYBWCMNHKkL+M4YMuQDtPRMRwWokaAQmMJ0FhY9taxa8Fy3PJaji0Ww9i7aKeWBcpiuKHB/G8szOhauWB6Fpe9YjKTy4wAAMY+wACO166Y4Z0EwMIALj0NprOBsNucDoMAxgQCA16jhTlwSTsGA4D+JQnJAGwK5vIbCYMAw2ABxtEjwwJdOuxBZ3OYCRhL/G3ZmckIgd0OcHN4h1gwABzCPGRhAIZyDJaxNAvcXKZBzLJ0JCzGaBkOleQ45vDkuP6JGYBYALDcwKK4aCeMFhqJgMEcnnMccxIx4IguM8BJ4CvcbooB7MhhKUsRRzd37GvZHIPikpcXEVyGKKDEtVgOoBAAYBiI5bj7N976A8ld2OSCPRzaDN6DAdpI1lhFkeIgwFjFVSeMnC7hgfVkOcY33xo2/eeRYSTLBbABhgwoey3GEkXKItDUOHGeWX57Zh5FANBCDJAZADhYjpnDMEZkLskfGBaAARhAAEODghQzoYiERTuWNe65efrmt4c6anjUsHT+LAgQAAAIoGEhAAYgAANsAAAao6ocjlQYxgEsNt2R2I5agCAIEgCMNRyXzV03L92zjVh2UlGbuuykNgEvAQNEeIkw9h3Dkq+cwXAwgJG+EvmhTbcbFEEoZoIMsv9docotEYy9aCGIKid3ri1/KU9dTu6A19ZdGA42+3FG34CMRNH+X71/PPT9LRCwRBgGo8R/PX7rUcedUqFAAKLFCMxy351fnPODByeLQ6JFQqOFRkvafBqkNS2DRthh4zAshsHGcGEDXAAom1VcxQ1cvX8BAC77dtO5ZS6kIiRggMAVc9Z5UHYCNGQ0aAgj5KJoeWz8pPxb5LgBbYaRr4ADAwBIY41lkE4bAFKFBVfNbeWefewrkjk/v9Qes8fWIzYUbSjAKMvdMt38bZzAQAjtgJCQc4moO+y4Uxbt0dM2h3SsMfkFGMDI0dpkVwAYpUzLYkzSaipSLuwwLB7VASCw2dl1Ti83xw1TQYC50VKdwNnOn/tS8arEyIQYC8PBggFIV9Ho1GJA3y0AAGGJFZZY+08GMDZ922A2dUQwgAuGUUvd6ytLlZPYYTIr1AWJEcuF/MlZbaaL0daDmHamKB4aYUJsLMkdpMPkog0gNBAZQAFsgAEsmDSAscz72MNJpk0pyHKv2NRiMDAuHiX+uvx+584GCVgEiVEjsB03l3/i3xsDAIDQaJEIhHYEABIE0FJkKSdyFVewNhMoMbbmQi6wQQUQBAEIQBvEBcNwGB4RgUCMr95vVSoCX9gvHhjj8/cXmy/cny7HdUy9diYQAUAglio7OV3+02shbliAAQokIKTuYIAFw7J32dwDFJMsdhaxwIQC8LtLLRWz7Da7iAEApU0jAAP2GSwYw2A4ABuX2ADA0F4uHqu4Hpd7IQFvAKgI1GUrM8pimWQSADALWUibBgAYIJ0wY268OAzAwLgIQIONAjC0AQ7A8IbAOFgAwGAIQVFA6M5kkMwYKFARQqqAwA5VdrGRWSwGY89mYVgAsBgguzoYDiApwSAAAzgcDAWijQvBABoYFwIgWhwMABBtLAAwXDCN08HGRZiWAgFTw6bGvFSpywYVoLGxAISGBQDBkijSMUtL5AAMBgAgCwIIBgDauDSRsWQc0HbAZUIRwcV7BXZm07AvMzY70XhJp5IFdK5pLldEJMy9H8FAQJvLoUOhJDIEFBRIGDUuyxaXozhbmccZGqXMHjBVLdMY1bTw5gfYuHR+DOBofhgXwADA0fzyZ4QAyU9lEhXMzhDbI51j2uNizAAOQCRcTP7E9oQAjFoHwMC4ZL9BwwAiMQoTtInYlcX7k855/8D3+uQr3xqbCGPBMEAFJl2wvbIBwIVNc3QBGAZIMMDBoDAApm18vvd9HAOAVBjY8ziCvGvK2ftX8/Th7+35e9WrY2Mi2LhsDmyAy+aAYYDNAbDZjzMw28alGJ1EY8G4yHRXEVgCgYGCUSybtJKMhhQRqC3VZnp4enY8Om+236e6ZTZSDWDkpQAORu8HFMtYHpaYGqRb0YoZW8yokmMxCTI14AIuD0kuzzRTuDTzIc7cft5Hv7Lb06dfu3+fxrOWtxOB4fYM4opZxCrWh3WsopzIAGCpmDeXstlsym5TBeQMo0zAAlLHMBJpJG9TLt9+LX/Y7Zf/+nz89XNX9/z1nN+ytE3JpnFhQI4DeXOBTpZmFauTtVkdljEBOALz2GKDDbaYRy1pU0FeWxfQuwHAwCQAhqyqj3n8l/fqe9/34x//+PjFfS+eezy3q39vs1qmAsNIJF2mDkyHAoWKzggUANgYRsCoxcMAGDCoEmQPDADZAwMYkIN49Pf/9xfnc/HpP18=) center / 100% 100% no-repeat;
 	filter:drop-shadow(0 2px 1px #010615a8);
 }
-#glass button:active kbd,#notes-close:active kbd {transform:translateY(1px)}
+#tracker button:active kbd,#glass button:active kbd,#notes-close:active kbd {transform:translateY(1px)}
 #glass .note kbd {margin:.09em .06em}
 #glass .page {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#6ab2d9 #09142b50;}
 #glass h3 {
@@ -304,7 +341,7 @@ html[data-game-scene="departing"] #notes-open {opacity:0;pointer-events:none}
 	border-block:1px solid #58e6ff;backdrop-filter:blur(12px)}
 #notes-open:after {content:"";position:absolute;left:1px;height:42%;width:3px;background:#ffaf34}
 #notes-open:is(:hover,:focus-visible) {color:#74ffff}
-#notes-open #loading-logo {animation:hop 2.7s ease-in-out infinite;display:block}
+#notes-open #loading-logo {width:clamp(34px,4vw,52px);animation:hop 2.7s ease-in-out infinite;display:block}
 @keyframes hop {0%,52%,100%{transform:translateY(0)}60%{transform:translateY(2px) scale(1.08,.88)}72%{transform:translateY(-10px) rotate(14deg)}84%{transform:translateY(0) scale(1,.9)}92%{transform:translateY(-3px)}}
 :is(#notes-open,#dev-notes) .caption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 :is(#notes-open,#dev-notes) .lettering {display:block;fill:currentColor;height:.81em;width:auto;max-width:100%;filter:drop-shadow(0 1px 1px #020918)}
@@ -404,7 +441,7 @@ html[data-game-scene="departing"] #notes-open {opacity:0;pointer-events:none}
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-	</head>
+	<link rel="author" href="/suits-credit.txt"></head>
 	<body>
 		<canvas id="canvas" tabindex="0">
 			Your browser does not support the canvas tag.
@@ -447,11 +484,6 @@ html[data-game-scene="departing"] #notes-open {opacity:0;pointer-events:none}
 <symbol id="gt-fps-3" viewBox="0 0 605 108"><path d="M78 104C97 104 109 93 109 74C109 54 98 46 78 46L20 46C22 29 32 21 47 21L105 21L105 4L47 4C19 4 2 19 2 53C2 87 19 104 47 104ZM77 61C87 61 92 65 92 73C92 82 87 87 77 87L47 87C31 87 22 79 20 61ZM174 105C203 105 226 82 226 53C226 24 203 3 174 3C145 3 122 24 122 53C122 82 145 105 174 105ZM208 54C208 73 196 88 174 88C152 88 139 73 139 54C139 35 152 20 174 20C196 20 208 35 208 54ZM298 104L298 21L365 21L365 4L281 4L281 104ZM361 63L361 47L311 47L311 63ZM448 76C471 76 484 61 484 40C484 18 471 4 448 4L378 4L378 104L395 104L395 21L448 21C460 21 467 29 467 40C467 52 460 59 448 59L408 59L408 76ZM572 104C593 104 603 91 603 75C603 55 592 46 572 46L526 46C518 46 513 41 513 34C513 26 518 21 526 21L598 21L598 4L526 4C506 4 495 16 495 32C495 49 507 61 526 61L572 61C581 61 586 65 586 73C586 81 581 87 572 87L497 87L497 104Z"/></symbol>
 <symbol id="gt-fps-4" viewBox="0 0 604 108"><path d="M63 104C92 104 109 89 109 55C109 21 92 4 63 4L31 4C13 4 2 17 2 35C2 56 13 65 31 65L91 65C88 80 78 87 63 87L13 87L13 104ZM20 36C20 27 25 22 34 22L63 22C80 22 90 30 91 50L34 50C25 50 20 46 20 36ZM172 105C201 105 224 82 224 53C224 24 201 3 172 3C143 3 120 24 120 53C120 82 143 105 172 105ZM207 54C207 73 194 88 172 88C150 88 138 73 138 54C138 35 150 20 172 20C194 20 207 35 207 54ZM296 104L296 21L364 21L364 4L279 4L279 104ZM360 63L360 47L309 47L309 63ZM446 76C469 76 483 61 483 40C483 18 469 4 446 4L376 4L376 104L393 104L393 21L446 21C459 21 466 29 466 40C466 52 459 59 446 59L406 59L406 76ZM570 104C591 104 601 91 601 75C601 55 590 46 570 46L524 46C517 46 512 41 512 34C512 26 517 21 525 21L596 21L596 4L525 4C505 4 494 16 494 32C494 49 505 61 524 61L570 61C580 61 585 65 585 73C585 81 580 87 570 87L495 87L495 104Z"/></symbol>
 <symbol id="gt-fps-5" viewBox="0 0 654 108"><path d="M43 104L43 37C43 16 32 4 12 4L2 4L2 21L12 21C21 21 26 27 26 37L26 104ZM156 104L156 87L77 87L77 73C77 65 82 61 91 61L127 61C146 61 158 49 158 32C158 16 147 4 127 4L61 4L61 21L127 21C135 21 140 26 140 34C140 41 135 46 127 46L91 46C71 46 60 55 60 75L60 104ZM223 105C252 105 275 82 275 53C275 24 252 3 223 3C193 3 171 24 171 53C171 82 193 105 223 105ZM257 54C257 73 245 88 223 88C201 88 188 73 188 54C188 35 201 20 223 20C245 20 257 35 257 54ZM347 104L347 21L414 21L414 4L330 4L330 104ZM410 63L410 47L360 47L360 63ZM497 76C520 76 533 61 533 40C533 18 520 4 497 4L426 4L426 104L444 104L444 21L497 21C509 21 516 29 516 40C516 52 509 59 497 59L457 59L457 76ZM621 104C642 104 652 91 652 75C652 55 641 46 621 46L575 46C567 46 562 41 562 34C562 26 567 21 575 21L647 21L647 4L575 4C555 4 544 16 544 32C544 49 556 61 575 61L621 61C630 61 635 65 635 73C635 81 630 87 621 87L546 87L546 104Z"/></symbol>
-<symbol id="gt-auto-30" viewBox="0 0 1200 108"><path d="M134 104L76 8C74 5 72 3 68 3C64 3 62 5 59 8L2 104L22 104L67 27L90 65L59 65L51 79L98 79L113 104ZM226 60C226 80 217 88 189 88C162 88 153 80 153 60L153 4L135 4L135 60C135 91 150 105 189 105C227 105 243 91 243 60L243 4L226 4ZM308 104L308 21L346 21L346 4L253 4L253 21L291 21L291 104ZM425 104C454 104 474 82 474 53C474 24 454 4 425 4L401 4C373 4 352 24 352 53C352 82 373 104 401 104ZM401 87C383 87 370 73 370 54C370 35 383 21 401 21L425 21C444 21 457 35 457 54C457 73 444 87 425 87ZM548 54C548 49 543 45 538 45C533 45 529 49 529 54C529 60 533 64 538 64C543 64 548 60 548 54ZM671 104C691 104 704 92 704 74C704 62 697 54 688 51C695 49 702 43 702 30C702 13 689 4 670 4L603 4L603 21L666 21C678 21 684 24 684 34C684 42 679 46 670 46L627 46L627 61L671 61C681 61 686 65 686 73C686 82 678 87 667 87L603 87L603 104ZM768 105C797 105 820 82 820 53C820 24 797 3 768 3C739 3 716 24 716 53C716 82 739 105 768 105ZM802 54C802 73 790 88 768 88C746 88 734 73 734 54C734 35 746 20 768 20C790 20 802 35 802 54ZM892 104L892 21L960 21L960 4L875 4L875 104ZM956 63L956 47L905 47L905 63ZM1042 76C1065 76 1079 61 1079 40C1079 18 1065 4 1042 4L972 4L972 104L989 104L989 21L1042 21C1054 21 1062 29 1062 40C1062 52 1054 59 1042 59L1002 59L1002 76ZM1166 104C1187 104 1197 91 1197 75C1197 55 1186 46 1166 46L1120 46C1112 46 1108 41 1108 34C1108 26 1112 21 1120 21L1192 21L1192 4L1120 4C1100 4 1089 16 1089 32C1089 49 1101 61 1120 61L1166 61C1175 61 1181 65 1181 73C1181 81 1175 87 1166 87L1091 87L1091 104Z"/></symbol>
-<symbol id="gt-auto-45" viewBox="0 0 1208 108"><path d="M134 104L76 8C74 5 72 3 68 3C64 3 62 5 59 8L2 104L22 104L67 27L90 65L59 65L51 79L98 79L113 104ZM226 60C226 80 217 88 189 88C162 88 153 80 153 60L153 4L135 4L135 60C135 91 150 105 189 105C227 105 243 91 243 60L243 4L226 4ZM308 104L308 21L346 21L346 4L253 4L253 21L291 21L291 104ZM425 104C454 104 474 82 474 53C474 24 454 4 425 4L401 4C373 4 352 24 352 53C352 82 373 104 401 104ZM401 87C383 87 370 73 370 54C370 35 383 21 401 21L425 21C444 21 457 35 457 54C457 73 444 87 425 87ZM548 54C548 49 543 45 538 45C533 45 529 49 529 54C529 60 533 64 538 64C543 64 548 60 548 54ZM695 104L695 77L709 77L709 61L695 61L695 4L678 4L678 61L636 61C626 61 621 57 621 45L621 4L603 4L603 45C603 67 615 77 636 77L678 77L678 104ZM796 104C817 104 827 91 827 75C827 55 817 46 796 46L740 46L740 21L823 21L823 4L722 4L722 61L796 61C806 61 811 65 811 73C811 81 806 87 796 87L722 87L722 104ZM901 104L901 21L969 21L969 4L884 4L884 104ZM964 63L964 47L914 47L914 63ZM1051 76C1074 76 1088 61 1088 40C1088 18 1074 4 1051 4L981 4L981 104L998 104L998 21L1051 21C1063 21 1071 29 1071 40C1071 52 1063 59 1051 59L1011 59L1011 76ZM1175 104C1196 104 1206 91 1206 75C1206 55 1195 46 1175 46L1129 46C1121 46 1117 41 1117 34C1117 26 1121 21 1129 21L1201 21L1201 4L1129 4C1109 4 1098 16 1098 32C1098 49 1110 61 1129 61L1175 61C1184 61 1189 65 1189 73C1189 81 1184 87 1175 87L1100 87L1100 104Z"/></symbol>
-<symbol id="gt-auto-60" viewBox="0 0 1206 108"><path d="M134 104L76 8C74 5 72 3 68 3C64 3 62 5 59 8L2 104L22 104L67 27L90 65L59 65L51 79L98 79L113 104ZM226 60C226 80 217 88 189 88C162 88 153 80 153 60L153 4L135 4L135 60C135 91 150 105 189 105C227 105 243 91 243 60L243 4L226 4ZM308 104L308 21L346 21L346 4L253 4L253 21L291 21L291 104ZM425 104C454 104 474 82 474 53C474 24 454 4 425 4L401 4C373 4 352 24 352 53C352 82 373 104 401 104ZM401 87C383 87 370 73 370 54C370 35 383 21 401 21L425 21C444 21 457 35 457 54C457 73 444 87 425 87ZM548 54C548 49 543 45 538 45C533 45 529 49 529 54C529 60 533 64 538 64C543 64 548 60 548 54ZM679 104C698 104 709 93 709 74C709 54 698 46 679 46L620 46C622 29 632 21 648 21L705 21L705 4L648 4C620 4 602 19 602 53C602 87 620 104 648 104ZM677 61C687 61 693 65 693 73C693 82 687 87 677 87L648 87C632 87 622 79 620 61ZM774 105C803 105 826 82 826 53C826 24 803 3 774 3C745 3 722 24 722 53C722 82 745 105 774 105ZM808 54C808 73 796 88 774 88C752 88 740 73 740 54C740 35 752 20 774 20C796 20 808 35 808 54ZM898 104L898 21L966 21L966 4L881 4L881 104ZM962 63L962 47L911 47L911 63ZM1048 76C1071 76 1085 61 1085 40C1085 18 1071 4 1048 4L978 4L978 104L995 104L995 21L1048 21C1060 21 1068 29 1068 40C1068 52 1060 59 1048 59L1008 59L1008 76ZM1172 104C1193 104 1203 91 1203 75C1203 55 1192 46 1172 46L1126 46C1119 46 1114 41 1114 34C1114 26 1119 21 1126 21L1198 21L1198 4L1126 4C1107 4 1096 16 1096 32C1096 49 1107 61 1126 61L1172 61C1182 61 1187 65 1187 73C1187 81 1182 87 1172 87L1097 87L1097 104Z"/></symbol>
-<symbol id="gt-auto-90" viewBox="0 0 1204 108"><path d="M134 104L76 8C74 5 72 3 68 3C64 3 62 5 59 8L2 104L22 104L67 27L90 65L59 65L51 79L98 79L113 104ZM226 60C226 80 217 88 189 88C162 88 153 80 153 60L153 4L135 4L135 60C135 91 150 105 189 105C227 105 243 91 243 60L243 4L226 4ZM308 104L308 21L346 21L346 4L253 4L253 21L291 21L291 104ZM425 104C454 104 474 82 474 53C474 24 454 4 425 4L401 4C373 4 352 24 352 53C352 82 373 104 401 104ZM401 87C383 87 370 73 370 54C370 35 383 21 401 21L425 21C444 21 457 35 457 54C457 73 444 87 425 87ZM548 54C548 49 543 45 538 45C533 45 529 49 529 54C529 60 533 64 538 64C543 64 548 60 548 54ZM664 104C692 104 709 89 709 55C709 21 692 4 664 4L631 4C614 4 602 17 602 35C602 56 613 65 631 65L691 65C688 80 679 87 664 87L614 87L614 104ZM620 36C620 27 626 22 634 22L664 22C681 22 690 30 692 50L634 50C625 50 620 46 620 36ZM773 105C802 105 825 82 825 53C825 24 802 3 773 3C743 3 721 24 721 53C721 82 743 105 773 105ZM807 54C807 73 795 88 773 88C751 88 738 73 738 54C738 35 751 20 773 20C794 20 807 35 807 54ZM897 104L897 21L964 21L964 4L879 4L879 104ZM960 63L960 47L910 47L910 63ZM1047 76C1070 76 1083 61 1083 40C1083 18 1070 4 1047 4L976 4L976 104L994 104L994 21L1047 21C1059 21 1066 29 1066 40C1066 52 1059 59 1047 59L1007 59L1007 76ZM1171 104C1192 104 1202 91 1202 75C1202 55 1191 46 1171 46L1125 46C1117 46 1112 41 1112 34C1112 26 1117 21 1125 21L1197 21L1197 4L1125 4C1105 4 1094 16 1094 32C1094 49 1106 61 1125 61L1171 61C1180 61 1185 65 1185 73C1185 81 1180 87 1171 87L1096 87L1096 104Z"/></symbol>
-<symbol id="gt-auto-120" viewBox="0 0 1252 108"><path d="M134 104L76 8C74 5 72 3 68 3C64 3 62 5 59 8L2 104L22 104L67 27L90 65L59 65L51 79L98 79L113 104ZM226 60C226 80 217 88 189 88C162 88 153 80 153 60L153 4L135 4L135 60C135 91 150 105 189 105C227 105 243 91 243 60L243 4L226 4ZM308 104L308 21L346 21L346 4L253 4L253 21L291 21L291 104ZM425 104C454 104 474 82 474 53C474 24 454 4 425 4L401 4C373 4 352 24 352 53C352 82 373 104 401 104ZM401 87C383 87 370 73 370 54C370 35 383 21 401 21L425 21C444 21 457 35 457 54C457 73 444 87 425 87ZM548 54C548 49 543 45 538 45C533 45 529 49 529 54C529 60 533 64 538 64C543 64 548 60 548 54ZM641 104L641 37C641 16 630 4 610 4L600 4L600 21L610 21C619 21 624 27 624 37L624 104ZM754 104L754 87L675 87L675 73C675 65 680 61 689 61L725 61C744 61 756 49 756 32C756 16 745 4 725 4L659 4L659 21L725 21C733 21 738 26 738 34C738 41 733 46 725 46L689 46C669 46 658 55 658 75L658 104ZM821 105C850 105 873 82 873 53C873 24 850 3 821 3C791 3 769 24 769 53C769 82 791 105 821 105ZM855 54C855 73 843 88 821 88C799 88 786 73 786 54C786 35 799 20 821 20C842 20 855 35 855 54ZM945 104L945 21L1012 21L1012 4L927 4L927 104ZM1008 63L1008 47L958 47L958 63ZM1095 76C1118 76 1131 61 1131 40C1131 18 1118 4 1095 4L1024 4L1024 104L1042 104L1042 21L1095 21C1107 21 1114 29 1114 40C1114 52 1107 59 1095 59L1055 59L1055 76ZM1219 104C1240 104 1250 91 1250 75C1250 55 1239 46 1219 46L1173 46C1165 46 1160 41 1160 34C1160 26 1165 21 1173 21L1245 21L1245 4L1173 4C1153 4 1142 16 1142 32C1142 49 1154 61 1173 61L1219 61C1228 61 1233 65 1233 73C1233 81 1228 87 1219 87L1144 87L1144 104Z"/></symbol>
 <symbol id="gt-detail-0" viewBox="0 0 993 108"><path d="M134 104L76 8C74 5 72 3 68 3C64 3 62 5 59 8L2 104L22 104L67 27L90 65L59 65L51 79L98 79L113 104ZM226 60C226 80 217 88 189 88C162 88 153 80 153 60L153 4L135 4L135 60C135 91 150 105 189 105C227 105 243 91 243 60L243 4L226 4ZM308 104L308 21L346 21L346 4L253 4L253 21L291 21L291 104ZM425 104C454 104 474 82 474 53C474 24 454 4 425 4L401 4C373 4 352 24 352 53C352 82 373 104 401 104ZM401 87C383 87 370 73 370 54C370 35 383 21 401 21L425 21C444 21 457 35 457 54C457 73 444 87 425 87ZM625 104L599 10C598 5 595 3 591 3C587 3 584 5 582 9L552 79L521 9C519 5 516 3 512 3C507 3 504 5 503 10L478 104L495 104L514 34L542 99C544 103 547 105 551 105C555 105 558 103 560 99L588 34L607 104ZM762 104L704 8C702 5 699 3 696 3C692 3 689 5 687 8L630 104L649 104L695 27L717 65L686 65L678 79L726 79L741 104ZM804 104L804 21L842 21L842 4L749 4L749 21L787 21L787 104ZM872 104L872 4L855 4L855 104ZM990 104L990 87L936 87C918 87 905 73 905 54C905 35 918 21 936 21L990 21L990 4L936 4C908 4 887 24 887 53C887 82 908 104 936 104Z"/></symbol>
 <symbol id="gt-detail-1" viewBox="0 0 804 108"><path d="M120 104L89 74C102 69 110 57 110 40C110 18 97 4 74 4L2 4L2 104L19 104L19 21L74 21C86 21 93 28 93 41C93 54 86 61 74 61L32 61L32 76L70 76L95 104ZM218 104L218 87L146 87L146 21L218 21L218 4L129 4L129 104ZM214 61L214 46L159 46L159 61ZM291 104C319 104 340 82 340 53C340 24 319 4 291 4L233 4L233 104ZM250 87L250 21L291 21C309 21 322 35 322 54C322 73 309 87 291 87ZM443 60C443 80 434 88 407 88C379 88 371 80 371 60L371 4L352 4L352 60C352 91 368 105 406 105C445 105 460 91 460 60L460 4L443 4ZM576 104L576 87L522 87C504 87 491 73 491 54C491 35 504 21 522 21L576 21L576 4L522 4C494 4 473 24 473 53C473 82 494 104 522 104ZM680 104L680 87L608 87L608 21L680 21L680 4L590 4L590 104ZM676 61L676 46L620 46L620 61ZM753 104C781 104 801 82 801 53C801 24 781 4 753 4L695 4L695 104ZM712 87L712 21L753 21C771 21 784 35 784 54C784 73 771 87 753 87Z"/></symbol>
 <symbol id="gt-detail-2" viewBox="0 0 385 108"><path d="M87 104L87 87L19 87L19 4L2 4L2 104ZM169 104C198 104 218 82 218 53C218 24 198 4 169 4L145 4C117 4 96 24 96 53C96 82 117 104 145 104ZM145 87C127 87 114 73 114 54C114 35 127 21 145 21L169 21C188 21 201 35 201 54C201 73 188 87 169 87ZM313 100C315 104 318 105 322 105C326 105 329 104 331 100L383 4L363 4L322 81L284 4L263 4L289 54L274 81L233 4L212 4L264 100C266 104 269 105 273 105C277 105 280 104 282 100L298 71Z"/></symbol>
@@ -590,10 +622,18 @@ html[data-game-scene="departing"] #notes-open {opacity:0;pointer-events:none}
 					<button id="intro-skip" type="button" disabled hidden>Skip intro</button>
 				</div>
 				<div id="loading-indicator" role="status">
-					<div><span id="load-label">Loading city</span>
+					<div id="load-dial">
+						<img id="loading-logo" src="intro-a026391/spider-logo.jpg" alt="">
+						<svg viewBox="0 0 100 100" aria-hidden="true">
+							<circle cx="50" cy="50" r="49" stroke="white" stroke-width="1.5"/>
+							<circle cx="50" cy="50" r="39" stroke="#bcfaff" stroke-width="1"/>
+							<circle id="load-arc" cx="50" cy="50" r="44" pathLength="100" transform="rotate(-90 50 50)" stroke-width="5" stroke-dasharray="100" stroke-dashoffset="100"/>
+						</svg>
+					</div>
+					<div id="load-data">
+						<div id="load-row"><span id="load-label">Loading city</span><span id="load-number" aria-hidden="true">0%</span></div>
 						<div id="load-track" role="progressbar" aria-label="Game loading"><div id="load-bar"></div></div>
 					</div>
-					<img id="loading-logo" src="intro-a026391/spider-logo.jpg" alt="">
 				</div>
 			</div>
 			<div id="status-notice" role="alert" hidden>
@@ -620,14 +660,15 @@ html[data-game-scene="departing"] #notes-open {opacity:0;pointer-events:none}
 			document.getElementById('problem').textContent = message;
 			document.getElementById('status-notice').hidden = false;
 			document.getElementById('intro-actions').hidden = true;
-			document.getElementById('loading-indicator').hidden = true;
+			document.getElementById('loading-indicator')?.setAttribute('hidden','');
+			document.getElementById('locker-hold')?.remove();
 		};
 		window.smv2BootTimer = setTimeout(function () {
 			window.smv2Failure('Startup was interrupted. Retry in an updated browser.');
 		}, 12000);
 		</script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":20479154,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9227772,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const assetPaths = /* immutable asset paths */{};
 const assetURL = path => assetPaths[path] || path;
@@ -644,6 +685,8 @@ wasmHint.rel = 'preload';
 wasmHint.as = 'fetch';
 wasmHint.crossOrigin = 'anonymous';
 const compressed33=!phone && typeof DecompressionStream==='function';
+window.earlyPrograms=compressed33&&!new URLSearchParams(location.search).has('normalLink') ?
+ fetch('boot33-7073d842a85410c1178e.bin',{priority:'low'}).then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()).catch(()=>null):Promise.resolve(null);
 const parts33=/*BOOT_PARTS*/[];
 const nativeWasmTransport=compressed33 && performance.getEntriesByType('navigation')[0]?.serverTiming?.some(t=>t.name==='wasmBr');
 wasmHint.href=nativeWasmTransport?'index.wasm':compressed33?'engine-compressed.bin':assetURL(runtimeName+'.wasm');
@@ -660,6 +703,10 @@ loaderHint.rel = 'preload';
 loaderHint.as = 'script';
 loaderHint.href=compressed33?'boot33-52128bcd2c2debb354e8.js':assetURL(runtimeName+'.js');
 
+if(!phone){
+ loaderHint.fetchPriority='low';
+ document.head.appendChild(loaderHint);
+}
 const gameCanvas = document.getElementById('canvas');
 gameCanvas.addEventListener('contextmenu', (event) => event.preventDefault());
 let pointerWanted = false, newLock = false;
@@ -707,7 +754,7 @@ document.addEventListener('mousemove', (event) => {
 const nycModeKeys = ['insomniac','ultimate','amazing','verse','punk','india','gwen','sm3'];
 const renderModes = nycModeKeys;
 const modeTitles = ["Insomniac", "Ultimate SpiderMan", "The Amazing SpiderMan", "Into the Spider-Verse", "Spider-Punk", "SpiderMan India", "Spider-Gwen", "SpiderMan 3"];
-const rates = [30, 45, 60, 90, 120];
+const rates = new URLSearchParams(location.search).get('power')==='save'?[20,30,45,60,90,120]:[30,45,60,90,120];
 const pacingOptions = ['auto', ...rates.map(String)];
 const query = new URLSearchParams(location.search);
 // A killed WebKit tab can reload without firing a JS error. Recover once,
@@ -754,50 +801,119 @@ window.smv2Mode = styleName(query.get('mode')) || styleName(readPreference('grap
 window.smv2CityStyle = renderModes.indexOf(window.smv2Mode);
 // The output canvas stays native. Only the gameplay texture can resize.
 function worldBudget(){
- let scale=1, frames=0, late=0, elapsed=0, clean=0, settle=0, raised=Infinity, hold=0, target=0, stable=1, pressure=false;
+ // Binary fractions match the Godot viewport grid exactly. Change at most
+ // one rung per sample window, even after a long run at half refresh.
+ const step=1/64, floor=.25;
+ let scale=1, target=0, frames=0, late=0, elapsed=0, credit=0;
+ let pressure=false, settle=0, sinceRaise=Infinity, retry=0, failedScale=Infinity;
+ function resetWindow(){frames=late=elapsed=0}
  return (ms,hz,playing)=>{
-   if(!playing || target!==hz || ms>500 || !(ms>0)){
-     frames=late=elapsed=clean=settle=0;pressure=false;
-     if(!playing || target!==hz){scale=stable=1;hold=0;raised=Infinity}
+   if(!playing || target!==hz || !(ms>0) || ms>500){
+     resetWindow();
+     credit=settle=retry=0; failedScale=Infinity; pressure=false; sinceRaise=Infinity;
+     if(!playing)scale=worldLimit();
      target=hz;
      return scale;
    }
+   scale=Math.min(scale,worldLimit());sinceRaise+=ms;
+   // Let the new target settle before measuring it. Its allocation cost
+   // must not trigger another resize.
    if(settle>0){settle-=ms;return scale}
    const ratio=ms*hz/1000;
-   frames++;elapsed+=ms;
+   frames++; elapsed+=ms;
    if(ratio>1.29)late++;
-   if(frames<4 || (elapsed<240 && !(late===frames && ratio>1.75)))return scale;
+   const severe=late===frames && elapsed>=80;
+   if(frames<4 || (!severe && elapsed<200))return scale;
    const avg=elapsed*hz/(1000*frames);
    const loaded=late>=2 && late/frames>=.12 && avg>1.08;
-   // A single upload or OS scheduling burst cannot be fixed by allocating
-   // another render target. Confirm mild pressure over two sample windows.
-   // Severe overload and a failed upward probe still respond immediately.
-   if(loaded && (pressure || avg>=1.45 || raised<1500)){
-     pressure=false;
-     if(raised<1500)hold=Math.min(24000,Math.max(4500,hold*2));
-     // Pixel cost is quadratic. Bound each correction and ignore isolated stalls.
-     const step=avg>1.65 ? Math.max(.625,Math.sqrt(.97/avg)) : .94;
-     // First undo a failed probe to the last proven size. A 2x
-     // vsync interval does not imply a 2x increase in pixel cost.
-     scale=raised<1500 ? stable : Math.max(.40625,Math.round(scale*step*32)/32);
-     clean=0;settle=220;raised=Infinity;
-   }else{
-     pressure=loaded;
-     raised+=elapsed;
-     clean=late===0 && avg<1.06 ? clean+elapsed : 0;
-     if(scale<1 && clean>=Math.max(1800,hold)){
-       stable=scale;scale=Math.min(1,scale+.0625);raised=clean=0;settle=300;
+   if(loaded && (pressure || avg>=1.45 || sinceRaise<1200)){
+     if(sinceRaise<1200){
+       retry=scale===failedScale ? Math.min(24000,retry*2) : 4500;
+       failedScale=scale;
      }
-     // A failed upscale sets raised to Infinity. Only forgive the
-     // failure after a later upscale actually sustains the new size.
-     if(Number.isFinite(raised) && raised>5000 && clean>5000)hold=0;
+     sinceRaise=Infinity;
+     if(scale>floor){scale-=step;settle=60}
+     credit=0;
+   }else{
+     // A sporadic missed refresh costs some recovery time, not all of it.
+     // Charge for both late callbacks and missed slots. Continuous overload
+     // cannot build credit, even when its misses are spread across windows.
+     const lost=Math.max(late,frames*(avg-1.03));
+     credit=loaded ? 0 : Math.max(0,credit+elapsed-lost*10000/hz);
+     // Only back off at the size that failed. A deeper dip must still
+     // recover promptly through previously sustainable resolutions.
+     if(scale===failedScale && sinceRaise>=1200 && credit>=800){
+       failedScale=Infinity;retry=0;
+     }
+     const delay=scale+step===failedScale ? retry : Number.isFinite(sinceRaise)?400:1200;
+     if(scale<1 && credit>=delay && !late && avg<1.06){
+       scale+=step;sinceRaise=credit=0;settle=120;
+     }
    }
-   frames=late=elapsed=0;
+   pressure=loaded;
+   resetWindow();
    return scale;
  };
 }
 const fitWorld=worldBudget();
-const fixedWorld=query.get('fixed')==='1';
+// Budget scene work before resizing. Count delivered intervals, never the
+// rounded FPS label. Hold the cheaper tier through short bursts of recovery.
+function sceneBudget(policy){
+ let hz=0,total=0,n=0,late=0,stress=0,clean=0,level=0;
+ return (ms,target,active,scale)=>{
+   if(!active||target!==hz||ms>500||!(ms>0)){
+     hz=target; total=n=late=stress=clean=0;
+     if(!active)level=0;
+     return active && policy==='on'?1:level;
+   }
+   if(policy==='on')return 1;
+   if(policy==='off')return 0;
+   total+=ms;n++;
+   if(ms*target>1300)late++;
+   if(total<125)return level;
+   const behind=late>=2||total*target>n*1100||scale+.001<worldLimit();
+   if(behind){
+     stress+=total;clean=0;
+     if(stress>=200)level=Math.min(1,level+.25);
+   }else{
+     stress=0;
+     clean=late?0:clean+total;
+     if(clean>=8000){level=Math.max(0,level-.25);clean=5000}
+   }
+   total=n=late=0;
+   return level;
+ };
+}
+const scenePolicy=query.get('performance');
+const sceneStep=sceneBudget(scenePolicy);
+window.smv2LoadTier=0;
+
+window.smv2Saver=query.get('power')==='save';
+window.smv2FullPost=query.get('post')==='full';
+const fixedWorld=(!window.smv2Saver&&query.get('native')!=='0')||query.get('fixed')==='1'||query.get('native')==='1';
+// Limit shaded pixels per frame at the display target, independently of the native UI. The
+// existing frame feedback can lower the budget if a smaller GPU misses frames.
+function worldLimit(){
+ const pixels=Math.max(1,gameCanvas.width*gameCanvas.height);
+ const hz=Math.max(60,window.smv2TargetFPS||60);
+ const budget=(window.smv2Saver?768*432:960*540)*Math.sqrt(60/hz);
+ return Math.min(1,Math.max(.25,Math.floor(64*Math.sqrt(budget/pixels))/64));
+}
+window.smv2RestReady=false;
+window.smv2Resting=false;
+let lastActivity=performance.now();
+let lastBrowse=-Infinity
+function noteBrowse(e){
+ if(document.documentElement.dataset.gameScene==='locker'&&e.key!=='Escape'&&e.key!=='Enter')lastBrowse=performance.now()
+}
+for(const type of ['keydown','pointermove','pointerdown','wheel','touchmove'])
+ window.addEventListener(type,noteBrowse,{capture:true,passive:true})
+window.smv2Browsing=()=>performance.now()-lastBrowse<260
+
+const wakeCity=()=>{lastActivity=performance.now()};
+for(const event of ['keydown','keyup','pointermove','pointerdown','pointerup','wheel','touchstart','touchmove','focus','visibilitychange'])
+ window.addEventListener(event,wakeCity,{capture:true,passive:true});
+
 window.smv2WorldScale=1;
 window.smv2Native = true;
 const savedFPS = readPreference('fps');
@@ -844,6 +960,14 @@ function estimateRefresh(samples) {
 	}
 	return 0;
 }
+// A focus probe taken while drawing the city measures throughput too.
+// Keep an established display budget on the same screen at half cadence.
+function displayBudget(previous, measured, busy, sameScreen) {
+	if (busy && sameScreen && measured && measured <= previous * .52) return previous;
+	return measured;
+}
+const displayKey = () => [screen.width,screen.height,devicePixelRatio].join('/');
+let measuredScreen, initialCadence;
 let refreshTimer, refreshGeneration = 0, measuringRefresh = false;
 function scheduleDisplayCheck() {
 	clearTimeout(refreshTimer);
@@ -864,11 +988,16 @@ function measureDisplay(retries=2) {
 		last = now;
 		if (samples.length < 24) return requestAnimationFrame(sample);
 		measuringRefresh = false;
-		const refresh = estimateRefresh(samples);
+		const key = displayKey();
+		const measured = estimateRefresh(samples);
+		const refresh = displayBudget(window.smv2Refresh, measured,
+			window.smv2Presented, measuredScreen === key);
 		if (!refresh) {
 			if (retries) refreshTimer=setTimeout(()=>measureDisplay(retries-1),400);
 			return;
 		}
+		measuredScreen = key;
+		initialCadence ??= measured;
 		if (refresh !== window.smv2Refresh) {
 			window.smv2Refresh = refresh;
 			selectTarget();
@@ -938,6 +1067,97 @@ function nativeCapture(){
 function trackTargets(gl){
  if(!gl || gl.__tracked33 || !gl.drawBuffers)return gl
  gl.__tracked33=true
+// Link the city's exact programs early. No change to the order of engine
+// drawing, uniform setup or resource ownership. Special layouts use Godot.
+if (!phone && window.DecompressionStream && gl.getExtension('KHR_parallel_shader_compile')) {
+ const raw={}, types=new WeakMap(), stages=new WeakMap(), attached=new WeakMap(), special=new WeakSet()
+ const programs=new WeakMap(), reverse=new WeakMap(), pending=new Map(), used=new Set()
+ let finished=false,hits=0,issued=0
+ for(const k of ['createShader','shaderSource','compileShader','getShaderParameter','getShaderInfoLog','getShaderSource','deleteShader','createProgram','attachShader','detachShader','bindAttribLocation','transformFeedbackVaryings','linkProgram','deleteProgram'])raw[k]=gl[k].bind(gl)
+ const shader=s=>stages.get(s)?.handle||s
+ const program=p=>programs.get(p)||p
+ for(const k of ['isProgram','useProgram','validateProgram','getProgramParameter','getProgramInfoLog','getAttachedShaders','getUniformLocation','getAttribLocation','getFragDataLocation','getActiveAttrib','getActiveUniform','getUniform','getUniformBlockIndex','getUniformIndices','getActiveUniforms','getActiveUniformBlockName','getActiveUniformBlockParameter','uniformBlockBinding','getTransformFeedbackVarying']){
+  const f=gl[k]
+  if(f)gl[k]=(p,...a)=>f.call(gl,program(p),...a)
+ }
+ const param=gl.getParameter
+ gl.getParameter=k=>{const v=param.call(gl,k);return k===gl.CURRENT_PROGRAM?reverse.get(v)||v:v}
+ gl.createShader=t=>{const s=raw.createShader(t);if(s)types.set(s,t);return s}
+ gl.shaderSource=(s,code)=>{
+  if(!finished){
+   used.add(code)
+   const list=pending.get(code)
+   if(list?.length && types.get(s)===list[0].type){
+    const slot=list.shift()
+    slot.claimed=true
+    stages.set(s,slot)
+    return
+   }
+  }
+  raw.shaderSource(shader(s),code)
+ }
+ gl.compileShader=s=>{const q=stages.get(s);if(q&&!q.started){q.started=true;return}raw.compileShader(shader(s))}
+ for(const k of ['getShaderParameter','getShaderInfoLog','getShaderSource'])gl[k]=(s,...a)=>raw[k](shader(s),...a)
+ gl.deleteShader=s=>{if(stages.has(s))raw.deleteShader(shader(s));raw.deleteShader(s)}
+ for(const k of ['bindAttribLocation','transformFeedbackVaryings'])gl[k]=(p,...a)=>{special.add(p);raw[k](program(p),...a)}
+ gl.attachShader=(p,s)=>{
+  const q=stages.get(s)
+  if(q){const a=attached.get(p)||[];a.push(q.owner);attached.set(p,a)}
+  else special.add(p)
+  raw.attachShader(program(p),shader(s))
+ }
+ gl.detachShader=(p,s)=>{special.add(p);raw.detachShader(program(p),shader(s))}
+ gl.linkProgram=p=>{
+  const a=attached.get(p)
+  if(!finished&&!special.has(p)&&a?.length===2&&a[0]===a[1]&&!a[0].taken){
+   const o=a[0];o.taken=true
+   programs.set(p,o.handle);reverse.set(o.handle,p)
+   raw.deleteProgram(p);hits++
+  }else raw.linkProgram(program(p))
+ }
+ gl.deleteProgram=p=>raw.deleteProgram(program(p))
+ const created=[]
+ function release(){
+  if(finished)return
+  finished=true
+  for(const o of created){
+   if(!o.taken)raw.deleteProgram(o.handle)
+   for(const s of o.slots)if(!s.claimed)raw.deleteShader(s.handle)
+  }
+  created.length=0;pending.clear();used.clear()
+  performance.mark('linked-'+hits+'-of-'+issued)
+ }
+ gl.canvas.addEventListener('webglcontextlost',release,{once:true})
+ window.earlyPrograms.then(data=>{
+  if(!data)return release()
+  const [lines,blocks,pairs]=data, chunks=blocks.map(ids=>ids.map(i=>lines[i]).join('\n'))
+  function step(){
+   if(finished||gl.isContextLost()||window.smv2Presented||!pairs.length){
+    if(!pairs.length&&!finished&&!window.smv2Presented)return requestAnimationFrame(step)
+    release();return
+   }
+   for(let i=0;i<2&&pairs.length;i++){
+    const codes=pairs.shift().map(b=>b.map(id=>chunks[id]).join('\n'))
+    if(codes.some(c=>used.has(c)))continue
+    const o={handle:raw.createProgram(),slots:[]}
+    if(!o.handle)return release()
+    created.push(o)
+    for(let j=0;j<2;j++){
+     const code=codes[j],type=j?gl.VERTEX_SHADER:gl.FRAGMENT_SHADER,handle=raw.createShader(type)
+     if(!handle)return release()
+     const slot={owner:o,handle,type}
+     o.slots.push(slot)
+     const list=pending.get(code)||[]; list.push(slot);pending.set(code,list)
+     raw.shaderSource(handle,code);raw.compileShader(handle);raw.attachShader(o.handle,handle)
+    }
+    raw.linkProgram(o.handle);issued++
+   }
+   requestAnimationFrame(step)
+  }
+  step()
+ }).catch(release)
+}
+
  let draw=null,read=null,scissor,unit=0,rb=null
  let valid=new WeakSet(),attached=new WeakMap(),bindings=[]
  const clear=()=>{valid=new WeakSet()}
@@ -962,6 +1182,92 @@ function trackTargets(gl){
  // WebGL zero-initializes a null allocation. Only during stone.setup's
  // synchronous creation of the blank facade cache, elide its redundant
  // 32 MiB in layer writes. Never change regular updates or other arrays.
+ // Godot sends one slice per layer per mip. Merge contiguous slices only
+ // inside the synchronous brick array upload. Copy before WASM reuses memory.
+ let flushBrick;
+ window.smv2FacadeBatch = count => {
+   flushBrick?.();
+   if (!count || gl.isContextLost()) return;
+   const upload=gl.texSubImage3D, levels=new Map();
+   const alignment=gl.getParameter(gl.UNPACK_ALIGNMENT);
+   const target=gl.TEXTURE_2D_ARRAY;
+   let texture, calls=0;
+   const finish=flushBrick=()=>{
+     if(flushBrick!==finish)return;
+     gl.texSubImage3D=upload;
+     flushBrick=null;
+     if(!texture)return;
+     const bound=bindings[unit]?.[target];
+     if(bound!==texture)gl.bindTexture(target,texture);
+     for(const [level,{w,format,data,n}] of levels)
+       upload.call(gl,target,level,0,0,0,w,w,n,format,gl.UNSIGNED_BYTE,data);
+     if(bound!==texture)gl.bindTexture(target,bound??null);
+     if(query.get('timings')==='1')performance.mark('brick-batch-'+calls+'-to-'+levels.size);
+   };
+   gl.texSubImage3D=function(t,level,x,y,z,w,h,n,format,type,src,offset=0){
+     const current=bindings[unit]?.[t], mip=levels.get(level);
+     const stride=w*(format===gl.RGBA?4:3);
+     const bytes=(w-1)*Math.ceil(stride/alignment)*alignment+stride;
+     if(t!==target || !current || (texture && texture!==current) || x || y ||
+        z!==(mip?.n??0) || z>=count || n!==1 || w!==h || w!==(64>>level) ||
+        (format!==gl.RGBA && format!==gl.RGB) || type!==gl.UNSIGNED_BYTE ||
+        !(src instanceof Uint8Array) || offset+bytes>src.length ||
+        (mip && mip.format!==format) || (stride%alignment)){
+       finish();
+       return upload.apply(gl,arguments);
+     }
+     texture=current;
+     const dest=mip??{w,format,n:0,data:new Uint8Array(bytes*count)};
+     dest.data.set(src.subarray(offset,offset+bytes),z*bytes);
+     dest.n++; calls++;
+     levels.set(level,dest);
+   };
+   queueMicrotask(finish);
+ };
+ // Capture only the synchronous, single-level terrain creation. The caller
+ // holds the texture off all materials until the last strip is on the GPU.
+ let terrainJob=null
+ window.smv2TerrainBegin=(width,height,stride)=>{
+   if(terrainJob || gl.isContextLost())return false
+   const target=gl.TEXTURE_2D,image=gl.texImage2D,sub=gl.texSubImage2D
+   const restore=()=>{gl.texImage2D=image;gl.texSubImage2D=sub}
+   function capture(t,l,w,h,f,type,src,offset=0){
+     const texture=bindings[unit]?.[target]
+     if(t!==target||l!==0||!texture||w!==width||h!==height||
+        type!==gl.UNSIGNED_BYTE||!(src instanceof Uint8Array)||
+        f!==(stride===width?gl.RED:gl.RG)||offset+stride*h>src.length)return false
+     // WASM can release or grow this memory as soon as creation returns.
+     const data=new Uint8Array(stride*h)
+     data.set(src.subarray(offset,offset+data.length))
+     terrainJob={texture,data,f,w,h,stride,row:0}
+     restore()
+     return true
+   }
+   gl.texImage2D=function(t,l,internal,w,h,b,f,type,src,offset){
+     if(!b&&capture(t,l,w,h,f,type,src,offset))return image.call(gl,t,l,internal,w,h,b,f,type,null)
+     return image.apply(gl,arguments)
+   }
+   gl.texSubImage2D=function(t,l,x,y,w,h,f,type,src,offset){
+     if(!x&&!y&&capture(t,l,w,h,f,type,src,offset))return
+     return sub.apply(gl,arguments)
+   }
+   window.smv2TerrainEnd=restore
+   queueMicrotask(restore)
+   return true
+ }
+ window.smv2TerrainStep=()=>{
+   if(!terrainJob||gl.isContextLost()){terrainJob=null;return false}
+   const job=terrainJob,t=gl.TEXTURE_2D,old=bindings[unit]?.[t]
+   const rows=Math.min(window.smv2LoadTier>0?64:128,job.h-job.row)
+   gl.bindTexture(t,job.texture)
+   gl.texSubImage2D(t,0,0,job.row,job.w,rows,job.f,gl.UNSIGNED_BYTE,job.data,job.row*job.stride)
+   gl.bindTexture(t,old??null)
+   job.row+=rows
+   if(job.row<job.h)return true
+   performance.mark('terrain-upload-'+job.w)
+   terrainJob=null
+   return false
+ }
  let finishFacade;
  window.smv2EmptyFacade = count => {
    finishFacade?.();
@@ -996,6 +1302,59 @@ function trackTargets(gl){
  hook('renderbufferStorageMultisample',()=>invalidate(rb))
  hook('deleteTexture',invalidate)
  hook('deleteRenderbuffer',invalidate)
+
+ // The desktop world SubViewport is consumed as a TextureRect. Its final
+ // tone-mapped color is sampled; its resolved depth/stencil is never read.
+ // Identify the exact color source and destination of the Godot BCS draw.
+ if(!phone && !new URLSearchParams(location.search).has('keepDepth')){
+  const colors=new WeakMap(),grades=new WeakSet(),stages=new WeakSet()
+  let grade=false,source=null,destination=null
+  hook('framebufferTexture2D',(t,slot,kind,texture,level)=>{
+   const fb=target(t)
+   if(fb&&slot===gl.COLOR_ATTACHMENT0)colors.set(fb,kind===gl.TEXTURE_2D&&level===0?texture:null)
+  })
+  hook('shaderSource',(shader,code)=>{if(code.includes('#define USE_BCS'))stages.add(shader)})
+  hook('attachShader',(p,s)=>{if(stages.has(s))grades.add(p)})
+  hook('useProgram',p=>{grade=grades.has(p)})
+  hook('drawArrays',(mode,first,n)=>{
+   if(grade && mode===gl.TRIANGLES && n===3 && draw){
+    source=bindings[0]?.[gl.TEXTURE_2D]
+    destination=draw
+   }
+  })
+  const copy=gl.blitFramebuffer
+  let saved=0
+  gl.blitFramebuffer=function(x,y,w,h,X,Y,W,H,mask,filter){
+   const match=source && destination===draw && read && read!==draw &&
+    mask===(gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT)&&filter===gl.NEAREST &&
+    !x&&!y&&!X&&!Y&&w===W&&h===H&&w===gl.canvas.width&&h===gl.canvas.height&&
+    colors.get(read)===source && colors.get(draw)
+   source=destination=null
+   if(match){
+    if(++saved===1)performance.mark('world-depth-elided')
+    return
+   }
+   return copy.apply(gl,arguments)
+  }
+  gl.canvas.addEventListener('webglcontextrestored',()=>{source=destination=null;grade=false})
+ }
+// Godot samples the orthogonal shadow atlas even when the subsequent
+// fade returns 100% unshadowed sunlight. Only skip taps at full fade.
+if(!phone){
+ const setSource=gl.shaderSource
+ const lookup='directional_shadow = sample_shadow(directional_shadow_atlas, directional_shadows[directional_shadow_index].shadow_atlas_pixel_size, shadow_coord);'
+ const params='directional_shadows[directional_shadow_index]'
+ const fade='smoothstep('+params+'.fade_from, '+params+'.fade_to, vertex.z)'
+ gl.shaderSource=function(shader,code){
+  if(code.includes('#define SHADOW_MODE_PCF_5') && code.includes(lookup) &&
+     code.includes('mix(directional_shadow, 1.0, '+fade+')') &&
+     !code.includes('#define USE_LIGHTMAP')){
+    code=code.replace(lookup,'if ('+fade+' < 1.0) '+lookup)
+    if(!performance.getEntriesByName('shadow-fade-239').length)performance.mark('shadow-fade-239')
+  }
+  return setSource.call(gl,shader,code)
+ }
+}
 
  const check=gl.checkFramebufferStatus
  gl.checkFramebufferStatus=function(k){
@@ -1125,13 +1484,90 @@ function trackTargets(gl){
    }
    gl.canvas.addEventListener('webglcontextrestored',()=>valid=false)
  }
- // Buffer storage, uploads, uniforms and program changes remain untouched.
+// Cache per texture (not per unit): Godot re-applies filter and wrap on material changes.
+{
+ let samplers=new WeakMap(), constants=new WeakMap(), program
+ const reset=()=>{samplers=new WeakMap();constants=new WeakMap();program=undefined}
+ gl.canvas.addEventListener('webglcontextrestored',reset)
+ for(const name of ['texParameteri','texParameterf']){
+  const raw=gl[name]
+  gl[name]=function(t,k,v){
+   const obj=bindings[unit]?.[t]
+   if(!obj||!(k===10240||k===10241||k===10242||k===10243||k===32882||k===34046))return raw.call(gl,t,k,v)
+   let values=samplers.get(obj)
+   if(!values)samplers.set(obj,values={})
+   if(values[k]===v)return
+   raw.call(gl,t,k,v);values[k]=v
+  }
+ }
+ const use=gl.useProgram
+ gl.useProgram=function(p){
+  if(p===program)return
+  use.call(gl,p);program=p
+ }
+ hook('deleteProgram',p=>{if(program===p)program=undefined})
+ hook('linkProgram',()=>{constants=new WeakMap();program=undefined})
+ // Only non-array shader uniforms, whose locations belong to one linked program.
+ const loc=gl.getUniformLocation, ids=new WeakMap(), byProgram=new WeakMap()
+ gl.getUniformLocation=function(p,n){
+  const l=loc.call(gl,p,n)
+  if(l && n.includes('[')){
+   let names=byProgram.get(p)
+   if(!names)byProgram.set(p,names=new Map())
+   const base=n.split('[')[0]
+   if(!names.has(base))names.set(base,{})
+   names.get(base).array=true
+  }
+  if(l && !n.includes('[')){
+   let names=byProgram.get(p)
+   if(!names)byProgram.set(p,names=new Map())
+   if(!names.has(n))names.set(n,{})
+   ids.set(l,names.get(n))
+  }
+  return l
+ }
+ const ui=gl.uniform1ui
+ gl.uniform1ui=function(l,v){
+  const key=ids.get(l)
+  if(!key||key.array)return ui.call(gl,l,v)
+  if(constants.get(key)===v)return
+  ui.call(gl,l,v);constants.set(key,v)
+ }
+ hook('uniform1uiv',l=>{constants.delete(ids.get(l))})
+
+ // Snapshot the short value, since the same WASM scratch address is reused on every draw.
+ for(const [name,size] of [['uniform3fv',3],['uniform4fv',4],['uniformMatrix4fv',16]]){
+  const raw=gl[name], matrix=size===16
+  gl[name]=function(l,a,b,c,d){
+   const key=ids.get(l), data=matrix?b:a, off=matrix?c:b
+   if(!key||key.array||(matrix&&a!==false)||(matrix?d:c)!==size||!(data instanceof Float32Array)||!(off>=0 && off+size<=data.length)){
+    if(key)constants.delete(key)
+    return raw.apply(gl,arguments)
+   }
+   let copy=constants.get(key)
+   if(copy){
+    let i=0
+    while(i<size && Object.is(copy[i],data[off+i]))i++
+    if(i===size)return
+   }else constants.set(key,copy=new Float32Array(size))
+   raw.apply(gl,arguments)
+   for(let i=0;i<size;i++)copy[i]=data[off+i]
+  }
+  if(!matrix)hook(name.slice(0,-1),l=>{constants.delete(ids.get(l))})
+ }
+}
+
  
 }
  return gl
 }
 const requestContext=gameCanvas.getContext.bind(gameCanvas)
-gameCanvas.getContext=(k,o)=>k==='webgl2'?trackTargets(requestContext(k,o)):requestContext(k,o)
+// Desktop renders the 3D scene into its own depth-equipped SubViewport.
+// Only the final color copy reaches the browser's default framebuffer.
+gameCanvas.getContext=(k,o)=>{
+ if(k!=='webgl2')return requestContext(k,o)
+ return trackTargets(requestContext(k,phone?o:{...o,depth:false}))
+}
 
 // Opt in separately. Driver timing can perturb pacing and is not a GPU %.
 // Retire queries in issue order, never read a pending result or block on a fence.
@@ -1181,22 +1617,82 @@ function gpuCapture(){
  };
 }
 
+// Local-only diagnostic. Count independent browser ticks and actual engine
+// draws separately. A target FPS or an animation callback isn't a draw.
+function watchCadence(request) {
+	const tag = document.createElement('output');
+	tag.style.cssText='position:fixed;top:10%;right:2%;z-index:10;pointer-events:none;color:white;font:700 clamp(10px,1vw,16px) SignalWide,sans-serif;text-shadow:0 1px 3px black,0 0 5px black';
+	tag.hidden=true;
+	document.body.append(tag);
+	let start, ticks, draws, stamp;
+	function sample(now) {
+		request(sample);
+		const d=document.documentElement.dataset;
+		tag.hidden=document.hidden || d.gameScene!=='game';
+		if (tag.hidden || !d.drawTimeMs) { start=undefined; return; }
+		if (start===undefined) {
+			start=now; ticks=0; draws=+d.drawn; stamp=+d.drawTimeMs;
+			return;
+		}
+		ticks++;
+		if (+d.drawTimeMs<=stamp || now-start<750) return;
+		const browser=Math.round(ticks*1000/(now-start));
+		const drawn=Math.round((+d.drawn-draws)*1000/(+d.drawTimeMs-stamp));
+		const gpu=window.smv2GPU?.frames.at(-1);
+		const timing=gpu?.scene==='game' ? ' · GPU '+gpu.gpuMs.toFixed(1)+' MS' : '';
+		tag.textContent='RAF '+browser+' · DRAW '+drawn+' · CAM '+d.cameraHz+' · GAPS '+d.frameGaps+' · MAX '+d.worstMs+' MS · SUBMIT '+d.submissionMs+' MS'+timing;
+		start=now; ticks=0; draws=+d.drawn; stamp=+d.drawTimeMs;
+	}
+	document.addEventListener('visibilitychange',()=>{start=undefined});
+	request(sample);
+}
+
 function installFramePacing() {
     const measureGPU=query.get('gpu')==='1'?gpuCapture():null;
 	if (canvasDirty) resizeGameCanvas();
 	const record = measureGPU || query.get("timings")==="1" ? nativeCapture() : null;
 	const request = window.requestAnimationFrame.bind(window);
+	if (query.get('cadence')==='1') watchCadence(request);
+	let reserved = null;
 	let runner = null, rate = 0, phase = 0, previousRefresh = null, last = null;
 	let fastIntervals = 0, nextCheck = 0;
+	const movie = document.getElementById("freefall");
+	let yieldToMovie = false, dropped=0, protectUntil=0;
 	function runFrame(now) {
 		if (canvasDirty) resizeGameCanvas();
 		// Use delivered refresh intervals for scaling. A long physics tick
 		// can shift process() inside a frame without losing a refresh.
 		window.smv2FrameInterval = last === null ? 0 : (now - last) * .001;
 		last = now;
-        if(!fixedWorld) window.smv2WorldScale=fitWorld(window.smv2FrameInterval*1000,
-          window.smv2TargetFPS,document.documentElement.dataset.gameScene==='game');
-		const result = measureGPU ? measureGPU(runner,now) : runner(now);
+        if(!window.smv2Paused && !window.smv2Resting){
+          const active=document.documentElement.dataset.gameScene==='game';
+          const tier=sceneStep(window.smv2FrameInterval*1000,window.smv2TargetFPS,active,window.smv2WorldScale);
+          if(tier!==window.smv2LoadTier){
+            window.smv2LoadTier=tier;
+            document.documentElement.dataset.performanceTier=String(tier);
+            performance.mark('scene-tier-'+tier);
+          }
+          if(!fixedWorld)window.smv2WorldScale=Math.min(worldLimit(),fitWorld(window.smv2FrameInterval*1000,
+            window.smv2TargetFPS,active&&(tier===1||scenePolicy==='off')));
+        }
+		const covered = !window.smv2Presented && movie && !movie.paused && !movie.ended;
+		const start = covered ? performance.now() : 0;
+		// Emscripten normally requests the next callback AFTER engine work.
+		// Reserve it before submission so a long frame cannot delay that request.
+		// The runner must claim it synchronously. Pause and exit cancel it.
+		if (window.smv2Presented) reserved = request(onRefresh);
+		let result;
+		try {
+			result = measureGPU ? measureGPU(runner,now) : runner(now);
+		} finally {
+			if (reserved !== null) {
+				cancelAnimationFrame(reserved);
+				reserved = null;
+			}
+		}
+		// A synchronous shader link can consume multiple refreshes. Leave a
+		// browser turn for the movie before submitting another heavy batch.
+		yieldToMovie = covered && performance.now()-start > 0.72 * 1000 / window.smv2Refresh;
 		if (record) record(now);
 		return result;
 	}
@@ -1216,6 +1712,18 @@ function installFramePacing() {
 			return;
 		}
 		suspended = false;
+		if(!window.smv2Presented && !movie.paused && movie.getVideoPlaybackQuality){
+            const missed=movie.getVideoPlaybackQuality().droppedVideoFrames
+            if(missed>dropped)protectUntil=now+250
+            dropped=missed
+        }
+        if (yieldToMovie) {
+			yieldToMovie = false;
+			if (!window.smv2Presented && !movie.paused && (movie.duration-movie.currentTime>1.5 || now<protectUntil)) {
+				request(onRefresh);
+				return;
+			}
+		}
 		// A monitor move with unchanged dimensions and DPR may emit no
 		// resize. Re-probe when sustained callbacks beat the previous rate.
 		// Never infer a lower refresh from a late gameplay frame.
@@ -1229,7 +1737,41 @@ function installFramePacing() {
 			fastIntervals = 0;
 			measureDisplay();
 		}
-		if (!rate) return runFrame(now);
+		// Submit the movie's compositor frame before a synchronous Godot
+		// shader link. The runner schedules its next refresh itself.
+		if (!window.smv2Presented && !movie.paused && !movie.ended) {
+			// When the film has headroom, wait for a decoded frame before
+			// queuing the next warm-up. Bound the wait for stalled or skipped video.
+			if (movie.requestVideoFrameCallback && (movie.duration-movie.currentTime>2 || now<protectUntil)) {
+				// A video callback may already be queued when the fallback wins.
+				// Let only one of them advance the engine loop.
+				let claimed=false;
+				const submit=()=>{
+					if(claimed)return;
+					claimed=true;
+					clearTimeout(deadline);
+					movie.cancelVideoFrameCallback(ticket);
+					setTimeout(()=>runFrame(now),0);
+				};
+				const ticket=movie.requestVideoFrameCallback(submit);
+				const deadline=setTimeout(submit,now<protectUntil?42:22);
+			} else setTimeout(()=>runFrame(now),0);
+			return;
+		}
+				// Reduce engine submissions only after the camera and player settle.
+		// Every browser refresh still checks input before deciding to wait.
+		const resting=window.smv2RestReady && !window.smv2Paused && (window.smv2AutoFPS||window.smv2Saver) &&
+			document.documentElement.dataset.gameScene==='game' && now-lastActivity>2500 &&
+			(window.smv2Saver?query.get('idle')!=='off':query.get('idle')==='on');
+		if(resting!==window.smv2Resting){
+			window.smv2Resting=resting;
+			last=null;phase=0;
+		}
+		if(resting && last!==null && now-last < 1000/(window.smv2Saver?12:20)-500/hz){
+			request(onRefresh);
+			return;
+		}
+		if (resting || !rate) return runFrame(now);
 		// Count refresh slots, not elapsed nominal milliseconds. Even a
 		// small 60.003 vs 60 Hz offset used to insert periodic 50 ms frames.
 		const slots = Math.max(1, Math.round(elapsed * hz / 1000));
@@ -1249,6 +1791,11 @@ function installFramePacing() {
 	window.requestAnimationFrame = function (callback) {
 		if (callback?.name === 'MainLoop_runner') {
 			runner = callback;
+			if (reserved !== null) {
+				const ticket = reserved;
+				reserved = null;
+				return ticket;
+			}
 			return request(onRefresh);
 		}
 		return request(callback);
@@ -1272,10 +1819,14 @@ function resizeGameCanvas() {
 	canvasDirty = false;
 	const scale = devicePixelRatio || 1;
 	const box = observedPixels || gameCanvas.getBoundingClientRect();
-	const width = observedPixels ? box.inlineSize : Math.round(box.width * scale);
-	const height = observedPixels ? box.blockSize : Math.round(box.height * scale);
+	let width = observedPixels ? box.inlineSize : Math.round(box.width * scale);
+	let height = observedPixels ? box.blockSize : Math.round(box.height * scale);
 	if (!width || !height) return;
-	if (gameCanvas.width !== width) gameCanvas.width = width;
+	if(window.smv2Saver&&!fixedWorld){
+        const fit=Math.min(1,Math.sqrt(960*540/(width*height)));
+        width=Math.max(1,Math.round(width*fit));height=Math.max(1,Math.round(height*fit));
+    }
+    if (gameCanvas.width !== width) gameCanvas.width = width;
 	if (gameCanvas.height !== height) gameCanvas.height = height;
 }
 function invalidateCanvas() {
@@ -1329,7 +1880,7 @@ html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-we
 #glass .touch-guide{padding:12px;line-height:1.6;color:#d5f7ff;text-transform:none;font-size:13px}
 #dev-notes #notes-close kbd{display:none}#dev-notes #notes-close{min-height:42px;min-width:42px}
 #notes-open{right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom))}
-#intro-actions{right:max(16px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top))}
+
 @media(orientation:portrait){#pad{--y:max(42px,env(safe-area-inset-bottom))}#glass{max-height:90vh}}
 `;
 document.head.append(css);
@@ -1469,15 +2020,14 @@ const notesButton = document.getElementById('notes-open');
 for (const el of document.querySelectorAll('[data-art]')) titleArt(el,el.dataset.art);
 function lockerNotes() {
 	const emblem = document.getElementById('loading-logo');
-	const start = emblem.getBoundingClientRect();
+	emblem.classList.remove('rotating');
 	notesButton.append(emblem);
 	notesButton.hidden = false;
-	const end = emblem.getBoundingClientRect();
 	if (readPreference('reduced')==='1' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
 		emblem.style.animation='none';
 		return;
 	}
-	emblem.animate([{transform:'translate('+(start.x-end.x)+'px,'+(start.y-end.y)+'px) rotate(-75deg)'},{transform:'none'}],{duration:420,easing:'ease-out'});
+	emblem.animate([{transform:'scale(.65) rotate(-15deg)'},{transform:'none'}],{duration:420,easing:'ease-out'});
 	notesButton.animate([{opacity:0},{opacity:1}],{duration:330});
 }
 const issue=notes.querySelector('article'),filmPreview=notes.querySelector('video'),toggleFilm=notes.querySelector('#film-toggle');
@@ -1589,7 +2139,7 @@ function updatePanel() {
 			if (control.names) input.setAttribute('aria-valuetext',label.textContent);
 		} else {
 			const title = inactive ? (key==='paper' ? 'Ink styles only' : 'Off') :
-				(key==='fps' && !v ? 'Auto · '+liveRate+' FPS' : values[v]);
+				(key==='fps' && !v ? 'AUTO [FPS]' : values[v]);
 			if (title === label.textContent) continue;
 			label.textContent = title;
 			label.setAttribute('aria-label',row.firstChild.textContent+' '+title);
@@ -1598,7 +2148,7 @@ function updatePanel() {
 				continue;
 			}
 			const variant = values === toggle ? 'toggle' : key;
-			if (key!=='style' && key!=='sky' && key!=='weather') titleArt(label, inactive ? (key==='paper'?key+'-disabled':'toggle-0') : key==='fps' && !v ? 'auto-'+liveRate : variant+'-'+v);
+			if (key!=='style' && key!=='sky' && key!=='weather' && !(key==='fps' && !v)) titleArt(label, inactive ? (key==='paper'?key+'-disabled':'toggle-0') : variant+'-'+v);
 		}
 	}
 	const target = preference==='auto' ? liveRate : window.smv2TargetFPS;
@@ -1757,7 +2307,7 @@ window.smv2BindSettings = (callback,animation,skies,cameras) => {
 	titleArt(add(page,'h3','Geometry'),'geometry');
 	setting('detail','Distant detail',0,['Automatic','Reduced','Low']);
 	titleArt(add(page,'h3','Light & shadow'),'lighting');
-	setting('reflection','Screen reflections',phone?0:1,toggle);
+	setting('reflection','Screen reflections',phone||window.smv2Saver?0:1,toggle);
 	setting('sky','Atmosphere',3,["Rosewater", "Honey haze", "Cloud sea", "Cel blue", "Molten orange", "Watercolor dusk", "Periwinkle moon", "Blackout", "Break in the rain", "Ring of fire", "Split comet", "Northern veil", "Acid daylight", "Red ink", "Voltage", "Silver nitrate"]);
 	setting('skyTempo','Day length',3,null,[0,4,1,'']);
 	controls.skyTempo.names=['Hold','8 min','4 min','2 min','1 min'];
@@ -1943,7 +2493,7 @@ async function download(url, receive, reset, gzipped=false) {
 	}
 }
 const approach = new Map();
-const packs39={"boot33-1efdf73d465fdbf29b35.pck": [6046954, "1efdf73d465fdbf29b35422ccb427054a9ac82a3b10c1546441d3501b80eb723"], "boot33-261167adc540a26c8b31.pck": [9060000, "261167adc540a26c8b31533e4f4bd46170420e63ce3adad6c282d4e87c04ed2d"], "boot33-3cb1d8020663f12fa2fe.pck": [8116178, "3cb1d8020663f12fa2fe73988a42eb2ee545d7e684a11aa864edc5e7c8c8eb03"], "street34-index.pck": [9994696, "f0b307f2339c25ce26bb058c299d567e9e0625f8e4981ca28793939d0c15c5ef"], "street34-index.phone.pck": [9994696, "f0b307f2339c25ce26bb058c299d567e9e0625f8e4981ca28793939d0c15c5ef"]};
+const packs39={"boot33-1efdf73d465fdbf29b35.pck": [6046954, "1efdf73d465fdbf29b35422ccb427054a9ac82a3b10c1546441d3501b80eb723"], "street34-index.pck": [9994696, "f0b307f2339c25ce26bb058c299d567e9e0625f8e4981ca28793939d0c15c5ef"], "street34-index.phone.pck": [9994696, "f0b307f2339c25ce26bb058c299d567e9e0625f8e4981ca28793939d0c15c5ef"], "boot33-7ecd00d0a1e3fcf73de8.pck": [3078551, "7ecd00d0a1e3fcf73de8c9c4f2067d145c35097c245f072607e70a6017c5cbb1"], "boot33-a20ecf44c227354fa0e6.pck": [1487079, "a20ecf44c227354fa0e6067b172a9b28fcd21e9d9ca29781c62d4af04b020c20"], "boot33-ab284e13ead89474d209.pck": [5571958, "ab284e13ead89474d20909fde052214ad0d53f8691d34c37a892b92c4444827f"], "boot33-5ff394a7dfb6edb8c2da.pck": [5430120, "5ff394a7dfb6edb8c2da05b781b307ac6d49a0099f48841341dc7a7fc7ef01fa"], "boot33-d9c1d5f09ea0020b3b35.pck": [11184983, "d9c1d5f09ea0020b3b35f3987a597748d177a32107b0a952445aae06eadff370"], "boot33-f80524e4c3910a5544d8.pck": [2961360, "f80524e4c3910a5544d8de11b42d097a96025f6926fc6dabbb5bada503933baa"], "boot33-c3c65eb252e13ac176e8.pck": [4152680, "c3c65eb252e13ac176e8a398be1ca5379fc199f2801481e8276cf1541219f9e1"], "boot33-4fe6eebef8b0a9ec6e34.pck": [3800032, "4fe6eebef8b0a9ec6e34659f6bc6e0676048771043ab418e7ee069c2908cd09e"], "boot33-8680fdb22df5602c3cfc.pck": [2637832, "8680fdb22df5602c3cfca160ac0bdc83c86479aa44226ace3c94352351bffbf8"], "boot33-2b359fb293539276f5f5.pck": [3336252, "2b359fb293539276f5f5170c34c83c81ea1c798ea22ac6a806aff28bcd51ed1f"], "suits211k/character-iron_spider.pck": [248480, "457310df61d6e027f18bddb41e8ae3ec7716e77932a03b234433b4330bfec3aa"], "suits211k/character-hybrid.pck": [12989620, "82edaccb09c847a1d56b988709747b9d826bf3b8767b151dd2fdfd4594e37e8e"], "suits211k/character-tasm1_alt.pck": [3373336, "539b3a833dcb2f74ade77aa1825beec99028c79879264ee577ed3a28d98d76fd"], "suits211k/character-tasm2_movie.pck": [4127552, "827cd8f6b9938fe7388942acc093e20845ddcabfebd5e41f6c82e3bb05eaaa3e"], "suits211k/character-tasm2_2014.pck": [32419420, "d0fae1377675caf70af679533186b79a47f26c0818d3980087b4117e692e3bd7"], "suits211k/character-symbiote_blend.pck": [809220, "f2b3c5bfd778d1f9dedd99e35da59a1523150b2415efe127e9950eccd01bdb0d"], "suits211k/character-miles_alt.pck": [1277976, "65602077b23e45461d7fec7f5d36443a548e3f92ef49743f2431ba8f49567ace"], "suits211k/character-punk_open.pck": [5087128, "19bf694ef29e72f69d5c4efa5b7e0e2b05bb5b7f1b4476ceeca8ff04d1b28330"], "suits211k/character-punk_mask.pck": [4719096, "a57fe6429a2514604d5337922800f5f99bfed4661702a3b9cf04e403a326572e"], "suits211k/character-sm2099.pck": [716756, "87a5a3d1bea9547cfb4732850b4b19a5d5875476fc97c8be3871c4c2dfab9990"], "suits211k/character-sm2099_atsv.pck": [2042048, "6f2dc0ff99bf32e911fe00aad2ff11cfaeb77d311d49ae3d73b1ba5f82e73f3b"], "suits211k/character-pavitr.pck": [1348244, "25740d29adc018a1c269436ac3226bd1b1ae3761a02fd42e93c415ec14d95ca2"], "suits211k/character-superior.pck": [1042296, "5a752c4452b115707759bbbd738ba906bf3e1e3feeb2b07403ac58c5c91c5d90"], "suits211k/character-edge_time.pck": [1484792, "50ed38d6fdaca618dd9d843ead6ac1a237a2b2ee5fb21f0b169c0f52efaf6bd5"], "suits211k/character-alliance3.pck": [2759448, "01582f043cae891349ae20688e55f5712ec3743ff26855592c3bd7201cb16650"], "suits211k/character-tasm2_black.pck": [4447968, "e3c7115a13836dd4e9f2cb622a74cf6e7743158de3fc13fae39f37773973e779"], "suits211k/character-ps4.pck": [2261136, "79fcf17a6410090837d133a48ff46e3110e9ce7875c1961547fbd3060b126fbc"], "suits211k2/character-ps4_alt.pck": [4075160, "cfb987b0c96f8c3166a01c23af7eed45a9ab9d8b151f5e444414723537b7d1d2"], "suits211k/character-ps2.pck": [176688, "27a484e8ee70be758d0783f86d6a627f8df1205c6057c08aced66740dc14b34d"], "suits211k/character-spider_scarlet.pck": [5868772, "e4860f486aaffb1ec766863f11f7c19143abb066b9fdf44cd9ec707e5da9ead2"], "suits211k/phone-character-iron_spider.pck": [248480, "df962ad72b5182049dc05e5ef5656457e96e3b7374ff83a07ac45c0dc52a3d39"], "suits211k/phone-character-hybrid.pck": [4254740, "8cdb938e655d50755583e0c5d76f8e2cd42a7d0d303d6723b52cd8d1c06154cb"], "suits211k/phone-character-tasm1_alt.pck": [1030776, "5c91d2e4ae919de070a535e51b68568c0b719b70ac8a7fb2bff59d5e1df78ad9"], "suits211k/phone-character-tasm2_movie.pck": [1354496, "42d7cad26df25d2371549fbf4c719f402d73859ce6524e83ef8a90ab57a6a66e"], "suits211k/phone-character-tasm2_2014.pck": [16289724, "7c5d98a4b1e1496cbf26a6f35de619522fb5da7bf47ee2af1ddce4b55eaf54a7"], "suits211k/phone-character-symbiote_blend.pck": [740612, "19c32d671d6c0c59c2eba4f9a582275a90d0841e1d69aa23bc8f728ded8ee953"], "suits211k/phone-character-miles_alt.pck": [543576, "eee00e77250f355fac6229722a05498a113896f786865dd4a35a07469c85341c"], "suits211k/phone-character-punk_open.pck": [2603576, "9445da2720ae261392089a75be62686e18fff459af5bd8714c57af86de247f01"], "suits211k/phone-character-punk_mask.pck": [3896504, "6e6fa6013400604e78c755927114f5e6e543d0dd28a2b4a12117426f8564309c"], "suits211k/phone-character-sm2099.pck": [716756, "76ffe348b91f6926bdbbfbafa977f3d554f3fc37f9900da22c07cac7112ba650"], "suits211k/phone-character-sm2099_atsv.pck": [1235392, "01dd9a415843c7c577aa747a1e61e3f16e8d9d960a8c38fe512df3dc6c23565c"], "suits211k/phone-character-pavitr.pck": [1348244, "15079e522a9b86a1103a08cf97c91b29a2a6ca4058ba6b301ebaf13b6dcdcae6"], "suits211k/phone-character-superior.pck": [1042296, "099e5f429a5a64acb6c5d72e216ad0701d1c722142a47ecae193bdbb32ad6369"], "suits211k/phone-character-edge_time.pck": [1484792, "b6ab526dc9df67803a832b25bbf31bfc915140e2942ad7daa2c2108a3d3fa934"], "suits211k/phone-character-alliance3.pck": [2759448, "55a070dbf2b2bdf19a782ddbdb1b9e467d8d8dcea56b42d837c71069f4c973be"], "suits211k/phone-character-tasm2_black.pck": [1436096, "c4a75aa0c5e983c4807ca04f012c4b54796e6f2aac4e4c85e93768dd6205d277"], "suits211k/phone-character-ps4.pck": [1134608, "256b10724110fa6541a9f6ff02b532706214b80a2cf42e1011a85ffc9306fdde"], "suits211k2/phone-character-ps4_alt.pck": [1494584, "a4c63778e80e514343b38751cc5af1a8d404431d38e81b9b55f1b2ead368b106"], "suits211k/phone-character-ps2.pck": [176688, "13ea26c304ce87fc46f6da945ca3785289fdfb7e095edeae95dadf0b84f4eca7"], "suits211k/phone-character-spider_scarlet.pck": [4014820, "b96c3bf4c4acdaa888b827271792a1e741248b1115d426db417650a4525d21c2"], "suits211l/character-nemesis_psp.pck": [153856, "f7c77503097a45664c55bf9a7c0cdb74b11b8b89d91449bcea616cffafb6685f"], "suits211l/character-chasm.pck": [4004208, "087105528de4e0312c18b7b1bd5dad00200ea5be8ce36cebb9311c2ebb418573"], "suits211l/character-night_monkey.pck": [2825248, "764f91d658f6c22280b88ffb72a71ab63f697668cfda3714abb5dbd9fd402b98"], "suits211l/character-spidey2000.pck": [200636, "e5c4e7a7a6ab7cf217deedf72a72b9f3b74af2297c761190fb16302947a6e829"], "suits211l/character-ps4.pck": [7481200, "4762c66f2d543d79b49b99d299846c070c9576b7491bf0f928e3f593df4c7e15"], "suits211l/character-mua09.pck": [687120, "a1e04920c4b1800162d68d899e06ab3f47741fcaca339e0f0a8f03f52294c1bc"], "suits211l/character-all_new_classic.pck": [4218536, "336c0651345e7b0c6a7ec6622b70d60ddb573ef316d7611e1cd028c644cc6187"], "suits211n/character-noir.pck": [5464688, "00da058ede82d9a4f7b0bf080df2f0dc88d2a639985f7acc6d5337ad7faca16d"], "suits211l/character-classic2099.pck": [1532352, "3e6669d065d83518bc442d81e738a4f7e6a734da49b518dd101ead0902fdb2b2"], "suits211l/character-rivals_miles.pck": [2645632, "49c7ebea2d0be600cc764f417ab56146b6cd855056a03459e45567f3ede23b93"], "suits211l/character-rivals_mcu.pck": [5641468, "f343f94089cc21a516e7205f018b837a904afbd82e5d3fef6ebeed88a3cf1e8e"], "suits211l/character-de_mist.pck": [2496568, "2143c773b952fb71778a72458a126131b468fbfa7115824018943a2e5da52305"], "suits211l/character-miles_jacket.pck": [6864448, "cd70bb8c52e939a9c25678f598608c7d213a5f4962ccd3a90a688b0516d4470d"], "suits211l/character-phantom_blue.pck": [3716608, "9e16d268885355c15f2f27d27f75deb37ece126f37d8e65190fde86d1e76cbf9"], "suits211l/character-ultimate_game.pck": [232512, "89e2ba1d933305f5c7e6185d3ac1b99e80ddf38182e717f7523f9e776d3620c2"], "suits211l/character-sm3_game.pck": [1480248, "38cbfe0343b1962bcb933cbcc4a3a68ddc21adb46abd48b26aba4e9bfad321a1"], "suits211l/phone-character-nemesis_psp.pck": [153856, "b6a65bc8be165e82ac4bbce8e17431a7e9996288a4aa893c05b10680b5b3aefa"], "suits211l/phone-character-chasm.pck": [2204016, "738b1bbaa65746707f8b3473faa754830445720ec6d083c082294f561549e380"], "suits211l/phone-character-night_monkey.pck": [1193248, "3424d45cb195eee516d439816cde644a51fe012e3d54fe8f170c878cbd8d3745"], "suits211l/phone-character-spidey2000.pck": [200636, "a0a7b2d93c81171730d36dea09841872bf7c8cdd0065a042132e9a42c37848f3"], "suits211l/phone-character-ps4.pck": [4360240, "1f88114fe3d6f3107d151139841979237bf00555e301346aec08d9b659e9f385"], "suits211l/phone-character-mua09.pck": [687120, "d988ade6dd91a13fc8cb233c01f44c80a7e9a71803d21e3e74414ef2e0f5a139"], "suits211l/phone-character-all_new_classic.pck": [2321192, "a23b849d82a54175aefd9ff674f5d9771a680c840294bc31da3f369518dfa36d"], "suits211n/phone-character-noir.pck": [3200496, "011a8b10e586de57569d357d00ae65296736b43da7a85f67640195ee1faa0b2d"], "suits211l/phone-character-classic2099.pck": [1532352, "7e7246139b7a97b3bdc9dcdb24021291fb00084029e3009413f42a9102ed4614"], "suits211l/phone-character-rivals_miles.pck": [1732000, "03d58751ba6967e9871952473cdcee6aec68340659a33b7d2bcd357fadccb1ca"], "suits211l/phone-character-rivals_mcu.pck": [2434556, "9fb6b10f1b1b9156b9f42c694747e4ddae863ece3000b10d4d51fc4a0d30f3cc"], "suits211l/phone-character-de_mist.pck": [2496568, "2b4d6409acb548100925e5a9be8b627e2bea8850f774db57ade0338280bafbd5"], "suits211l/phone-character-miles_jacket.pck": [6864448, "04e5ce6fb0e95708b9136c2d8d33dd23cbf0edbaec12b53c75d06da2a4324915"], "suits211l/phone-character-phantom_blue.pck": [2205088, "7327e8bc609b9ff605627952d1dafe3e90af4b99a33502062b28dd54fd43c498"], "suits211l/phone-character-ultimate_game.pck": [232512, "d2bdeeaf56adcdea7f7f5d1f36af6ed464c9c8bd01bee4e11463079b72321688"], "suits211l/phone-character-sm3_game.pck": [1480248, "52502dbc36f428129ffc6f9d0d3aad8ea213185aa19979085bfe7f0c9e1ea2b1"]};
 const compressedPacks=/*COMPRESSED_PACKS*/{};
 // Large packs can take longer than 18 seconds on broadband. Abort only
 // a silent connection, not an advancing response that would restart raw.
@@ -1998,7 +2548,7 @@ async function bootPack(name, total, report) {
 			let partial = 0;
 			const mobile = name.endsWith('.phone.pck');
 			const compressed = mobile ? !privateChunks : compressed33;
-			await download(!mobile && compressed ? parts33[index] : name+'.'+index+(compressed?'.bin':mobile?'.pck':'.part'), (value,offset) => {
+			await download(!mobile && compressed ? parts33[index] : name+'.'+index+(compressed?'.bin':mobile?'.pck':'.part')+'?rev=311b73597b8ee10a', (value,offset) => {
 				if (!value) {
 					if (offset !== length) throw Error('Incomplete city data');
 					return;
@@ -2046,11 +2596,124 @@ window.smv2FetchPack = function (part, path, finished) {
 	const skip = document.getElementById('intro-skip');
 	const label = document.getElementById('load-label');
 	const bar = document.getElementById('load-bar');
+	// Keep one media clock. Every rendition starts its fragments at the same
+// source keyframes. Request only the upcoming fragment, never a second movie.
+function openingStream(video, key, fallback) {
+ if (!key || !window.MediaSource || !MediaSource.isTypeSupported('video/mp4; codecs="avc1.640028"')) return null;
+ const source=new MediaSource(), url=URL.createObjectURL(source);
+ const control=new AbortController(), signal=control.signal;
+ const path='intro-stream/'+key;
+ const report=window.smv2FilmStream={segments:[],fallback:false};
+ function stop(){
+   control.abort();
+   URL.revokeObjectURL(url);
+ }
+ async function get(suffix,headers={}){
+   const timeout=setTimeout(()=>control.abort(),6000);
+   try{
+     const response=await fetch(assetURL(path+suffix),{headers,signal,priority:'high'});
+     if(!response.ok || (headers.Range && response.status!==206)){
+       await response.body?.cancel();
+       throw Error('Film fragment unavailable');
+     }
+     return await response.arrayBuffer();
+   }finally{clearTimeout(timeout)}
+ }
+ function append(buffer,data){
+   return new Promise((resolve,reject)=>{
+     function done(event){
+       buffer.removeEventListener('error',done);
+       buffer.removeEventListener('updateend',done);
+       if(event.type==='error')reject(Error('Invalid film fragment'));else resolve();
+     }
+     buffer.addEventListener('error',done);
+     buffer.addEventListener('updateend',done);
+     buffer.appendBuffer(data);
+   });
+ }
+ async function stream(){
+   const meta=JSON.parse(new TextDecoder().decode(await get('.json')));
+   const {times,offsets,level,delay}=meta;
+   const buffer=source.addSourceBuffer('video/mp4; codecs="avc1.6400'+level.toString(16)+'"');
+   source.duration=times.at(-1);
+   const init=[];
+   // Downlink is a coarse start hint only. Use the bytes and elapsed time
+   // of the actual film for every subsequent selection.
+   const mbps=navigator.connection?.downlink || Infinity;
+   let tier=navigator.connection?.saveData ? 3 : mbps<6 ? 2 : mbps<8 ? 1 : 0;
+   let active=-1, throughput=0, clean=0, drops=0, lastChange=0, missed=false;
+   for(let i=0;i<times.length-1;i++){
+     // Bound the lookahead so improved conditions can affect this opening.
+     // Keep full-quality fragments ahead of shader warmup when bandwidth
+     // allows. Stay responsive to tier changes on constrained connections.
+     const ahead=tier===0 && !missed && i>0 && throughput*1.5>offsets[0][i+2]-offsets[0][i+1] ? 5.5 : 3.1;
+     while(!signal.aborted && times[i]-video.currentTime>ahead)
+       await new Promise(resolve=>setTimeout(resolve,75));
+     if(signal.aborted)return;
+     const lead=times[i]-video.currentTime;
+     const seconds=times[i+1]-times[i];
+     const current=video.getVideoPlaybackQuality?.().droppedVideoFrames||0;
+     const bytes=n=>offsets[n][i+2]-offsets[n][i+1];
+     if(i){
+       const slow=bytes(tier)>throughput*Math.max(.45,seconds)*.92;
+       const starving=!video.paused && lead<1.35;
+       // A one-off shader upload cannot be undone by changing the last
+       // second of the movie. Require repeated decode pressure at safe lead.
+       const decoding=missed && current>drops;
+       missed=current>drops;
+       if((decoding || starving || (slow && lead<2.5 && !video.paused)) && times[i]-lastChange>=1){
+         tier=Math.min(3,tier+1);clean=0;
+       }else if(lead>2 && current===drops && tier && bytes(tier-1)<throughput*seconds*.80){
+         clean+=seconds;
+         if(clean>=1 && times[i]-lastChange>=1){tier--;clean=0}
+       }else clean=0;
+     }
+     drops=current;
+     const suffix='-'+tier+'.mp4';
+     const a=offsets[tier][i+1], b=offsets[tier][i+2];
+     const read=(lo,hi)=>get(suffix,{Range:'bytes='+lo+'-'+(hi-1)});
+     const start=performance.now();
+     const [data,header]=await Promise.all([read(i?a:0,b),i && !init[tier]?read(0,offsets[tier][1]):null]);
+     if(signal.aborted)return;
+     const rate=data.byteLength*1000/Math.max(1,performance.now()-start);
+     throughput=throughput?throughput*.35+rate*.65:rate;
+     if(active!==tier){
+       init[tier]??=header||data.slice(0,a);
+       // Keep rounded first PTS inside the append window at zero.
+       buffer.timestampOffset=.000002-(Array.isArray(delay)?delay[tier]:delay);
+       await append(buffer,init[tier]);
+       if(active!==-1)lastChange=times[i];
+       active=tier;
+     }
+     await append(buffer,i?data:data.slice(a));
+     report.segments.push({at:times[i],tier,lead,drops});
+   }
+   if(!signal.aborted && source.readyState==='open')source.endOfStream();
+ }
+ let stopped=false;
+ source.addEventListener('sourceopen',()=>stream().catch(error=>{
+   if(stopped)return;
+   report.fallback=true;
+   const pos=video.currentTime, resume=!video.paused;
+   stop();
+   video.addEventListener('loadedmetadata',()=>{
+     if(stopped)return;
+     if(pos)video.currentTime=pos;
+     if(resume)video.play().catch(()=>{});
+   },{once:true});
+   video.src=fallback;
+ }),{once:true});
+ video.src=url;
+ return ()=>{stopped=true;stop()};
+}
+
+	const openings={"intro-a026391/snow-full.mp4": "33f913b46b523c0626b1", "intro-a026391/fall-full.mp4": "d6e07d82d6617f58dfc2", "intro-a026391/rail-full.mp4": "80ca8f5a59c26a200190", "intro-a026391/storm-full.mp4": "a07fafacd1c2ad11eb1e", "intro-a026391/wardrobe/web_shadows/fall-full.mp4": "9f8a502f070ad2629b3e", "intro-a026391/wardrobe/tasm2/fall-full.mp4": "e70c23ef01dcc6ad0392", "intro-a026391/wardrobe/peter/fall-full.mp4": "d6e07d82d6617f58dfc2", "intro-a026391/wardrobe/final_swing/fall-full.mp4": "8420d3cd49a078f42efb", "intro-a026391/wardrobe/homemade/fall-full.mp4": "f902a56d85fdf3fd428e", "intro-a026391/wardrobe/ultimate_1610/fall-full.mp4": "753a77d09d16c570ad1e", "intro-a026391/wardrobe/gwen/fall-full.mp4": "afbc65d391c40b658089", "intro-a026391/wardrobe/symbiote_ps5/fall-full.mp4": "86dc000db777ba4821e1", "intro-a026391/wardrobe/black_gold/fall-full.mp4": "b84979014b6ca3f8d1ee", "intro-a026391/wardrobe/battle_pass/fall-full.mp4": "79d149164cbadbf3202b", "intro-a026391/wardrobe/masked/fall-full.mp4": "42718dde61031e34fecd", "intro-a026391/wardrobe/scarlet/fall-full.mp4": "08309a521396f9b736e1", "intro-a026391/wardrobe/miles/fall-full.mp4": "59a1afde9c40fbeb993d", "intro-a026391/wardrobe/ultimate_black/fall-full.mp4": "fb23473f64d198c219d0", "intro-a026391/wardrobe/spiderman/fall-full.mp4": "22d57a48ce7eb34d9d62", "intro-a026391/wardrobe/tasm1/fall-full.mp4": "fb7f7b57121520b76d2c", "intro-a026391/wardrobe/future_foundation/fall-full.mp4": "ed6d8060fe2f8355811e", "intro-a026391/wardrobe/black_suited/fall-full.mp4": "21c98f9c50b2a18560bd", "intro-a026391/wardrobe/zero/fall-full.mp4": "5dc7539d430bea6a6838", "intro-a026391/wardrobe/unmasked/fall-full.mp4": "ac6ba4b02b06c27c4a4e", "intro-a026391/wardrobe/street/fall-full.mp4": "023f9ad54801b60ea89a", "intro-a026391/wardrobe/symbiote_blend/fall-full.mp4": "1b3a4b23cb0e24f141c3", "intro-a026391/wardrobe/iron_spider/fall-full.mp4": "8a91d025bc2d2d4a0947", "intro-a026391/wardrobe/stark/fall-full.mp4": "36d936d20f7b418d1efb", "intro-a026391/wardrobe/gold_unmasked/fall-full.mp4": "1626d890dd0f4950d1d8", "intro-a026391/wardrobe/brand_new_day/fall-full.mp4": "a80f5d3b3588fdfab2e7", "intro-a026391/wardrobe/hybrid/fall-full.mp4": "8462829adcbb4ca24450"};
+	let stopOpening;
 	const originals = ['fall','storm','rail','snow'];
-	const wardrobe = {"gwen":["fall"],"peter":["fall"],"miles":["fall"],"street":["fall"],"stark":["fall"],"homemade":["fall"],"final_swing":["fall"],"brand_new_day":["fall"],"hybrid":["fall"],"masked":["fall"],"unmasked":["fall"],"black_gold":["fall"],"tasm2":["fall"],"spiderman":["fall"],"scarlet":["fall"],"ultimate_1610":["fall"],"web_shadows":["fall"],"black_suited":["fall"],"future_foundation":["fall"],"tasm1":["fall"],"symbiote_blend":["fall"],"symbiote_ps5":["fall"],"ultimate_black":["fall"],"iron_spider":["fall"],"gold_unmasked":["fall"],"battle_pass":["fall"],"zero":["fall"]};
+	const wardrobe = {"gwen": ["fall"], "peter": ["fall"], "miles": ["fall"], "street": ["fall"], "stark": ["fall"], "homemade": ["fall"], "final_swing": ["fall"], "brand_new_day": ["fall"], "hybrid": [], "masked": ["fall"], "unmasked": ["fall"], "black_gold": ["fall"], "tasm2": ["fall"], "spiderman": ["fall"], "scarlet": ["fall"], "ultimate_1610": ["fall"], "web_shadows": ["fall"], "black_suited": ["fall"], "future_foundation": ["fall"], "tasm1": ["fall"], "symbiote_blend": [], "symbiote_ps5": ["fall"], "tasm1_alt": [], "iron_spider": [], "gold_unmasked": ["fall"], "battle_pass": ["fall"], "superior": [], "tasm2_movie": [], "tasm2_2014": [], "miles_alt": [], "punk_open": [], "punk_mask": [], "sm2099": [], "sm2099_atsv": [], "pavitr": [], "edge_time": [], "alliance3": [], "tasm2_black": [], "ps4": [], "ps4_alt": [], "ps2": [], "spider_scarlet": [], "nemesis_psp": [], "chasm": [], "night_monkey": [], "spidey2000": [], "mua09": [], "all_new_classic": [], "noir": [], "classic2099": [], "rivals_miles": [], "rivals_mcu": [], "de_mist": [], "miles_jacket": [], "phantom_blue": [], "ultimate_game": [], "sm3_game": []};
 	const saved = readPreference('suit');
 	const known = name => Object.prototype.hasOwnProperty.call(wardrobe,name);
-	const suit = known(saved) ? saved : 'peter';
+	const suit = saved==='zero' ? 'superior' : known(saved) ? saved : 'peter';
 	root.dataset.suit = suit;
 	window.smv2RememberSuit = name => {
 		if (!known(name)) return;
@@ -2059,16 +2722,21 @@ window.smv2FetchPack = function (part, path, finished) {
 	};
 	// Freefall is one continuous personalized film. Other issues have their own openings.
 	const requested = query.get('intro');
-	const film = originals.includes(requested) ? requested : originals[Math.floor(Math.random() * originals.length)];
-	const personalized = known(suit) && film === 'fall';
+	// Auto-play uses native high-cadence sources. Explicit Fall still uses the personalized film.
+	const film = originals.includes(requested) ? requested : originals[1 + Math.floor(Math.random() * (originals.length-1))];
+	const personalized = wardrobe[suit].includes('fall') && film === 'fall';
 	const folder = personalized ? filmRoot+'wardrobe/'+suit+'/' : filmRoot;
 	root.dataset.intro = film;
 	const cast = {glitch:'iron_spider', ballistic:'battle_pass', stealth:'future_foundation'};
-	const firstSuit = phone && safe ? '' : cast[film] || (personalized ? suit : '');
+	const firstSuit = phone && safe ? '' : cast[film] || (film==='fall' ? suit : '');
 	const openingSuit = firstSuit || (film === 'snow' ? 'final_swing' : film === 'storm' ? 'tasm1' : film === 'rail' ? 'web_shadows' : '');
     root.dataset.filmSuit=openingSuit;
     root.dataset.gameScene = 'intro';
-	const filmURL = () => assetURL(folder + film + '-full.mp4');
+	const primedFilms = {"intro-a026391/snow-full.mp4": "intro-a026391/snow-5b48a513af73ea2c-hold.mp4", "intro-a026391/storm-full.mp4": "intro-a026391/storm-08be4185a65ea722-hold.mp4"};
+	const filmURL = () => {
+		const key=folder + film + '-full.mp4';
+		return assetURL((!phone && primedFilms[key]) || key);
+	};
 	// Freefall fades up from black. Showing the bright gallery thumbnail
 	// first makes the chrome flash twice while the browser starts decoding.
 	const frame = document.getElementById('intro-frame');
@@ -2100,12 +2768,20 @@ window.smv2FetchPack = function (part, path, finished) {
 	}
 	document.addEventListener('visibilitychange', filmVisibility);
 	let percent = 0;
-	const meter=document.createElement('span');
-	if(phone){
-	 meter.style.cssText='font:700 12px SignalWide;font-variant-numeric:tabular-nums;min-width:4ch';
-	 document.getElementById('loading-indicator').append(meter);
+	const meter=document.getElementById('load-number');
+	const arc=document.getElementById('load-arc');
+	function signalBurst(el){
+		if(readPreference('reduced')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+		el.classList.add('signal-burst');
+		el.addEventListener('animationend',()=>el.classList.remove('signal-burst'),{once:true});
 	}
+	if(readPreference('reduced')!=='1') document.getElementById('loading-logo').classList.add('rotating');
 	titleArt(skip,'skip');
+	const shortcut = document.createElement('kbd');
+	shortcut.textContent='ESC';
+	shortcut.setAttribute('aria-hidden','true');
+	skip.prepend(shortcut);
+	skip.setAttribute('aria-keyshortcuts','Escape Enter Space');
 	titleArt(play,'play');
 	titleArt(label,'loading');
 	const phases = {'Loading city':'loading','Preparing city':'building','Preparing character':'character','City ready':'ready'};
@@ -2115,23 +2791,55 @@ window.smv2FetchPack = function (part, path, finished) {
 		const next = Math.max(percent,Math.floor(100*fraction));
 		if (next === percent && text === phase) return;
 		percent = next;
-		if(phone) meter.textContent=next+'%';
+		arc.style.strokeDashoffset=100-next;
+		meter.textContent=next+'%';
 		if (text !== phase) {
 			phase = text;
 			label.textContent = text;
 			titleArt(label, phases[text]);
+			signalBurst(label);
 		}
 		bar.parentElement.setAttribute('aria-valuenow',next);
 		bar.style.transform = 'scaleX(' + next/100 + ')';
 	}
+	// A skip or slow connection can leave work after Play. Keep the actual
+	// locker in view while the 3D viewport is used for hidden shader samples.
+	let heldLocker
+	window.smv2HoldLocker=()=>{
+		if(heldLocker)return
+		const copy=document.createElement('canvas')
+		copy.width=gameCanvas.width;copy.height=gameCanvas.height
+		copy.getContext('2d',{alpha:false}).drawImage(gameCanvas,0,0)
+		heldLocker=document.createElement('div')
+		heldLocker.id='locker-hold'
+		heldLocker.setAttribute('role','status')
+		heldLocker.setAttribute('aria-label','Starting game')
+		heldLocker.append(copy)
+		document.body.append(heldLocker)
+		root.dataset.gameScene='preparing'
+		performance.mark('city-commit')
+	}
+	window.smv2ReleaseLocker=()=>{
+		if(!heldLocker)return
+		heldLocker.remove()
+		heldLocker=null
+		root.dataset.gameScene='departing'
+	}
 	function handoff() {
 		if (!ready || !finished || handingOff || window.smv2Failed) return;
 		handingOff = true;
-        dissolve?.cancel();
-        cameraMove?.cancel();
+		// Keep the film covering the last warm-up frame until Godot submits the menu.
+		try {
+			revealLive();
+			if(lockerDrawn) paintLocker();
+		} catch (e) { fail(e); }
+	}
+	function paintLocker() {
+		if (window.smv2Failed) return;
+		dissolve?.cancel();
+		cameraMove?.cancel();
 		try {
 			performance.mark("city38-locker-reveal");
-			window.smv2RevealLocker();
 			window.smv2Presented = true;
 			if(phone) try {sessionStorage.removeItem(bootKey)} catch {}
 			root.dataset.gameScene = 'locker';
@@ -2162,6 +2870,10 @@ window.smv2FetchPack = function (part, path, finished) {
 	function finish() {
 		if (finished) return;
 		finished = true;
+        stopOpening?.();
+        clearTimeout(dockTimer);
+        document.removeEventListener('visibilitychange',primeDock);
+        video.removeEventListener('timeupdate',primeDock);
 		document.removeEventListener('visibilitychange', filmVisibility);
 		suspendedFilm = null;
 		if (snowIdle) snowIdle.pause();
@@ -2221,7 +2933,26 @@ window.smv2FetchPack = function (part, path, finished) {
 		} catch (_) {}
 		fail(Error('Graphics context lost. Reload to restart the city.'));
 	});
-	addEventListener('smv2-ready', () => {
+	let departureReady=false;
+    addEventListener('smv2-departure-ready',()=>{
+        // expandHorizon76 starts a new worker batch in this same task.
+        // Expose Skip only once the engine has consumed those packets.
+        requestAnimationFrame(function checkStreet(){
+        if(finished || window.smv2Failed)return;
+        if(window.CityWindow && !window.CityWindow.done()){
+            requestAnimationFrame(checkStreet);
+            return;
+        }
+        performance.mark('skip-ready');
+        departureReady=true;
+        if(!finished && ready && !window.smv2Failed){
+            skip.disabled=false;
+            skip.hidden=false;
+            signalBurst(skip.querySelector('.lettering') || skip);
+        }
+        });
+    },{once:true});
+    addEventListener('smv2-ready', () => {
 		ready = true;
 		progress('City ready',1);
 		// Composited video may advance while shader setup blocks timer callbacks.
@@ -2232,17 +2963,45 @@ window.smv2FetchPack = function (part, path, finished) {
 		}
 		if (snowIdle) finish();
 		if (video.error || video.ended || !play.hidden || (!document.hidden && video.currentSrc && video.readyState>=2 && performance.now()-lastFrame>5000)) finish();
-		if (!finished) {
+		if (!finished && departureReady) {
 			skip.disabled = false;
 			skip.hidden = false;
+			signalBurst(skip.querySelector('.lettering') || skip);
 		}
 		handoff();
 	},{once:true});
     // Animate the scope-to-locker move on the compositor. Reconcile with
     // the media clock on actual playback changes, never on every decoded frame.
     // cubic-bezier(1/3,0,2/3,1) is the same smoothstep as the camera path.
-    let cameraMove, dissolve, stalled=false;
+    let cameraMove, dissolve, stalled=false, dockTimer, live=false;
+    let lockerDrawn=false;
+    addEventListener('smv2-locker-painted',()=>{
+      lockerDrawn=true;
+      if(handingOff) paintLocker();
+      else syncDock();
+    },{once:true});
+    function revealLive(prime=false){
+      clearTimeout(dockTimer);
+      if(prime && live)return;
+      root.dataset.dock='live';window.smv2RevealLocker(prime);
+      live=true;
+    }
+    // Wake the stationary scene before the first transparent film frame.
+    // Keep controls and the scene transition tied to actual film completion.
+    function primeDock(){
+      clearTimeout(dockTimer);
+      if(finished || !ready || live || video.paused || stalled || document.hidden || !Number.isFinite(video.duration))return;
+      const left=(video.duration-video.currentTime)*1000;
+      if(left>580){
+        dockTimer=setTimeout(primeDock,(left-570)/Math.max(.01,video.playbackRate));
+        return;
+      }
+      revealLive(true);
+    }
+    video.addEventListener('timeupdate',primeDock);
+    document.addEventListener('visibilitychange',primeDock);
     function syncDock(){
+      primeDock();
       if(finished || safe || !video.videoHeight || !Number.isFinite(video.duration))return;
       const aspect=video.videoWidth/video.videoHeight;
       const filmHeight=Math.min(innerHeight,innerWidth/aspect);
@@ -2258,7 +3017,7 @@ window.smv2FetchPack = function (part, path, finished) {
           {transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+zoom+')'}
         ],{...timing,delay:Math.max(0,video.duration*1000-1340),duration:1310});
       }
-      if(ready && !dissolve && !window.smv2Failed && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      if(lockerDrawn && !dissolve && !window.smv2Failed && !matchMedia('(prefers-reduced-motion: reduce)').matches){
         dissolve=intro.animate([{opacity:1},{opacity:0}],
           {...timing,delay:Math.max(0,video.duration*1000-320),duration:320});
       }
@@ -2308,10 +3067,15 @@ window.smv2FetchPack = function (part, path, finished) {
 	});
 	video.addEventListener('error',finish);
 	play.onclick = replay;
-	skip.onclick = () => { if (ready) finish(); };
+	skip.onclick = () => { if (ready && departureReady && !skip.disabled) finish(); };
 	addEventListener('keydown',event => {
 		if (handingOff || window.smv2Failed || !['Escape','Enter',' '].includes(event.key)) return;
-		if (event.target === play || !ready || event.repeat) return;
+		if (event.target === play) return;
+        if(!ready || !departureReady || event.repeat){
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
 		event.preventDefault();
 		event.stopImmediatePropagation();
 		finish();
@@ -2333,19 +3097,11 @@ window.smv2FetchPack = function (part, path, finished) {
 				video.classList.add('playing');
 				// Let the first frame reach the compositor and accumulate a
 				// short lead over the concurrent pack and WebAssembly requests.
-				const deadline = performance.now() + (phone ? 720 : 950);
 				let previous;
-				function bufferedStart(stamp) {
-					if (started || finished) return;
-					const ranges = video.buffered;
-					const period = stamp - previous;
-					previous = stamp;
-					if ((!ranges.length || ranges.end(0) < Math.min(video.duration,2.5)) &&
-							performance.now() < deadline) {
-						requestAnimationFrame(bufferedStart);
-						return;
-					}
-					// Starting at the beginning of a refresh can make the decoder
+                function bufferedStart(stamp) {
+                    if (started || finished) return;
+                    const period = stamp - previous;
+                    // Starting at the beginning of a refresh can make the decoder
 					// advance two source frames before presentation #2. Start the
 					// media clock in the latter half of the refresh instead. No
 					// changes to playbackRate, source timestamps or subsequent frames.
@@ -2363,7 +3119,10 @@ window.smv2FetchPack = function (part, path, finished) {
                 video.src=filmURL();
             }else{
                 video.preload='auto';
-                video.src=filmURL();
+                const streamKey=openings[folder+film+'-full.mp4'];
+                if(streamKey && query.get('stream')==='1')
+                  stopOpening=openingStream(video,streamKey,filmURL());
+                if(!stopOpening)video.src=filmURL();
             }
 		} else {
 			video.src = filmURL();
@@ -2394,7 +3153,7 @@ window.smv2FetchPack = function (part, path, finished) {
           })
         }
         performance.mark('film39-engine-transfer')
-        document.head.appendChild(loaderHint)
+        if(!loaderHint.isConnected)document.head.appendChild(loaderHint)
         // The film, WASM and five simultaneous pack transfers used to divide
         // a slow connection seven ways. Reserve the decoder's lead first.
         async function filmLead(fraction) {
@@ -2402,16 +3161,21 @@ window.smv2FetchPack = function (part, path, finished) {
           const deadline=performance.now()+6500;
           while (!finished && !video.error && !video.ended && performance.now()<deadline) {
             const ranges=video.buffered;
-            if (ranges.length && ranges.end(0)>=video.duration*fraction-.05) break;
+            const goal=stopOpening && !window.smv2FilmStream?.fallback ?
+              Math.min(video.duration-.05,video.currentTime+Math.min(2.85,1.5+fraction*1.5)) : video.duration*fraction-.05;
+            if (ranges.length && ranges.end(0)>=goal) break;
             await new Promise(done=>setTimeout(done,60));
           }
         }
         const filmStart=performance.now();
-        await filmLead(.22);
+        await filmLead(.32);
         // Keep high bitrate openings ahead of competing transfers.
         // On fast links use the buffered runway for overlapping engine transfer.
         // On slow links protect short 60 fps films before starting WASM.
-        if(video.duration && video.duration<16) await filmLead(.98);
+        // A fast link can begin WASM after the initial buffer instead of
+        // serializing the entire movie ahead of every startup request.
+        if(video.duration && video.duration<16 && performance.now()-filmStart>=400)
+          await filmLead(.98);
         const leadTime=performance.now()-filmStart;
         // A short high-bitrate film can saturate the link on its own.
         // Do not add an engine and a suit stream until it has headroom.
@@ -2422,12 +3186,15 @@ window.smv2FetchPack = function (part, path, finished) {
 		const mainPack = executable+'.pck';
 		let wasm = 0, city = 0;
 		const report = () => progress('Loading city',.02+.17*wasm+.70*city);
-		const mobileBytes = 18768930;
+		const mobileBytes = 9228108;
 		const compact = phone && mobileBytes && (typeof DecompressionStream==='function' || privateChunks);
 		const packRoot = 'packs-a026391/';
 
-		if (openingSuit && openingSuit !== 'peter' && !(phone && safe)) {
-			const part = packRoot+(compact?'phone-':'')+'character-'+openingSuit+'.pck';
+		window.peterPack=["boot33-7ecd00d0a1e3fcf73de8.pck", "boot33-a20ecf44c227354fa0e6.pck"][compact?1:0];
+		if(!openingSuit || openingSuit==='peter'){
+			approach.set(window.peterPack,earlyPack(window.peterPack).catch(()=>null));
+		} else if (!(phone && safe)) {
+			const part = (openingSuit==='noir'?'suits211n/':["nemesis_psp", "chasm", "night_monkey", "spidey2000", "ps4", "mua09", "all_new_classic", "noir", "classic2099", "rivals_miles", "rivals_mcu", "de_mist", "miles_jacket", "phantom_blue", "ultimate_game", "sm3_game"].includes(openingSuit)?'suits211l/':openingSuit==='ps4_alt'?'suits211k2/':["iron_spider", "hybrid", "tasm1_alt", "tasm2_movie", "tasm2_2014", "symbiote_blend", "miles_alt", "punk_open", "punk_mask", "sm2099", "sm2099_atsv", "pavitr", "superior", "edge_time", "alliance3", "tasm2_black", "ps4", "ps4_alt", "ps2", "spider_scarlet"].includes(openingSuit)?'suits211k/':packRoot)+(compact?'phone-':'')+'character-'+openingSuit+'.pck';
 			approach.set(part, download(part).catch(()=>null));
 		}
 		const actionFilm = !safe && (film === 'ballistic' || film === 'stealth');
@@ -2483,40 +3250,53 @@ window.smv2FetchPack = function (part, path, finished) {
 		const preload = packRequest.then(bytes=>engine.preloadFile(bytes,mainPack))
             .then(()=>performance.mark('city38-pack-ready'));
 		performance.mark("city38-await-runtime");
-		window.streetPack34=compact?'street34-index.phone.pck':'street34-index.pck';
-		const streetFiles={"street34-index.pck": "street-compressed.bin", "street34-index.phone.pck": "street-compressed.bin"};
-		const file34=window.streetPack34;
-		const plan39=compact?{"population": {"file": "boot33-261167adc540a26c8b31.pck"}, "contacts": {"file": "boot33-3cb1d8020663f12fa2fe.pck"}}:{"population": {"file": "boot33-261167adc540a26c8b31.pck"}, "contacts": {"file": "boot33-3cb1d8020663f12fa2fe.pck"}};
-        window.printPaper=/*PAPER_PACK*/null;
+		[window.streetPack34,window.streetDetail,window.terrainDetail]=["boot33-4fe6eebef8b0a9ec6e34.pck", "boot33-8680fdb22df5602c3cfc.pck", "boot33-2b359fb293539276f5f5.pck"];
+        const file34=window.streetPack34;
+		const plan39=compact?{"population": {"file": "boot33-c3c65eb252e13ac176e8.pck"}, "contacts": {"file": "boot33-5ff394a7dfb6edb8c2da.pck"}}:{"population": {"file": "boot33-c3c65eb252e13ac176e8.pck"}, "contacts": {"file": "boot33-5ff394a7dfb6edb8c2da.pck"}};
+        window.gameplayBank="boot33-ab284e13ead89474d209.pck";
+        window.fleetDetail="boot33-f80524e4c3910a5544d8.pck";
+        window.printPaper="boot33-d9c1d5f09ea0020b3b35.pck";
         window.contacts39=plan39.contacts.file;
         window.population39=plan39.population.file;
+        let streetRequested=false;
         window.beginStreetPack39=()=>{
-          if(approach.has(file34))return;
+          if(streetRequested)return;
+          streetRequested=true;
           performance.mark('locker39-request-street');
-          for(const {file} of Object.values(plan39)){
+          for(const {file} of [plan39.contacts]){
             approach.set(file,earlyPack(file).catch(()=>null))
           }
-          approach.set(file34,earlyPack(file34,streetFiles[file34]).catch(()=>null));
+          approach.set(file34,earlyPack(file34).catch(()=>null));
+          approach.get(window.contacts39).then(window.beginMotionBank);
         };
-        // Avoid serial tunnel round trips for street dependencies. On slow
-        // connections grant boot transfers priority until the movie is safe.
+        // Start the motion bank after the small contact index frees a
+        // connection, before optional surface textures can occupy the link.
+        window.beginMotionBank=()=>{
+          const file=window.gameplayBank;
+          if(!approach.has(file))approach.set(file,earlyPack(file).catch(()=>null));
+        };
         const filmBuffered=filmLead(.98);
-        if(!phone) filmBuffered.then(()=>{if(!window.smv2Failed)window.beginStreetPack39()});
-        // Start the tile worker once the compressed boot pack has arrived.
-        // It can decode the opening view while WASM compiles, without
-        // competing with a short film that is still buffering.
+        // Once the selected suit, video and boot files have arrived,
+        // use the connection during WASM startup. No tile parsing or uploads.
+        Promise.all([filmBuffered,preload,phone?runtime:null,...approach.values()])
+          .then(()=>window.beginStreetPack39()).catch(()=>{});
+        // Overlap the initial worker decode with engine startup once media is buffered.
         const openingView=Promise.all([bridgeReady,preload,Promise.race([runtime,filmBuffered])]).then(()=>{
           window.beginMidtown(film);
-          if(!phone)window.beginStreet34();
+          if(!phone)filmBuffered.then(()=>window.beginStreet34()).catch(()=>{});
+
         });
         await Promise.all([runtime,preload,openingView,Promise.resolve(backdrop).then(data=>data && engine.preloadFile(data,'/tmp/locker-set.jpg'))]);
 		if (window.smv2Failed) return;
-        if (!phone) window.beginStreetPack39();
+
 		progress('Preparing city',.91);
 		// The media pipeline was primed before engine.init. Do not wait for
 		// another pair of film frames after the engine and boot pack arrive.
-        await new Promise(requestAnimationFrame);
+        // Let Chrome commit the pending video frame before synchronous engine startup.
+        await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
 
+        // The opaque film covers the canvas. Keep its compositor surface
+        // allocated so the dissolve never waits on a visibility change.
         installFramePacing();
 		performance.mark("city38-engine-start");
         window.smv2Stop38=()=>{try{engine.requestQuit()}catch{}};
@@ -2528,6 +3308,839 @@ window.smv2FetchPack = function (part, path, finished) {
 
 		</script>
 		
-	</body>
+	<style>
+/* Keep the paused game behind its own blur layer, below the map and controls. */
+#tracker:not([hidden]) + #tracker-backdrop{
+ position:fixed;inset:0;z-index:2147483645;pointer-events:none;
+ background:rgba(2,9,25,.24);
+ -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+#tracker.leave + #tracker-backdrop{opacity:0;transition:opacity .18s .14s}
+@media(prefers-reduced-motion:reduce){#tracker.leave + #tracker-backdrop{transition:none}}
+#tracker{position:fixed;inset:max(6vh,env(safe-area-inset-top)) max(5vw,env(safe-area-inset-right)) max(6vh,env(safe-area-inset-bottom)) max(5vw,env(safe-area-inset-left));z-index:2147483646;overflow:hidden;background:color-mix(in srgb,var(--trk-base) 40%,transparent);--row:clamp(42px,6vh,58px);--rule:color-mix(in srgb,var(--trk-trim) 40%,transparent);color:white;touch-action:none;user-select:none;font:13px SignalWide,sans-serif;outline:none;text-transform:uppercase}
+#tracker [hidden],#tracker[hidden]{display:none!important}
+#tracker canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#tracker canvas:active{cursor:grabbing}
+#tracker>canvas{opacity:.92}
+#tracker header{position:absolute;inset:0 0 auto;display:flex;align-items:center;height:var(--row);background:linear-gradient(110deg,var(--trk-base),var(--trk-base));border-bottom:1px solid var(--trk-trim);text-shadow:0 1px 3px #020a22}
+#tracker output{position:absolute;left:50%;transform:translateX(-50%);max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 clamp(12px,1.8vh,17px) SignalWide,sans-serif;letter-spacing:.5px;pointer-events:none}
+#tracker output:before,#tracker .place:before{content:"";display:inline-block;width:18px;height:18px;margin-right:7px;vertical-align:middle;
+ /* TASM 2 t2mix.fbx, FrontLogo projected onto XZ and widened for small labels. */
+ background:var(--trk-mark);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 106 104'%3E%3Cpath d='M10 7 6 19 5 23 7 24 12 27 21 25 32 26 23 27 7 34 1 38 7 40 14 45 29 86 33 91 22 44 11 37 26 30 39 30 27 35 30 43 47 102 48 100 45 85 37 44 34 36 42 32 43 34 39 37 50 54 52 52 55 54 63 42 65 37 61 34 62 32 71 36 68 44 62 73 57 100 57 102 75 41 78 35 66 30 78 30 94 37 83 44 72 91 76 86 91 45 98 40 104 38 94 32 81 27 72 26 80 25 93 27 98 24 100 23 99 19 95 7 86 2 85 2 91 9 94 22 93 23 78 22 67 23 73 20 81 20 82 18 79 12 72 5 71 6 76 17 70 17 61 22 56 21 56 24 55 23 52 23 50 23 48 24 48 21 45 21 43 22 34 17 28 17 33 6 33 5 26 12 22 18 24 20 31 20 37 23 26 22 12 22 11 21 14 9 20 2 18 2 10 7Z'/%3E%3C/svg%3E") center/contain no-repeat}
+#tracker output:before{width:22px;height:22px;margin:1px 10px 2px 2px}
+#trk-player,#trk-pin{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;background:var(--trk-base);box-shadow:0 0 0 2px var(--trk-text),0 0 0 4px var(--trk-base),0 5px 14px #0008}
+#trk-player img{display:block;width:100%;height:100%;clip-path:circle(45.5%)}
+#trk-player:before,#trk-pin:before{content:"";position:absolute;inset:-8px;border:2px solid var(--trk-pin);border-radius:100%;clip-path:polygon(0 0,100% 0,100% 35%,0 65%,0 100%,100% 100%,100% 65%,0 35%);animation:trkSpin 5s linear infinite}
+#trk-pin{width:15px;height:15px;background:var(--trk-pin)}
+#tracker button{cursor:pointer;background:color-mix(in srgb,var(--trk-base) 93%,transparent);color:white;border:1px solid var(--trk-trim);min-height:36px;min-width:38px;padding:0 11px;text-transform:uppercase;letter-spacing:.5px;font:12px SignalWide,sans-serif;touch-action:none}
+#tracker button:is(:hover,:focus-visible,:active){color:var(--trk-text);border-color:var(--trk-pin);animation:trkFlash .24s}
+#tracker nav{display:flex;align-items:center;height:100%;margin-right:auto}
+#tracker header button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:0;height:100%;color:var(--trk-text);background:transparent;border:0;font-size:14px;padding:0 14px}
+#tracker nav button+button{border-left:1px dashed color-mix(in srgb,var(--trk-trim) 60%,transparent)}
+#tracker header button:is(:hover,:focus-visible,:active){background:linear-gradient(transparent 35%,color-mix(in srgb,var(--trk-trim) 20%,transparent));box-shadow:inset 0 -2px var(--trk-trim);color:white}
+#tracker header .exit{display:flex;width:auto;min-width:86px}
+@media(max-width:780px),(pointer:coarse){#tracker header kbd{display:none}#tracker header button{padding:0 9px}#tracker header .exit{min-width:44px}}
+@media(max-width:520px){#tracker output{left:85px;right:48px;max-width:none;transform:none;text-align:center;font-size:10px}#tracker output:before{display:none}}
+#tracker button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#tracker .place{position:absolute;border:0;min-height:26px;border-bottom:1px solid var(--trk-trim);font-size:10px;white-space:nowrap;clip-path:polygon(6px 0,100% 0,100% 75%,calc(100% - 6px) 100%,0 100%,0 6px)}
+#tracker .place{display:flex;align-items:center;padding:0 9px;height:29px;transform:translate(-50%,-50%)}
+#trk-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:var(--trk-trim);stroke-width:1.4;fill:var(--trk-base)}
+#tracker .place:hover{animation:none;color:var(--trk-text);border-color:var(--trk-pin)}
+#tracker .scale{position:absolute;bottom:4%;left:2%;border:solid white;border-width:0 1px 2px;text-align:center;text-shadow:0 1px 3px black;background:var(--trk-base);padding:6px 0;font-size:11px}
+#tracker .travel{position:absolute;left:50%;bottom:max(20px,4vh,env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;border:1px solid var(--trk-trim);background:linear-gradient(var(--trk-base),var(--trk-shade));box-shadow:inset 0 -2px var(--trk-trim);clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
+#tracker .travel{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 16px}
+#tracker .hold-hint{display:inline-flex;align-items:center;gap:6px;color:var(--trk-text);font-size:.91em}
+#tracker .hold-hint kbd{min-width:4em;height:2em}
+#tracker .hold-hint svg{width:2.55em;height:1em;stroke-width:2.4}
+#tracker .travel.holding{animation:none;background:var(--trk-base)}
+#tracker .holding:after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--trk-pin) 34%,transparent);transform-origin:left;animation:trkHold .85s linear forwards}
+#tracker .flash{animation:trkFlash .28s}
+#tracker.enter output.flash,#tracker.enter .exit,#tracker.enter nav button{animation:signal-cut .29s steps(2,end)}
+#tracker.enter #trk-player img{animation:signal-lock .38s}
+#tracker.leave output,#tracker.leave .exit,#tracker.leave nav button,#tracker.leave #trk-player img{animation:signal-cut .2s steps(2,end) reverse}
+#tracker>canvas.sync{animation:signal-cut .24s steps(2,end)}
+#tracker.leave{opacity:0;transition:opacity .12s .21s}
+#tracker.leave #trk-lines,#tracker.leave #trk-labels,#tracker.leave #trk-player{animation:signal-cut .28s steps(2,end) reverse}
+@keyframes trkHold{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes trkSpin{to{transform:rotate(360deg)}}
+@keyframes trkFlash{20%,65%{text-shadow:3px 0 #ff1955,-3px 0 cyan;translate:3px 0}40%{translate:-4px 0;opacity:.6}}
+@media(max-width:760px),(max-height:540px){#tracker output{max-width:54vw;overflow:hidden;text-overflow:ellipsis}#tracker .travel{font-size:10px}}
+@media(max-width:560px){#tracker .travel{bottom:12px}#tracker:has(.travel:not([hidden])) .scale{display:none}}
+@media(prefers-reduced-motion:reduce){#tracker,#tracker *,#tracker *:before{animation:none!important}}
+</style>
+<section id="tracker" role="dialog" aria-label="City tracker" aria-modal="true" tabindex="-1" hidden>
+<canvas></canvas><svg id="trk-lines" aria-hidden="true"></svg><div id="trk-labels"></div>
+<div id="trk-pin" hidden></div><div id="trk-player"></div>
+<header><nav aria-label="Map views">
+ <button data-cmd="city" title="Show whole city (C)" aria-label="Show whole city"><kbd>C</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+ <button data-cmd="home" title="Locate player (H)" aria-label="Locate player"><kbd>H</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.8" fill="#56fff2" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
+</nav><output aria-live="polite"></output><button class="exit" data-cmd="exit" title="Close (Esc)" aria-label="Close tracker"><kbd>Esc</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>
+<div class="scale"></div>
+<button class="travel" hidden><span>Fast Travel</span><span class="hold-hint">[ Hold <kbd aria-label="Space"><svg viewBox="0 0 24 10" aria-hidden="true"><path d="M2 2v6h20V2"/></svg></kbd> ]</span></button>
+</section>
+<div id="tracker-backdrop" aria-hidden="true"></div>
+<script>
+(()=>{
+'use strict'
+const root=document.querySelector('#tracker'), $=s=>root.querySelector(s), canvas=$('canvas'), logo=$('#trk-player'), title=$('output'), travel=$('.travel')
+// Match the equipped instrument without tinting the composited game, logo,
+// height picking buffer or scan pass. Each ramp runs from low to high.
+const palettes={"signal_gwen":{"ground":"141414 4b4b4b 888888","relief":"5d5d5d f5f5f5","walls":"949394 e3e2e3","roofs":"f1f0f1 e3e2e3 f5f5f5","ink":"fbfbfb","near":"ff6bb5 ffa9d4","bridge":"ff86c2","ui":"242424 5f5f5f eeeeee fbfbfb ff6bb5 ff86c2"},"signal_miles":{"ground":"0c0c0c 2b2b2d 4f4f52","relief":"363638 d5d5d7","walls":"555559 838389","roofs":"c0c0c3 838389 d5d5d7","ink":"efeff0","near":"ff5455 ff9c9c","bridge":"ff7374","ui":"151516 37373a b5b5b8 efeff0 ff5455 ff7374"},"signal_miles_alt":{"ground":"0b0b0c 292a2c 4a4c50","relief":"333437 d2d3d6","walls":"515256 7c7e85","roofs":"bcbdc1 7c7e85 d2d3d6","ink":"eeeeef","near":"ff3a3c ff8d8e","bridge":"ff5d5f","ui":"141415 343538 b0b2b6 eeeeef ff3a3c ff5d5f"},"signal_street":{"ground":"090f10 22363b 3e626b","relief":"2a4349 cbe0e5","walls":"436a74 67a3b3","roofs":"b1d0d8 67a3b3 cbe0e5","ink":"ebf3f5","near":"ff5052 ff9a9b","bridge":"ff7071","ui":"101a1d 2b444b a4c8d1 ebf3f5 ff5052 ff7071"},"signal_miles_jacket":{"ground":"090e0b 1f322a 395c4c","relief":"273f34 c9dcd3","walls":"3e6353 5f997f","roofs":"adcbbe 5f997f c9dcd3","ink":"eaf2ee","near":"ff2f2e ff8686","bridge":"ff5454","ui":"0f1814 284035 9fc2b2 eaf2ee ff2f2e ff5454"},"signal_punk_mask":{"ground":"040914 102249 1d3e85","relief":"142a5b b9cbf3","walls":"204390 3167dd","roofs":"96b1ee 3167dd b9cbf3","ink":"e4ebfb","near":"ff3c42 ff8e91","bridge":"ff5f64","ui":"081023 152b5d 83a4eb e4ebfb ff3c42 ff5f64"},"signal_punk_open":{"ground":"060a13 152444 26417c","relief":"1a2d54 becdee","walls":"2a4786 406dce","roofs":"9eb5e6 406dce becdee","ink":"e6ecf9","near":"ff323e ff888f","bridge":"ff5761","ui":"0a1121 1b2e57 8ca7e2 e6ecf9 ff323e ff5761"},"signal_peter":{"ground":"050510 14133b 24236c","relief":"19184a bdbce6","walls":"272675 3c3ab4","roofs":"9c9bd9 3c3ab4 bdbce6","ink":"e6e5f5","near":"ff2e51 ff869a","bridge":"ff5470","ui":"0a091d 19184c 8a89d2 e6e5f5 ff2e51 ff5470"},"signal_pavitr":{"ground":"130404 45100f 7e1c1c","relief":"561313 f0b8b8","walls":"881f1e d22f2e","roofs":"e89594 d22f2e f0b8b8","ink":"f9e4e4","near":"ffbb66 ffd8a6","bridge":"ffc782","ui":"220807 581413 e48282 f9e4e4 ffbb66 ffc782"},"signal_sm2099_atsv":{"ground":"040511 0e143f 192473","relief":"11194e b7bde9","walls":"1b277c 2a3cbf","roofs":"929cde 2a3cbf b7bde9","ink":"e3e6f7","near":"ff2e4f ff8699","bridge":"ff546f","ui":"070a1f 121950 7f8ad9 e3e6f7 ff2e4f ff546f"},"signal_noir":{"ground":"0d0d0e 2f3133 55585d","relief":"3a3c40 d8dadd","walls":"5c6065 8d939b","roofs":"c5c8cc 8d939b d8dadd","ink":"f0f1f2","near":"fdfeff fefeff","bridge":"fdfeff","ui":"171819 3b3e41 bbbec3 f0f1f2 fdfeff fdfeff"},"signal_homemade":{"ground":"090b0f 232835 3f4861","relief":"2b3142 ccd1df","walls":"444e69 6978a2","roofs":"b2bad0 6978a2 ccd1df","ink":"ecedf3","near":"ff4655 ff949c","bridge":"ff6774","ui":"11131a 2c3244 a5aec7 ecedf3 ff4655 ff6774"},"signal_stark":{"ground":"080c10 1c2b3b 344f6b","relief":"233649 c6d5e5","walls":"385574 5683b3","roofs":"a9c0d8 5683b3 c6d5e5","ink":"e9eff5","near":"ff3344 ff8993","bridge":"ff5866","ui":"0e151d 24374b 9ab5d1 e9eff5 ff3344 ff5866"},"signal_masked":{"ground":"0c0c0c 2e2c2c 534f50","relief":"393637 d7d5d6","walls":"5a5657 8a8486","roofs":"c3c0c1 8a8486 d7d5d6","ink":"f0efef","near":"ff5865 ff9ea6","bridge":"ff7681","ui":"161515 3a3738 b9b5b6 f0efef ff5865 ff7681"},"signal_unmasked":{"ground":"0c0c0c 2e2c2c 534f50","relief":"393637 d7d5d6","walls":"5a5657 8a8486","roofs":"c3c0c1 8a8486 d7d5d6","ink":"f0efef","near":"ff5765 ff9ea6","bridge":"ff7581","ui":"161515 3a3738 b9b5b6 f0efef ff5765 ff7581"},"signal_night_monkey":{"ground":"0d0d0d 313131 595959","relief":"3d3d3d dbdbdb","walls":"616061 959495","roofs":"c9c8c9 959495 dbdbdb","ink":"f1f1f1","near":"ffffff ffffff","bridge":"ffffff","ui":"181818 3f3e3f bfbfbf f1f1f1 ffffff ffffff"},"signal_iron_spider":{"ground":"0e0304 320b0d 5b1417","relief":"3e0e10 dcb4b6","walls":"631519 982127","roofs":"ca8e91 982127 dcb4b6","ink":"f2e2e3","near":"ffbe7e ffd9b4","bridge":"ffca95","ui":"180506 400e10 c17a7d f2e2e3 ffbe7e ffca95"},"signal_hybrid":{"ground":"130506 451115 7d1f27","relief":"55151b efbabe","walls":"87212a d03341","roofs":"e7979e d03341 efbabe","ink":"f9e4e6","near":"ffc983 ffe0b7","bridge":"ffd399","ui":"21080a 57151b e3858d f9e4e6 ffc983 ffd399"},"signal_black_gold":{"ground":"0e0d0d 323030 5b5756","relief":"3e3b3b dcdad9","walls":"625e5e 979190","roofs":"cac7c6 979190 dcdad9","ink":"f1f1f1","near":"ffd5a9 ffe7cd","bridge":"ffddb8","ui":"181717 3f3d3c c1bdbc f1f1f1 ffd5a9 ffddb8"},"signal_gold_unmasked":{"ground":"0e0d0d 32312f 5b5a56","relief":"3e3e3b dcdbd9","walls":"62625d 97968f","roofs":"cac9c6 97968f dcdbd9","ink":"f1f1f0","near":"ffe8ad fff2cf","bridge":"ffecbc","ui":"181817 3f3f3c c1c0bc f1f1f0 ffe8ad ffecbc"},"signal_final_swing":{"ground":"040b11 0e283e 194871","relief":"11314d b7d1e9","walls":"1b4e7b 2a78bd","roofs":"92badd 2a78bd b7d1e9","ink":"e3edf6","near":"ff2e3b ff868d","bridge":"ff545e","ui":"07131e 12324f 7faed7 e3edf6 ff2e3b ff545e"},"signal_brand_new_day":{"ground":"060b11 15283d 26486e","relief":"1a314b bed1e7","walls":"294e78 3f78b8","roofs":"9dbadb 3f78b8 bed1e7","ink":"e6edf6","near":"ff3c59 ff8e9f","bridge":"ff5f77","ui":"0a131d 1a324d 8caed4 e6edf6 ff3c59 ff5f77"},"signal_symbiote_ps5":{"ground":"0d0d0e 313132 595a5c","relief":"3d3e3f dbdbdc","walls":"616263 959699","roofs":"c9c9cb 959699 dbdbdc","ink":"f1f1f2","near":"feffff feffff","bridge":"feffff","ui":"181818 3f3f40 bfc0c2 f1f1f2 feffff feffff"},"signal_ps4":{"ground":"090b0e 212834 3c485f","relief":"293141 cad1de","walls":"414e67 64789f","roofs":"b0bace 64789f cad1de","ink":"ebedf3","near":"ff8980 ffbbb5","bridge":"ff9e97","ui":"101319 2a3243 a2aec5 ebedf3 ff8980 ff9e97"},"signal_ps4_alt":{"ground":"08090e 1c2332 333f5c","relief":"232b3f c5ccdc","walls":"374463 556999","roofs":"a8b2cb 556999 c5ccdc","ink":"e9ecf2","near":"ff6d66 ffaaa6","bridge":"ff8782","ui":"0e1118 242c40 99a5c2 e9ecf2 ff6d66 ff8782"},"future":{"ground":"080b12 1f2842 384979","relief":"273252 c8d2ed","walls":"3d4f83 5e7ac9","roofs":"adbbe3 5e7ac9 c8d2ed","ink":"eaeef8","near":"81deff b6ecff","bridge":"98e4ff","ui":"0f1420 273354 9eafdf eaeef8 81deff 98e4ff"},"shadows":{"ground":"060607 171718 29292c","relief":"1c1c1e c0c0c1","walls":"2d2d30 45454a","roofs":"a0a0a3 45454a c0c0c1","ink":"e7e7e7","near":"338cff 89bcff","bridge":"58a1ff","ui":"0b0b0c 1d1d1f 8f8f92 e7e7e7 338cff 58a1ff"},"fort":{"ground":"096385 faf7f2 d2e2eb","relief":"eaf1f5 668da5","walls":"6d95af a4c4d3","roofs":"bad3df 99bacd dba885","ink":"537a91","near":"047a99 08e1ef","bridge":"167caa","ui":"081831 176891 61ddff edfbff 8fe822 08e1ef"},"rivals": {"ground": "131723 252b3a 69748d", "relief": "464b58 feffff", "walls": "606b85 b2c0ea", "roofs": "dce5ff 8c97ba feffff", "ink": "feffff", "near": "b2c0ea feffff", "bridge": "c8e7ff", "ui": "111622 343e56 b2c0ea feffff c7dafa 9fdfff"}, "shattered": {"ground": "0d161d 1d2b35 405462", "relief": "354959 9cbacc", "walls": "334653 607982", "roofs": "829fac 4f7182 9cc5d6", "ink": "b7deec", "near": "5e8092 71b8d8", "bridge": "71b8d8", "ui": "0d161d 263c49 5e8092 c6ebff 71b8d8 93edff"}, "edge": {"ground": "0b0e16 181c25 434b5d", "relief": "252c38 909fcf", "walls": "232832 606b8a", "roofs": "7178a3 404857 a7c9ff", "ink": "deedff", "near": "68719d b6deff", "bridge": "94c4ff", "ui": "10131b 30394b 68719d e0ecff 95bcff b6deff"}, "alliance": {"ground": "141c27 2c3846 849bb6", "relief": "525a64 d3dfed", "walls": "4a5f6d 849bb6", "roofs": "cbd4de 8294a6 e8f1fa", "ink": "f0f8ff", "near": "4897f2 8bcfff", "bridge": "52a9f2", "ui": "16202c 4a5f6d aec2d6 eaf6ff 52a9f2 82d7ff"},
+ signal:{
+  ground:'090930 161457 554ab0', relief:'261f6b ccc2ff', walls:'4a36c2 a88cff',
+  roofs:'c4bdff 7a66de cfc4ff', ink:'ffffff', near:'ff85fa ffbdfa', bridge:'4ffafa',
+  ui:'061325 103757 64e1ff b4f6ff ffbb40 00ffee'
+ },
+ classic:{
+  ground:'100d19 311e24 784038', relief:'553237 f3b961', walls:'773731 cc7340',
+  roofs:'e7aa61 a65636 ffcc7d', ink:'ffebba', near:'f39a2a ffe875', bridge:'ffdc73',
+  ui:'211321 64322b eaa355 ffe1a2 ffc541 ffe260'
+ },
+ citywide:{
+  ground:'0a101d 19151c 4a4551', relief:'393742 e4d8c6', walls:'484956 99979b',
+  roofs:'c9c3bb 74727a e8dfcf', ink:'fff6e4', near:'e79a38 ffda6e', bridge:'e4bd54',
+  ui:'101727 343d51 b9c4d7 f8ece0 e6b452 ffd153'
+ },
+ ultimate:{
+  ground:'05151c 48b69a 60cbb0', relief:'58c8aa 0b242c', walls:'0b1a22 1e4650',
+  roofs:'102934 08171e 214753', ink:'83e7c2', near:'337cee 7bb8ff', bridge:'d9ffef',
+  ui:'06181f 194a46 72eac4 c6ffe6 a7ea4b 81adff'
+ },
+ split:{
+  ground:'0e1528 283550 526488', relief:'324268 a4bcdf', walls:'2f426a 637eab',
+  roofs:'819ac5 475d8c b0c9ea', ink:'ddeeff', near:'ef9e35 ffde79', bridge:'ffd36c',
+  ui:'0d1a33 2d4976 98b8ed e4f1ff f8be50 ffd064'
+ },
+ tablet:{
+  ground:'464b5e 8d888d b4abad', relief:'92898d dbd4cf', walls:'625b63 a4999d',
+  roofs:'c8c0bf 92868a ded6d1', ink:'fff8f0', near:'b52135 ff5443', bridge:'831d2c',
+  ui:'20191e 54272d f07c70 ffe2d9 ff7762 ef3b38'
+ }
+}
+let colors
+function applyPalette(style){
+ const name=Object.hasOwn(palettes,style)?style:'signal'
+ const p=palettes[name]
+ root.dataset.hud=name
+ const ui=p.ui.split(' ')
+ ;['base','shade','trim','text','mark','pin'].forEach((key,i)=>root.style.setProperty('--trk-'+key,'#'+ui[i]))
+ colors=new Float32Array([p.ground,p.relief,p.walls,p.roofs,p.ink,p.near,p.bridge].join(' ').split(' ')
+  .flatMap(hex=>[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255)))
+}
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), half=Math.PI/2
+// Coordinates inside the inset map. The minimap opener still uses the game viewport.
+let viewW,viewH,left,topEdge
+function measure(){
+ const rect=root.getBoundingClientRect()
+ viewW=rect.width;viewH=rect.height;left=rect.left;topEdge=rect.top
+}
+let player,places,names,bridges,spots,selected,cam,anim,frame,serial=0,closing=false,busy=false,hold,render,roads=[],entry,world,land
+// No continuous animation loop. Repaint on view/data changes and during camera moves.
+const open=()=>!root.hidden&&!closing
+const request=()=>{if(open()&&!frame)frame=requestAnimationFrame(draw)}
+const files=new Set()
+window.smv2TrackerNeeds=name=>!files.has(name)&&!(name==='height_entry.bin'&&files.has('height_world.bin'))
+async function inflate(bytes){
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
+ return new Uint8Array(await new Response(stream).arrayBuffer())
+}
+window.smv2TrackerData=async(name,text)=>{
+ files.add(name)
+ try{
+  const raw=atob(text),bytes=new Uint8Array(raw.length),view=new DataView(bytes.buffer)
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+  if(name==='decks.bin'){
+   for(let i=0;i<bytes.length;){
+    const count=view.getUint32(i,true);i+=4
+    if(count)roads.push(new Float32Array(bytes.buffer,i,count*3))
+    i+=count*12
+   }
+  }else if(name==='inland.bin')land=await inflate(bytes)
+  else if(name==='height_entry.bin')entry=await inflate(bytes)
+  else{
+   const out=new Uint8Array(4096*4096)
+   for(let i=0,j=0;i<bytes.length;){
+    const n=view.getUint32(i,true);i+=4
+    const block=await inflate(bytes.subarray(i,i+n));out.set(block,j)
+    j+=block.length;i+=n
+   }
+   if(open())world=out
+  }
+  request()
+ }catch(e){files.delete(name);console.warn('Tracker data',name,e)}
+}
+let queryTimer,lastQuery,retries=0,scanStart=0
+const pending=[]
+function updateView(immediate=false){
+ clearTimeout(queryTimer)
+ if(!open()||busy||anim)return
+ const {x,z,s,p}=cam
+ const radius=s>=6200?0:Math.min(2150,Math.ceil((s*.5*Math.hypot(viewW/viewH,1/Math.sin(p))+180)/200)*200)
+ if(lastQuery&&lastQuery.radius===radius&&(!radius||Math.hypot(lastQuery.x-x,lastQuery.z-z)<135))return
+ const send=()=>{
+  if(!world&&(s>1350||Math.hypot(x-player[0],z-player[1])>900)){
+   window.smv2TrackerAction('overview',x,z)
+  }
+  lastQuery={x,z,radius}
+  window.CityWindow?.tracker(x,z,++serial,radius,render?.keys()||[])
+ }
+ if(immediate)send()
+ else queryTimer=setTimeout(send,105)
+}
+window.smv2TrackerMesh=data=>{
+ if(!open()||data.id!==serial)return
+ if(data.error){
+  console.warn('Map detail unavailable',data.error)
+  if(retries++<2){lastQuery=null;updateView()}
+ }else if(data.done)retries=0
+ else{pending.push(...data.tiles);request()}
+}
+function renderer(){
+ const gl=canvas.getContext('webgl2',{alpha:false,antialias:true})
+ if(!gl)throw Error('WebGL 2 unavailable')
+ const vao=gl.createVertexArray()
+ gl.bindVertexArray(vao)
+ const program=gl.createProgram()
+ function shader(type,src){
+  const s=gl.createShader(type)
+  gl.shaderSource(s,'#version 300 es\nprecision highp float;precision highp int;\nuniform vec4 camera,axes;uniform vec2 rider;uniform int mode;uniform sampler2D heights;uniform float extent;\n'+src)
+  gl.compileShader(s)
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
+  gl.attachShader(program,s);gl.deleteShader(s)
+ }
+ shader(gl.VERTEX_SHADER,`
+ layout(location=0) in vec4 pos;
+ out vec3 p,edge;
+ void main(){
+   int i=gl_VertexID%3;
+   edge=vec3(0.);edge[i]=1.;
+   p=pos.xyz;
+   if(mode==4){
+     gl_Position=vec4(i==1?3.:-1.,i==2?3.:-1.,0.,1.);return;
+   }
+   if(mode==0){
+     vec2 corner=vec2(i==1?3.:-1.,i==2?3.:-1.);
+     vec2 d=corner*camera.zw*.5;d.y/=-axes.z;
+     p=vec3(camera.xy+vec2(dot(d,axes.xy),dot(d,vec2(-axes.y,axes.x))),0.).xzy;
+   }else if(mode==2)edge[int(pos.w)]=1.;
+   vec2 d=p.xz-camera.xy;
+   float depth=dot(d,axes.yx),y=p.y*.48;
+   // Near the horizontal limit, cut away foreground blocks to expose the street.
+   float nearClip=mix(max(12.,camera.w*.19),100000.,smoothstep(.16,.52,axes.z));
+   float clipDepth=mode==0?0.:(-depth*axes.w-y*axes.z+nearClip)*2./(100000.+nearClip)-1.;
+   gl_Position=vec4(2.*vec2(dot(d,vec2(axes.x,-axes.y)),y*axes.w-depth*axes.z)/camera.zw,clipDepth,1.);
+ }`)
+ shader(gl.FRAGMENT_SHADER,`
+ in vec3 p,edge;
+ out vec4 color;
+ uniform highp usampler2D shore;
+ uniform sampler2D snapshot;
+ uniform float elapsed;
+ uniform bool picking;
+ // Sea, streets, land, overview relief, walls, roofs, edges, player zone, bridges.
+ uniform vec3 ramp[14];
+ float hash(vec2 p) {
+	vec3 q = fract(p.xyx * vec3(.123, .153, .097));
+	q += dot(q, q.yzx + 31.32);
+	return fract((q.x + q.y) * q.z);
+}
+
+// Shared by the locker panels and the outgoing Ballistic masthead.
+// Sample in the caller so canvas TEXTURE never crosses a sampler boundary.
+struct ScanBand {
+	vec2 uv;
+	vec2 offset;
+	float strip;
+	float buzz;
+	float distance_to_front;
+	float row;
+};
+
+ScanBand scan_band(vec2 coord, vec2 pixel, float t, int panel_id) {
+	vec2 uv = coord;
+	vec2 px = coord / pixel;
+	float frame = floor(t * 34.);
+	float strip = hash(vec2(floor(px.y / 9.), frame));
+	float line = hash(vec2(floor(px.y*.5), frame));
+	float phase = panel_id == 0 ? uv.x : uv.y*.84+(1.-uv.x)*.16;
+	float front = smoothstep(.045, .79, t)*1.32-.09;
+	float d = front-phase;
+	float buzz = (1.-smoothstep(.22,.82,t)) + .58*exp(-abs(t-.855)*61.);
+	float noise = (strip-.5)*step(.61,strip)*85.+(line-.5)*6.;
+	uv.x += noise * buzz * pixel.x;
+	vec2 offset = vec2((2.+strip*9.)*buzz,0.)*pixel;
+	return ScanBand(uv,offset,strip,buzz,d,px.y);
+}
+
+vec4 scan_color(ScanBand band, float t, vec4 a, vec4 b, vec4 e, float neighbor) {
+	vec2 uv = band.uv;
+	float d = band.distance_to_front;
+	float buzz = band.buzz;
+	float strip = band.strip;
+	vec4 c;
+	float mask = max(a.a, max(b.a,e.a)*buzz);
+	float outline = abs(a.a-neighbor);
+	float scan = .5+.5*cos(band.row*1.46-33.*t);
+	float light = exp(-abs(d)*22.);
+	float ready = smoothstep(.02,.39,d)*smoothstep(.23,.91,t);
+	float transmission = smoothstep(-.09,.03,d+.09*(strip-.5));
+	float flicker = (1.-buzz*.23)*(1.-step(.91,strip)*buzz*.82);
+	vec3 ion = vec3(.08,.81,1.);
+	vec3 holo = ion * (.28+.49*scan+.63*a.g) * mask + outline*ion;
+	holo += vec3(.47,.04,.58)*e.a+ion*.5*b.a;
+	vec3 rgb = mix(holo,a.rgb,ready)+ion*light*mask;
+	float alpha = max(mask,outline);
+	c = vec4(rgb,alpha) * transmission * flicker;
+	// A fine pilot beam locates the components just ahead of the fill.
+	float edge = exp(-abs(d+.038)*165.);
+	float gate = smoothstep(.0,.14,t)*(1.-smoothstep(.62,.81,t));
+	float flare = (edge+.18*light)*gate*(.52+scan*.42);
+	flare *= smoothstep(.0,.13,uv.y)*(1.-smoothstep(.87,1.,uv.y));
+	flare *= smoothstep(.0,.09,uv.x)*(1.-smoothstep(.91,1.,uv.x));
+	c.rgb += vec3(.41,.94,1.)*flare;
+	c.a = max(c.a,flare);
+	return c;
+}
+
+ void main(){
+   if(mode==4){
+     vec2 pixel=1./vec2(textureSize(snapshot,0));
+     ScanBand band=scan_band(gl_FragCoord.xy*pixel,pixel,elapsed,1);
+     vec4 a=texture(snapshot,band.uv);
+     color=scan_color(band,elapsed,a,texture(snapshot,band.uv-band.offset),
+        texture(snapshot,band.uv+band.offset),1.);
+     return;
+   }
+   if(picking){
+     if(mode==2&&(distance(p.xz,camera.xy)>=2110.||camera.w>=6200.))discard;
+     float code=floor(clamp(p.y*64.,0.,65535.)+.5);
+     color=vec4(floor(code/256.),mod(code,256.),0.,255.)/255.;return;
+   }
+   float hot=1.-smoothstep(68.,116.,distance(p.xz,rider));
+   if(mode==0){
+     ivec2 cell=ivec2(floor(p.xz/8.))+4096;
+     // Each physical texel row contains two logical rows. Reject coordinates
+     // outside the logical map BEFORE packing, or adjacent rows alias as islands.
+     float land=0.;
+     if(all(greaterThanEqual(cell,ivec2(0)))&&all(lessThan(cell,ivec2(8192)))){
+       uint bits=texelFetch(shore,ivec2((cell.x>>3)+1024*(cell.y&1),cell.y>>1),0).r;
+       land=float((bits>>uint(cell.x&7))&1u);
+     }
+     float spacing=exp2(floor(log2(camera.w/36.)));
+     vec2 grid=abs(fract(p.xz/spacing-.5)-.5)/fwidth(p.xz/spacing);
+     float line=1.-smoothstep(0.,.72,min(grid.x,grid.y));
+     vec3 c=mix(ramp[0],mix(ramp[1],ramp[2],smoothstep(800.,18000.,camera.w)),land);
+     vec2 uv=extent==8192.?(p.xz+7680.)/extent:p.xz/65536.+.5;
+     if(land>.5&&all(greaterThanEqual(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
+       // The same filtered roof relief remains beneath every zoom level.
+       float lod=clamp(log2(camera.w/13500.),0.,3.);
+       float h=textureLod(heights,uv,lod).r;
+       float shade=textureLod(heights,uv-vec2(13.,19.)/extent,lod).r;
+       float density=textureLod(heights,uv,4.).r;
+       vec3 tint=mix(ramp[3],ramp[4],clamp(sqrt(h)*1.9+sqrt(density)*.6,0.,1.));
+       float wide=smoothstep(750.,5200.,camera.w);
+       if(extent==8192.)wide*=1.-smoothstep(1500.,4000.,camera.w);
+       c=mix(c,tint+clamp((h-shade)*1.6,-.16,.16),mix(.19,1.,wide));
+     }
+     color=vec4(c+line*.064+hot*ramp[11]*.1,1.);return;
+   }
+   if(mode==3){color=vec4(ramp[13],1.);return;}
+   vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+   float h=sqrt(clamp(p.y/50.,0.,1.));
+   vec3 c=mix(ramp[5],ramp[6],h)+.065*n.x+.035*n.z;
+   vec3 roof=mix(ramp[7],mix(ramp[8],ramp[9],h),smoothstep(600.,3200.,camera.w));
+   c=mix(c,roof,abs(n.y));
+   c=mix(c,mix(ramp[11],ramp[12],h)+.1*abs(n.y),hot);
+   vec3 e=edge/max(fwidth(edge),vec3(.00001));
+   float ink=1.-smoothstep(.0,.8,min(e.x,min(e.y,e.z)));
+   float detail=(1.-smoothstep(1200.,2110.,distance(p.xz,camera.xy)))*(1.-smoothstep(2000.,6200.,camera.w));
+   color=vec4(mix(c,ramp[10],ink*.86*(1.-smoothstep(650.,2900.,camera.w))),detail);
+ }`)
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ gl.useProgram(program)
+ const loc=k=>gl.getUniformLocation(program,k),mode=m=>gl.uniform1i(loc('mode'),m)
+ const textures=['shore','heights','snapshot'].map((name,i)=>{
+  gl.uniform1i(loc(name),i);return gl.createTexture()
+ })
+ gl.activeTexture(gl.TEXTURE2)
+ gl.bindTexture(gl.TEXTURE_2D,textures[2])
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+ function upload(i,w,h,data){
+  gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,textures[i])
+  gl.texImage2D(gl.TEXTURE_2D,0,i?gl.R8:gl.R8UI,w,h,0,i?gl.RED:gl.RED_INTEGER,gl.UNSIGNED_BYTE,data)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,i===1?gl.LINEAR_MIPMAP_LINEAR:gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,i?gl.LINEAR:gl.NEAREST)
+  for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE)
+  if(i===1)gl.generateMipmap(gl.TEXTURE_2D)
+ }
+ let oldLand=null,oldHeight=null,paths=[],bytes=0
+ const tiles=new Map()
+ function distance({bounds:[l,t,r,b]}){
+  return Math.hypot(Math.max(l-cam.x,cam.x-r,0),Math.max(t-cam.z,cam.z-b,0))
+ }
+ function buffer(v){
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW)
+  return b
+ }
+ const ramp=loc('ramp[0]')
+ let applied
+ function drawMap(px=0,py=0,pick=false){
+  if(applied!==colors){gl.uniform3fv(ramp,colors);applied=colors}
+  if(oldLand!==land){upload(0,2048,4096,land||null);oldLand=land}
+  if(oldHeight!==(world||entry)){
+   oldHeight=world||entry
+   const n=world?4096:512
+   upload(1,n,n,oldHeight||null);gl.uniform1f(loc('extent'),16*n)
+  }
+  // Limit uploads per frame. Keep adjacent tiles during a pan, with a hard memory cap.
+  for(let i=0;!pick&&i<2&&pending.length;i++){
+   const {key,bounds,v}=pending.shift()
+   if(tiles.has(key))continue
+   tiles.set(key,{bounds,buf:buffer(v),size:v.byteLength,count:v.length/4})
+   bytes+=v.byteLength
+   while(bytes>(window.smv2Phone?40:88)*1048576){
+    let far=-1,drop
+    for(const [k,t] of tiles)if(distance(t)>far){far=distance(t);drop=k}
+    const t=tiles.get(drop)
+    gl.deleteBuffer(t.buf);bytes-=t.size;tiles.delete(drop)
+   }
+  }
+  if(pending.length)request()
+  if(paths.length!==roads.length)paths=roads.map(buffer)
+  gl.viewport(-px,-py,canvas.width,canvas.height)
+  gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
+  gl.uniform4f(loc('camera'),cam.x,cam.z,cam.s*viewW/viewH,cam.s)
+  gl.uniform4f(loc('axes'),Math.cos(cam.a),Math.sin(cam.a),Math.sin(cam.p),Math.cos(cam.p))
+  gl.uniform2f(loc('rider'),...player)
+  gl.disableVertexAttribArray(0)
+  gl.disable(gl.DEPTH_TEST)
+  mode(0);gl.drawArrays(gl.TRIANGLES,0,3)
+  gl.enable(gl.DEPTH_TEST)
+  gl.enableVertexAttribArray(0)
+  if(cam.s<6200){
+   mode(2)
+   const radius=Math.min(2150,cam.s*.5*Math.hypot(viewW/viewH,1/Math.sin(cam.p))+300/Math.tan(cam.p))
+   if(!pick)gl.enable(gl.BLEND)
+   gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+   for(const tile of tiles.values()){
+    if(distance(tile)>radius)continue
+    gl.bindBuffer(gl.ARRAY_BUFFER,tile.buf);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0)
+    gl.drawArrays(gl.TRIANGLES,0,tile.count)
+   }
+   gl.disable(gl.BLEND)
+  }
+  mode(3)
+  paths.forEach((b,i)=>{
+   gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0)
+   gl.drawArrays(gl.LINE_STRIP,0,roads[i].length/3)
+  })
+ }
+ // Run the locker shader only during transitions. Replay a single captured
+ // frame on exit, so the geometry does not need to be drawn each frame.
+ drawMap.scan=(t,capture)=>{
+  gl.activeTexture(gl.TEXTURE2)
+  if(capture)gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,canvas.width,canvas.height,0)
+  gl.disableVertexAttribArray(0);gl.disable(gl.DEPTH_TEST)
+  mode(4);gl.uniform1f(loc('elapsed'),t);gl.drawArrays(gl.TRIANGLES,0,3)
+ }
+ // Resolve visible roof height only on a tap. The single-sample target avoids
+ // mixing packed heights at antialiased edges and leaves the visible map intact.
+ const pixelTarget=gl.createFramebuffer(),attachments=[]
+ gl.bindFramebuffer(gl.FRAMEBUFFER,pixelTarget)
+ for(const [point,format] of [[gl.COLOR_ATTACHMENT0,gl.RGBA8],[gl.DEPTH_ATTACHMENT,gl.DEPTH_COMPONENT24]]){
+  const b=gl.createRenderbuffer();attachments.push(b)
+  gl.bindRenderbuffer(gl.RENDERBUFFER,b)
+  gl.renderbufferStorage(gl.RENDERBUFFER,format,1,1)
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,point,gl.RENDERBUFFER,b)
+ }
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ drawMap.pick=(x,y)=>{
+  const pixel=new Uint8Array(4)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,pixelTarget)
+  gl.disable(gl.DITHER);gl.uniform1i(loc('picking'),1)
+  try{
+   drawMap(Math.floor(x*canvas.width/viewW),canvas.height-1-Math.floor(y*canvas.height/viewH),true)
+   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+   return (pixel[0]*256+pixel[1])/64
+  }finally{
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height)
+   gl.enable(gl.DITHER);gl.uniform1i(loc('picking'),0)
+  }
+ }
+ drawMap.keys=()=>[...tiles.keys()]
+ drawMap.dispose=()=>{
+  gl.bindBuffer(gl.ARRAY_BUFFER,null)
+  gl.bindVertexArray(null);gl.deleteVertexArray(vao)
+  gl.useProgram(null)
+  gl.deleteFramebuffer(pixelTarget);attachments.forEach(b=>gl.deleteRenderbuffer(b))
+  gl.deleteProgram(program)
+  textures.forEach(t=>gl.deleteTexture(t))
+  tiles.forEach(t=>gl.deleteBuffer(t.buf))
+  paths.forEach(b=>gl.deleteBuffer(b))
+ }
+ return drawMap
+}
+function project(x,z,y=0){
+ const c=Math.cos(cam.a),s=Math.sin(cam.a),k=viewH/cam.s
+ x-=cam.x;z-=cam.z
+ return [viewW/2+(x*c-z*s)*k,viewH/2+((x*s+z*c)*Math.sin(cam.p)-y*.48*Math.cos(cam.p))*k]
+}
+function ground(x,y,h=0){
+ const c=Math.cos(cam.a),s=Math.sin(cam.a),k=cam.s/viewH
+ x=(x-viewW/2)*k;y=((y-viewH/2)*k+h*.48*Math.cos(cam.p))/Math.sin(cam.p)
+ return [cam.x+x*c+y*s,cam.z-x*s+y*c]
+}
+function move(el,x,y){
+ el.style.left=x+'px';el.style.top=y+'px'
+}
+function flash(el){
+ el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')
+}
+function tag(text){
+ if(title.textContent!==text){title.textContent=text;flash(title)}
+}
+function nearest(x,z){
+ let best=Infinity,id=0
+ places.forEach(([a,b],i)=>{const d=(a-x)**2+(b-z)**2;if(d<best){best=d;id=i}})
+ return id
+}
+let hover=null
+function updateTitle(){
+ if(busy)return
+ const focus=places[nearest(...(hover||[cam.x,cam.z]))]
+ tag(cam.s>23000?'New York City':focus[4]&&cam.s<1100?focus[4]:focus[3])
+}
+// Keep screen-space labels tied to their projected ground coordinates.
+// Only boroughs get offset callouts. Street labels yield to nearby controls.
+const metrics=document.createElement('canvas').getContext('2d')
+const widths=new Map()
+document.fonts.ready.then(()=>{widths.clear();request()})
+function labelWidth(name){
+ if(!widths.has(name)){
+  metrics.font='10px SignalWide,sans-serif'
+  widths.set(name,Math.ceil(metrics.measureText(name.toUpperCase()).width+name.length*.5+46))
+ }
+ return widths.get(name)
+}
+const leaders=$('#trk-lines'),layer=$('#trk-labels')
+function leader(i,x,y,u,v){
+ let g=leaders.children[i]
+ if(!g){
+  g=document.createElementNS(leaders.namespaceURI,'g')
+  g.innerHTML='<line/><circle r="3"/>'
+  leaders.append(g)
+ }
+ g.style.display=''
+ const [line,dot]=g.children
+ line.setAttribute('x1',x);line.setAttribute('y1',y)
+ line.setAttribute('x2',u);line.setAttribute('y2',v)
+ dot.setAttribute('cx',x);dot.setAttribute('cy',y)
+}
+function labels(){
+ const [px,py]=project(...player,player.y)
+ move(logo,px,py)
+ updateTitle()
+ const occupied=[[px,py,31,31]],seen=new Set([title.textContent])
+ if(selected!=null){
+  const pt=project(...selected);move($('#trk-pin'),...pt);occupied.push([...pt,14,14])
+ }
+ $('#trk-pin').hidden=selected==null
+ let n=0,lines=0
+ const top=clamp(innerHeight*.06,42,58)+20
+ const bottom=viewH-(selected?87:21)
+ for(const [x,z,name,min,max] of spots){
+  if(cam.s<min||cam.s>=max||seen.has(name))continue
+  const [u,v]=project(x,z)
+  if(u<0||v<top-20||u>viewW||v>viewH)continue
+  const w=labelWidth(name)/2
+  const room=(a,b)=>a>=w+6&&a<=viewW-w-6&&b>=top&&b<=bottom&&
+   !(a-w<190&&b>viewH-76)&&
+   !occupied.some(([cx,cy,rx,ry])=>Math.abs(a-cx)<rx+w+5&&Math.abs(b-cy)<ry+20)
+  let a=u,b=v
+  if(!room(a,b)){
+   if(min!==11000)continue
+   // Search locally around the anchor, in screen pixels regardless of zoom.
+   const side=u<viewW/2?-1:1,dir=v<py?-1:1
+   const candidates=[[0,dir*54],[0,-dir*54],[side*(w+36),0],[-side*(w+36),0]]
+   for(const dx of [side,-side])for(const dy of [dir,-dir])candidates.push([dx*(w+14),dy*52])
+   const offset=candidates.find(([dx,dy])=>room(u+dx,v+dy))
+   if(!offset)continue
+   a+=offset[0];b+=offset[1]
+   const gap=Math.hypot(px-u,py-v)
+   const start=gap<30?Math.min(1,(30-gap)/Math.hypot(...offset)):0
+   leader(lines++,u+offset[0]*start,v+offset[1]*start,a,b)
+  }
+  occupied.push([a,b,w,15]);seen.add(name)
+  let el=layer.children[n++]
+  if(!el){
+   el=document.createElement('button');el.className='place'
+   layer.append(el)
+  }
+  el.hidden=false;el.onclick=()=>select([x,z,0],true)
+  if(el.textContent!==name)el.textContent=name
+  move(el,a,b)
+  if(n===12)break
+ }
+ for(;n<layer.children.length;n++)layer.children[n].hidden=true
+ for(;lines<leaders.children.length;lines++)leaders.children[lines].style.display='none'
+ const distance=90*cam.s/viewH
+ const decade=10**Math.floor(Math.log10(distance))
+ const meters=decade*(distance/decade<1.5?1:distance/decade<3.5?2:distance/decade<7.5?5:10)
+ $('.scale').style.width=meters*viewH/cam.s+'px'
+ $('.scale').textContent=meters>=1000?(meters/1000)+' km':meters+' m'
+}
+function draw(now){
+ frame=0
+ if(!open())return
+ if(anim){
+  const f=clamp((now-anim.time)/anim.duration,0,1),t=f*f*(3-2*f)
+  for(const k in cam){
+   const a=anim.from[k],b=anim.to[k]
+   cam[k]=k==='s'?a*(b/a)**t:a+(b-a)*t
+  }
+  if(f===1)anim=null
+  else request()
+ }
+ const w=Math.round(viewW*devicePixelRatio),h=Math.round(viewH*devicePixelRatio)
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ try{
+  render??=renderer()
+  render();labels();updateView()
+  if(scanStart&&now-scanStart<460){
+   render.scan(Math.max(0,now-scanStart)/460,true)
+   request()
+  }
+ }
+ catch(e){console.error(e);scanStart=0;close()}
+}
+function fly(to,duration=400){
+ hover=null
+ if(Math.hypot((to.x??cam.x)-cam.x,(to.z??cam.z)-cam.z)>600||to.p!==undefined){
+  canvas.classList.remove('sync');void canvas.offsetWidth;canvas.classList.add('sync')
+ }
+ anim={from:{...cam},to:{...cam,...to},time:performance.now(),duration:matchMedia('(prefers-reduced-motion:reduce)').matches?1:duration}
+ request()
+}
+function home(){return {x:player[0],z:player[1],s:Math.max(395,player.y*.95),p:.91,a:.13}}
+function select(point,navigate=false){
+ if(busy)return
+ cancel();selected=point;travel.hidden=point==null
+ request()
+ if(!point)return
+ const [x,z]=point
+ hover=point
+ travel.firstElementChild.textContent='Fast Travel'
+ travel.lastElementChild.hidden=false
+ flash(travel)
+ if(!navigate)return
+ const remote=Math.hypot(x-player[0],z-player[1])>850
+ // Keep district context when selecting a distant hotspot from the city view.
+ fly({x,z,s:Math.min(remote?1800:800,cam.s),p:cam.s>11000 ? .94 : cam.p},cam.s>11000?650:400)
+}
+function command(key){
+ if(key==='exit')return close()
+ if(busy)return
+ switch(key){
+  case 'home':select(null);fly(home());break
+  case 'city':select(null);fly({x:5000,z:-1400,p:half,a:0,s:Math.min(65536,Math.max(49000,44000*viewH/viewW))},700);break
+  case 'top':fly({p:cam.p>1.55 ? .91 : half});break
+  case 'street':fly({p:.105,s:95});break
+  case 'north':fly({a:Math.round(cam.a/(Math.PI*2))*Math.PI*2});break
+  case 'rotate':fly({a:cam.a+Math.PI/4});break
+  case 'in':case 'out':fly({s:clamp(cam.s*(key==='in' ? .55 : 1.82),35,65536)},230)
+ }
+}
+function holdStart(){
+ if(busy||selected==null||hold)return
+ travel.classList.add('holding')
+ hold=setTimeout(()=>{
+  cancel();busy=true;travel.lastElementChild.hidden=true;travel.firstElementChild.textContent='Linking destination…'
+  window.smv2TrackerAction('travel',selected[0],selected[1])
+ },850)
+}
+function cancel(){clearTimeout(hold);hold=null;travel.classList.remove('holding')}
+window.smv2TrackerArrived=ok=>{
+ busy=false
+ if(ok)close()
+ else{travel.firstElementChild.textContent='Retry travel';travel.lastElementChild.hidden=false;flash(travel)}
+}
+const pointers=new Map()
+function touch(){
+ const pts=[...pointers.values()],n=pts.length
+ const x=pts.reduce((a,p)=>a+p.x/n,0),y=pts.reduce((a,p)=>a+p.y/n,0)
+ const dx=n>1?pts[1].x-pts[0].x:1,dy=n>1?pts[1].y-pts[0].y:0
+ return {x,y,n,d:Math.max(1,Math.hypot(dx,dy)),a:Math.atan2(dy,dx)}
+}
+// Invert the ground projection before and after the transform so the
+// point beneath the gesture stays beneath the fingers while orbiting.
+function gesture(x,y,u,v,scale=1,twist=0,tilt=0){
+ if(busy)return
+ anim=null;hover=null
+ const [a,b]=ground(x,y)
+ cam.a+=twist;cam.p=clamp(cam.p+tilt,.075,half);cam.s=clamp(cam.s*scale,35,65536)
+ const [c,d]=ground(u,v)
+ cam.x=clamp(cam.x+a-c,-32768,32768);cam.z=clamp(cam.z+b-d,-32768,32768)
+ request()
+}
+// Safari exposes trackpad rotation independently of pointer events.
+let previousRotation=0,previousScale=1
+canvas.addEventListener('gesturestart',e=>{e.preventDefault();previousRotation=0;previousScale=1})
+canvas.addEventListener('gesturechange',e=>{
+ e.preventDefault()
+ gesture(e.clientX-left,e.clientY-topEdge,e.clientX-left,e.clientY-topEdge,previousScale/e.scale,(e.rotation-previousRotation)*Math.PI/180)
+ previousRotation=e.rotation;previousScale=e.scale
+})
+canvas.onanimationend=()=>canvas.classList.remove('sync')
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.onpointerdown=e=>{
+ canvas.setPointerCapture(e.pointerId)
+ pointers.set(e.pointerId,{x:e.clientX-left,y:e.clientY-topEdge,startX:e.clientX-left,startY:e.clientY-topEdge,orbit:e.button!==0||e.shiftKey})
+ if(pointers.size>1)for(const p of pointers.values())p.moved=true
+}
+canvas.onpointerleave=()=>{hover=null;if(open())updateTitle()}
+canvas.onpointermove=e=>{
+ const p=pointers.get(e.pointerId)
+ if(!p){
+  if(open()&&!anim){hover=ground(e.clientX-left,e.clientY-topEdge);updateTitle()}
+  return
+ }
+ const prev=touch();p.x=e.clientX-left;p.y=e.clientY-topEdge
+ if(Math.hypot(p.startX-p.x,p.startY-p.y)>4)p.moved=true
+ const next=touch()
+ if(p.orbit||next.n>=3)gesture(viewW/2,viewH/2,viewW/2,viewH/2,1,(next.x-prev.x)*.006,(prev.y-next.y)*.006)
+ else gesture(prev.x,prev.y,next.x,next.y,prev.d/next.d,next.a-prev.a)
+}
+canvas.onpointerup=e=>{
+ const p=pointers.get(e.pointerId);pointers.delete(e.pointerId)
+ if(p&&!p.moved&&!p.orbit&&!busy){
+  anim=null
+  const h=render?.pick(p.x,p.y)||0
+  const [x,z]=ground(p.x,p.y,h)
+  const cell=(Math.floor(z/8)+4096)*8192+Math.floor(x/8)+4096
+  if(Math.max(Math.abs(x),Math.abs(z))>=32768||(!h&&land&&!(land[cell>>3]&(1<<(cell&7))))){
+   select(null);tag('Select land or a bridge');return
+  }
+  select([x,z,h])
+ }
+}
+canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId)
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault()
+ const k=e.deltaMode===1?16:1
+ if(e.shiftKey||e.altKey)gesture(viewW/2,viewH/2,viewW/2,viewH/2,1,(e.deltaX||(!e.altKey?e.deltaY:0))*.005,e.altKey?e.deltaY*.005:0)
+ else if(!e.ctrlKey&&Math.abs(e.deltaX)>0)gesture(e.clientX-left,e.clientY-topEdge,e.clientX-left-e.deltaX,e.clientY-topEdge-e.deltaY)
+ else gesture(e.clientX-left,e.clientY-topEdge,e.clientX-left,e.clientY-topEdge,Math.exp(clamp(k*e.deltaY*(e.ctrlKey ? .01 : .002),-.7,.7)))
+},{passive:false})
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();render=null;if(open())close()})
+root.onclick=e=>{if(e.target.dataset.cmd)command(e.target.dataset.cmd)}
+travel.onpointerdown=e=>{travel.setPointerCapture(e.pointerId);holdStart()}
+travel.onpointerup=travel.onpointercancel=travel.onlostpointercapture=cancel
+window.addEventListener('blur',cancel)
+window.addEventListener('resize',()=>{if(open()){measure();lastQuery=null;request()}})
+function close(){
+ if(!open())return
+ closing=true;clearTimeout(queryTimer);pending.length=0;window.CityWindow?.tracker(0,0,++serial,0,[]);cancel();pointers.clear();root.className='leave'
+ if(render&&scanStart){
+  const start=performance.now(),active=render
+  render();render.scan(1,true)
+  requestAnimationFrame(function reverse(now){
+   if(!closing||render!==active)return
+   render.scan(clamp(1-(now-start)/320,0,1),false)
+   if(now-start<320)requestAnimationFrame(reverse)
+  })
+ }
+ setTimeout(()=>{
+  root.hidden=true;root.className='';render?.dispose();render=null;world=null;files.delete("height_world.bin")
+  canvas.width=canvas.height=1
+  window.smv2TrackerAction('close')
+  closing=false
+ },scanStart?335:0)
+}
+// Reuse the already decoded badge, independently of the loader's lifetime.
+// A missing or undecoded image must never block opening the tracker.
+const badge=document.getElementById('loading-logo')
+function mountBadge(){
+ if(!badge?.naturalWidth||logo.firstChild)return
+ const image=badge.cloneNode(false)
+ image.removeAttribute('id')
+ image.removeAttribute('class')
+ image.removeAttribute('style')
+ logo.append(image)
+}
+if(badge?.complete)mountBadge()
+else badge?.addEventListener('load',mountBadge,{once:true})
+window.smv2TrackerOpen=(x,y,z,json,style='signal')=>{
+ try{
+  return openTracker(x,y,z,json,style)
+ }catch(error){
+  console.error('Could not open tracker',error)
+  root.hidden=true
+  return false
+ }
+}
+function openTracker(x,y,z,json,style){
+ applyPalette(style)
+ player=[x,z];player.y=y
+ ;[places,names,bridges]=JSON.parse(json)
+ spots=[]
+ names.forEach((name,i)=>{
+  const rows=places.filter(p=>p[2]===i)
+  if(!rows.length)return
+  const a=rows.reduce((s,p)=>s+p[0]/rows.length,0),b=rows.reduce((s,p)=>s+p[1]/rows.length,0)
+  spots.push([a,b,name,11000,Infinity])
+ })
+ for(const row of bridges)if(row){
+  const [name,[a,,b]]=row
+  spots.push([a,b,name,350,11000])
+ }
+ places.forEach(([a,b,,name,street])=>{
+  spots.push([a,b,name,1100,11000],[a,b,street||name,0,1100])
+ })
+ cam=home();anim=null;hover=null;busy=false;selected=null;travel.hidden=true
+ scanStart=matchMedia('(prefers-reduced-motion:reduce)').matches?0:performance.now()
+ root.hidden=false;measure();root.className='enter';root.focus({preventScroll:true})
+ lastQuery=null;retries=0;updateView(true)
+ request()
+ setTimeout(()=>{if(open())window.smv2TrackerAction('data')},0)
+ return true
+}
+window.addEventListener('pointerdown',e=>{
+ if(!root.hidden&&!root.contains(e.target)){
+  e.preventDefault();e.stopImmediatePropagation()
+  if(!busy)close()
+  return
+ }
+ if(root.hidden&&!document.pointerLockElement&&document.documentElement.dataset.gameScene==='game'&&e.button===0&&e.clientX/innerWidth>(window.smv2Phone?0:.65)){
+  window.smv2TrackerAction?.('open',e.clientX/innerWidth,e.clientY/innerHeight)
+  if(!root.hidden){e.preventDefault();e.stopImmediatePropagation()}
+ }
+},true)
+for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
+ if(root.hidden){
+  if(type==='keydown'&&e.code==='KeyM'&&!e.repeat&&document.documentElement.dataset.gameScene==='game')window.smv2TrackerAction?.('open')
+  else return
+  if(root.hidden)return
+  e.preventDefault();e.stopImmediatePropagation();return
+ }
+ if(type==='keyup'&&e.code!=='Space'&&e.code!=='Enter')return
+ if(e.code==='Tab'){
+  e.preventDefault();e.stopImmediatePropagation()
+  const items=[...root.querySelectorAll('button:not([hidden])')]
+  const i=items.indexOf(document.activeElement)
+  items[(i+(e.shiftKey?-1:1)+items.length)%items.length].focus()
+  return
+ }
+ if(e.code==='Enter'&&e.target.tagName==='BUTTON'&&e.target!==travel)return
+ e.preventDefault();e.stopImmediatePropagation()
+ if(closing)return
+ if(e.code==='Space'||(e.code==='Enter'&&e.target===travel)){if(type==='keyup')cancel();else if(!e.repeat)holdStart();return}
+ if(!e.repeat)command(({Escape:'exit',KeyM:'exit',KeyC:'city',KeyS:'street',KeyN:'north',KeyT:'top',KeyH:'home',KeyR:'rotate',Equal:'in',Minus:'out'})[e.code])
+},true)
+})()
+</script>
+<a hidden href="suits211k/Iron-Spider-credit.txt">Iron Spider by Kabiidev · CC BY 4.0</a></body>
 </html>
 

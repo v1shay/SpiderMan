@@ -25,11 +25,22 @@ func setup():
 		arrays[Mesh.ARRAY_VERTEX]=v
 		arrays[Mesh.ARRAY_INDEX]=idx
 		var m=ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		# At a distance the intermediate rings project to less than a
+		# pixel or two. Keep the same moving footprint, top and paint.
+		var coarse:=PackedInt32Array()
+		for j in 4:
+			var k:=(j+1)%4
+			coarse.append_array(PackedInt32Array([j,k,u+k,j,u+k,u+j]))
+		coarse.append_array(PackedInt32Array([u,u+1,u+2,u,u+2,u+3]))
+		var levels:={}
+		levels[.48 if walker else .52]=coarse
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],levels)
 		shells.append(m)
 
-func mount(raw:PackedByteArray,row):
-	if shells.is_empty():setup()
+func mount(raw:PackedByteArray,row,saving:bool):
+	if shells.is_empty():
+		setup()
+		if saving:paints.set_shader_parameter("near_limits",Vector3(68.,78.,78.))
 	var root=Node3D.new()
 	var offset=4
 	for record in range(0,int(row.length),8):
@@ -44,12 +55,17 @@ func mount(raw:PackedByteArray,row):
 		offset+=n*64
 		var node=MultiMeshInstance3D.new()
 		node.multimesh=batch
+		node.lod_bias=.5
 		node.material_override=paints
 		var j=record+2
 		node.custom_aabb=AABB(Vector3(row[j],row[j+1],row[j+2]),Vector3(row[j+3],row[j+4],row[j+5]))
 		# The shader collapses every vertex beyond 1040 m. Reject the
 		# entire batch only when even the near edge is outside that range.
-		node.visibility_range_end=1040.+node.custom_aabb.size.length()*.5
+		var radius=node.custom_aabb.size.length()*.5
+		node.visibility_range_end=1040.+radius
+		# The same shader also collapses the distant copies inside the
+		# detailed traffic zone. Include the full swept box in both tests.
+		node.visibility_range_begin=maxf(0.,(58. if saving else (91. if i==1 else 155.))-radius)
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(node)
 	return root

@@ -41,8 +41,8 @@ var terminal_exit_speed := 0.0
 var cooldown := 0.
 var branches := 0
 var handed := 1.
-var contacts := PackedVector3Array()
-var travel := 0.
+var stance = preload("res://surf_pose.gd").new()
+var stance_flow := 0.
 var reel: WebRig3D
 var _warming := false
 
@@ -65,7 +65,7 @@ func reset():
 	riding=false
 	reel.clear_visual()
 	pose_weight=0.
-	contacts.clear()
+	stance.contacts.clear()
 	span=-1
 	branches=0
 	throttle=0.
@@ -172,7 +172,6 @@ func begin(boost: bool):
 	branch_time = 0.0
 	at_terminal = false
 	terminal_exit_speed = 0.0
-	travel=0.
 	age=0.
 	pose_weight=0.
 
@@ -214,6 +213,7 @@ func contact(dt:float)->bool:
 		arc=offset
 		along=axis*way
 		actor.position=q
+		stance_flow = smoothstep(12.,MAX_GRIND_SPEED,speed)
 		riding=true
 		actor.phase="Grinding"
 		actor.cue.emit("skim",.6)
@@ -272,6 +272,7 @@ func step(dt:float, controls:Dictionary) -> bool:
 		var catch_speed := lerpf(14.0, 42.0, carry) + minf(10.0, delta.length() * .31)
 		var catch_boost := throttle * lerpf(11.0, 7.0, carry)
 		speed = minf(MAX_GRIND_SPEED, catch_speed + catch_boost)
+		stance_flow = smoothstep(12.,MAX_GRIND_SPEED,speed)
 		_spark_burst = boost
 		actor.velocity=along*speed
 		actor.hero.play_motion("jump_charge",0.,true)
@@ -297,7 +298,6 @@ func step(dt:float, controls:Dictionary) -> bool:
 			return true
 		arc = next_arc
 		distance -= advance
-		travel += advance
 		actor.global_position=next
 		along=(sample(arc+.56)-sample(arc-.56)).normalized()*direction
 		if left<=advance+.0001:
@@ -366,7 +366,7 @@ func leave(turn:float,boost:bool):
 	actor._swing_consumed=false
 	actor._reattach=.045
 	actor.phase="Rail launch"
-	actor.hero.play_motion("fall", 1.0, true, actor.hero.active_fall_source())
+	actor.hero.play_motion("fall", 1.0, true, 0)
 	detach_from_rail()
 
 func detach_from_rail() -> void:
@@ -416,19 +416,22 @@ func render(dt:float):
 		sparks.update(dt)
 		return
 	pose_weight=smoothstep(0.,clampf(.21-speed*.0014,.105,.20),age)
-	var flow:=maxf(smoothstep(12.,MAX_GRIND_SPEED,speed), throttle * .74)
-	var beat:=sin(travel*.36)
-	var lean:=steer*.20+.045*sin(travel*.22)
+	# Ease into a tuck with actual speed. Tapping boost should not pump the knees.
+	stance_flow = lerpf(stance_flow, smoothstep(12.,MAX_GRIND_SPEED,speed), 1.-exp(-6.*dt))
+	var lean:=steer*.20
 	visual_direction=visual_direction.slerp(along,1.-exp(-32.*dt)).normalized()
 	var slope:=asin(clampf(visual_direction.y,-.8,.8))
 	var yaw:=atan2(visual_direction.x,visual_direction.z)
 	hero.rotation.y=lerp_angle(hero.rotation.y,yaw,pose_weight)
 	hero.rotation.x=lerpf(hero.rotation.x,-slope,pose_weight)
 	hero.rotation.z*=1.-pose_weight
-	pose(hero,flow,beat,lean)
+	stance.age=age
+	stance.handed=handed
+	stance.pose_weight=pose_weight
+	stance.pose(hero,stance_flow,lean)
 	if speed > 1.0 and (pose_weight > .6 or _spark_burst):
 		var rail_contact := sample(arc) + HEIGHT
-		var foot: Vector3 = contacts[1 if handed > 0.0 else 0] if pose_weight > .6 else rail_contact
+		var foot: Vector3 = stance.contacts[1 if handed > 0.0 else 0] if pose_weight > .6 else rail_contact
 		var row: Array = rails.spans[span]
 		if rails.live_profiles and row.size()>5:
 			sparks.surface(row[5] >= 72, rails.art.impact_color(row, span, arc / length))
@@ -459,54 +462,3 @@ func clear_web_warmup() -> void:
 	reel.clear_visual()
 	sparks.clear()
 	_warming = false
-
-func pose(h,flow:float,beat:float,lean:float):
-	var w:=pose_weight
-	var rig:Skeleton3D=h.rig
-	var hip:int=h.hips
-	var size:=rig.get_bone_global_rest(hip).origin.y
-	var height:=size*(.720-.143*flow+.033*beat-.088*exp(-age*6.))
-	var root:=Vector3(lean*.43,height,-.030)
-	rig.set_bone_pose_position(hip,rig.get_bone_pose_position(hip).lerp(root,w))
-	rig.set_bone_pose_rotation(hip,rig.get_bone_pose_rotation(hip).slerp(
-		Quaternion(UP,-handed*1.04)*h.neutral_rotation(hip),w))
-	h.rotate_joint(h.bone("Spine1"),UP,handed*.22*w)
-	h.rotate_joint(h.bone("Spine"),Vector3.RIGHT,(.26+.27*flow+.06*beat)*w)
-	h.rotate_joint(h.bone("Spine2"),Vector3.BACK,handed*(.235+.10*flow)*w)
-	h.rotate_joint(h.bone("Head"),Vector3.RIGHT,-(.15+.27*flow)*w)
-	h.rotate_joint(h.bone("Spine2"),Vector3.BACK,(-lean+.052*beat)*w)
-	h.rotate_joint(h.bone("Head"),UP,handed*.75*w)
-	contacts.clear()
-	for left in [true,false]:
-		var side:float=1. if left else -1.
-		var front:=side*handed
-		var prefix:String="Left" if left else "Right"
-		var upper:int=h.bone(prefix+"UpLeg")
-		var lower:int=h.bone(prefix+"Leg")
-		var foot:int=h.bone(prefix+"Foot")
-		var a:=rig.get_bone_global_pose(upper).origin
-		var b:=rig.get_bone_global_pose(lower).origin
-		var c:=rig.get_bone_global_pose(foot).origin
-		var l1:=a.distance_to(b)
-		var l2:=b.distance_to(c)
-		var fwd:=Vector3(-handed*(.65-.18*front),0.,.71+.24*front).normalized()
-		var sole:=Vector3(0.,0.,front*size*(.275+.065*flow))
-		var goal:=sole+UP*size*.092-fwd*.043
-		var axis:=(goal-a).normalized()
-		var dist:=clampf(a.distance_to(goal),absf(l1-l2)+.005,l1+l2-.003)
-		var run:=(l1*l1-l2*l2+dist*dist)/(2.*dist)
-		var bend:=(fwd+Vector3.RIGHT*side*.24).slide(axis).normalized()
-		var knee:=a+axis*run+bend*sqrt(maxf(0.,l1*l1-run*run))
-		h.aim_leg(left,knee-a,goal-knee,w)
-		var foot_basis:=rig.get_bone_global_rest(foot).basis.orthonormalized()
-		if not h.motion_neutral.is_empty():foot_basis=Basis(h.motion_neutral[foot])
-		var planted:=Basis(UP,atan2(fwd.x,fwd.z))*foot_basis
-		var local:=rig.get_bone_global_pose(lower).basis.orthonormalized().transposed()*planted
-		rig.set_bone_pose_rotation(foot,rig.get_bone_pose_rotation(foot).slerp(local.get_rotation_quaternion(),w))
-		contacts.append(rig.to_global(rig.get_bone_global_pose(foot).origin+fwd*.043-UP*size*.092))
-		var arm:int=h.bone(prefix+"Arm")
-		var elbow:int=h.bone(prefix+"ForeArm")
-		var wrist:int=h.bone(prefix+"Hand")
-		var balance:=side*(lean*1.9+.17*beat)+.10*sin(travel*.21+side)
-		h.aim_joint(arm,h.limb_direction(arm,elbow),Vector3(side*.48,-.49+balance-.18*front,front*.82-.19*flow),w*.94)
-		h.aim_joint(elbow,h.limb_direction(elbow,wrist),Vector3(side*.29-handed*.29,-.44+balance+.26*flow+.31*front,front*.68-.31*flow),w*.91)

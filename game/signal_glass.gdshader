@@ -6,7 +6,6 @@ uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D labels : repeat_disable, filter_linear;
 uniform float elapsed = -1.;
 uniform vec4 travel = vec4(0.);
-uniform vec2 skew;
 
 // In the key's local space, -Y points outwards. A rounded shoulder flows
 // into two diagonal cuts, with a much smaller fillet at the inside tip.
@@ -22,7 +21,6 @@ float key_shape(vec2 v, vec2 axis) {
 
 void fragment() {
 	vec2 xy = (UV-.5)*164.;
-	xy = (xy-skew.yx*xy.yx)/(1.-skew.x*skew.y);
 	bool horizontal = abs(xy.x)>abs(xy.y);
 	int key = horizontal ? (xy.x>0.?0:2) : (xy.y>0.?1:3);
 	vec2 axis = horizontal ? vec2(sign(xy.x),0.) : vec2(0.,sign(xy.y));

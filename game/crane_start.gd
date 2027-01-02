@@ -303,7 +303,21 @@ func _attach() -> void:
 		hang.web_pin = HOOK
 	grid.refresh()
 
+signal play_requested
+var play_when_ready := false
+
+func street_prepared() -> void:
+	if not play_when_ready:return
+	play_when_ready=false
+	panel.message=""
+	grid.refresh()
+	var enter:=InputEventKey.new()
+	enter.keycode=KEY_ENTER
+	enter.pressed=true
+	handle_input(enter)
+
 func handle_input(event: InputEvent) -> void:
+	if play_when_ready: return
 	if departure >= 0.: return
 	if busy:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER] and panel.editing<0:
@@ -321,6 +335,7 @@ func handle_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and age < .55 and not film_cover: return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
+		restore_city()
 		alternate = not alternate
 		_layout()
 		plate.hide()
@@ -328,7 +343,14 @@ func handle_input(event: InputEvent) -> void:
 		_hanging()
 		return
 	var pick := grid.pick(event)
+	if pick>=0 or pick==grid.Suits.PLAY:restore_city()
 	if pick == grid.Suits.PLAY:
+		if game.preparing_street:
+			play_when_ready=true
+			play_requested.emit()
+			panel.message="" if OS.has_feature("web") else "PREPARING CITY"
+			grid.refresh()
+			return
 		if preview:
 			if panel.selected != hero.index:
 				busy = true
@@ -348,6 +370,7 @@ func handle_input(event: InputEvent) -> void:
 		grid.refresh()
 		if OS.has_feature("web") and not game.phone:player.prepare_dash()
 		if game.nyc:game.nyc.expand_street34()
+		if OS.has_feature("web"):JavaScriptBridge.eval("performance.mark('crane-launch')")
 		departure = 0.
 		if opening_film == "ballistic" and OS.has_feature("web"):
 			JavaScriptBridge.eval("document.documentElement.dataset.gameScene = 'departing'")
@@ -361,6 +384,7 @@ func handle_input(event: InputEvent) -> void:
 			grid.scan(pick)
 			grid.refresh()
 	elif pick >= 0 and pick != hero.index:
+		play_when_ready=false
 		busy = true
 		grid.loading(pick)
 		await game.select_character(pick)
@@ -377,6 +401,104 @@ func handle_input(event: InputEvent) -> void:
 				play.pressed=true
 				handle_input(play)
 
+# Warm the pose, never the menu state. A browser reveal can arrive at
+# any await, and tick() treats a nonnegative departure as a Play request.
+func sample_departure(phase: float) -> void:
+	var saved := departure
+	departure = RELEASE * phase
+	_hanging()
+	departure = saved
+
+func reveal_menu() -> void:
+	if departure >= 0.: return
+	show()
+	grid.show()
+	if not ballistic: logo.show()
+	# Give the scan a visible first frame even when Skip beats the warmup.
+	if ballistic: age = maxf(age,.45)
+	update_locker(0.)
+	_hanging()
+
+# Keep the frozen city in its own native-resolution viewport. Only
+# portrait geometry, the hanging line, and the crane need fresh draws.
+const PORTRAIT_LAYER:=1<<18
+var backdrop:SubViewport
+var plate_lens:Camera3D
+var restore_layers:Dictionary={}
+var city_mask:=0
+var captured_model:Node
+var captured_alt:=false
+var valid_for:=0.
+var captured_weather:=-1
+var captured_sky:=-1
+var parked:SubViewport
+func restore_city(keep:=false):
+	if parked and not keep:
+		parked.queue_free()
+		parked=null
+	if not backdrop:return
+	game._present.set_shader_parameter("portrait",false)
+	game._present.set_shader_parameter("back_city",null)
+	eye.cull_mask=city_mask
+	game._world_view.transparent_bg=false
+	for part in restore_layers:
+		if is_instance_valid(part):part.layers=restore_layers[part]
+	restore_layers.clear()
+	if keep:parked=backdrop
+	else:backdrop.queue_free()
+	backdrop=null
+	valid_for=0.
+
+func cache_city(dt:float):
+	if not OS.has_feature("web") or game.phone or not game.nyc or game.preparing_street or game.nyc.print_pass.visible or busy or departure>=0. or not game._present:
+		restore_city()
+		return
+	var extent:Vector2i=game._world_view.size
+	var atlas=game.nyc.atlas
+	if backdrop:
+		if extent!=backdrop.size or captured_alt!=alternate or captured_model!=hero.model or captured_weather!=atlas.weather or captured_sky!=atlas.current or absf(plate_lens.fov-eye.fov)>.002 or plate_lens.global_position.distance_squared_to(eye.global_position)>.000121 or plate_lens.global_basis.z.dot(eye.global_basis.z)<.999999:
+			restore_city(not alternate and age>=.48 and age<1.95)
+		return
+	if age>=.48 and age<1.95 and not alternate:return
+	valid_for+=dt
+	if valid_for<.10:return
+	# The portal camera is dormant while the locker owns input.
+	city_mask=eye.cull_mask
+	captured_model=hero.model
+	captured_sky=atlas.current
+	captured_weather=atlas.weather
+	captured_alt=alternate
+	for root in [hero.model,hang.strand,stage]:
+		for part in root.find_children("*","VisualInstance3D",true,false):
+			if part is GeometryInstance3D or part is Light3D:
+				restore_layers[part]=part.layers
+				part.layers=PORTRAIT_LAYER | (part.layers&2)
+	var sun=game.nyc.sun
+	restore_layers[sun]=sun.layers
+	sun.layers|=PORTRAIT_LAYER
+	if parked:
+		backdrop=parked
+		parked=null
+	else:
+		backdrop=SubViewport.new()
+		game._world_view.add_child(backdrop)
+		plate_lens=Camera3D.new()
+		backdrop.add_child(plate_lens)
+	backdrop.size=extent
+	backdrop.gui_disable_input=true
+	backdrop.render_target_update_mode=SubViewport.UPDATE_ONCE
+	plate_lens.cull_mask=city_mask&~(PORTRAIT_LAYER|2)
+	plate_lens.fov=eye.fov
+	plate_lens.near=eye.near
+	plate_lens.far=eye.far
+	plate_lens.keep_aspect=eye.keep_aspect
+	plate_lens.global_transform=eye.global_transform
+	eye.cull_mask=PORTRAIT_LAYER
+	game._world_view.transparent_bg=true
+	game._present.set_shader_parameter("back_city",backdrop.get_texture())
+	game._present.set_shader_parameter("portrait",true)
+	JavaScriptBridge.eval("performance.mark('locker-cache')")
+
 func tick(dt: float) -> void:
 	if desktop_video: return
 	if rescue:
@@ -384,7 +506,9 @@ func tick(dt: float) -> void:
 		return
 	age += minf(dt,.05)
 	if departure >= 0.:
-		departure += minf(dt,.05)
+		# Keep the complete authored orbit, pose and reveal on one timeline.
+		var duration := .68 if OS.has_feature("web") else RELEASE
+		departure = minf(RELEASE,departure + minf(dt,.05)*RELEASE/duration)
 	if plate.visible:
 		plate.modulate.a = 1.-smoothstep(.05,.48,age)
 		plate.visible = age < .48
@@ -393,6 +517,7 @@ func tick(dt: float) -> void:
 		_control()
 	else:
 		_hanging()
+		cache_city(dt)
 
 func update_locker(dt: float) -> void:
 	if ballistic:

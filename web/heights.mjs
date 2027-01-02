@@ -12,7 +12,7 @@ export class RoofField {
       if(Math.abs(det)<.01 || Math.max(v[i+1],v[i+4],v[i+7])<=0)continue
       for(let j=0;j<9;j++)this.scratch[n++]=v[i+j]
     }
-    this.tiles.set(id,[row,this.scratch.slice(0,n)])
+    this.tiles.set(id,[row,this.scratch.slice(0,n),solidWalls(v)])
     if(row[1]<=this.ox+512 && row[2]<=this.oz+512 && row[3]>=this.ox && row[4]>=this.oz)this.dirty=true
   }
   render(x,z){
@@ -45,4 +45,21 @@ export class RoofField {
     }
     return {type:'height',ox,oz,data:out,ceiling:Math.ceil(ceiling)+1}
   }
+}
+
+// Accept only exact upright rectangular pairs from the opaque building mesh.
+// A roof envelope alone would also block cars under bridges and overhangs.
+export function solidWalls(v){
+  const out=[]
+  for(let i=0;i+17<v.length;i+=9){
+    if(v[i+4]-v[i+1]<8 || v[i]!==v[i+3] || v[i+2]!==v[i+5] ||
+       v[i+4]!==v[i+7] || v[i+1]!==v[i+16] ||
+       v[i+6]!==v[i+15] || v[i+8]!==v[i+17])continue
+    if(v[i]!==v[i+9] || v[i+1]!==v[i+10] || v[i+2]!==v[i+11] ||
+       v[i+6]!==v[i+12] || v[i+7]!==v[i+13] || v[i+8]!==v[i+14])continue
+    const dx=v[i+6]-v[i],dz=v[i+8]-v[i+2]
+    if(dx*dx+dz*dz>=144)out.push(v[i],v[i+1],v[i+2],v[i+6],v[i+7],v[i+8])
+    i+=9
+  }
+  return new Float32Array(out)
 }

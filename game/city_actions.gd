@@ -27,10 +27,8 @@ var phase=-1.
 var vault_poll=0.
 var skim=false
 var surf_age=0.
-var surf_travel=0.
 var carve=0.
 var surf_pose=preload("res://surf_pose.gd").new()
-var surf_clip="fall"
 var wake
 var last_speed=0.
 var rebound_lock=0.
@@ -736,17 +734,12 @@ func floor_events(before:Vector3,dt:float,was_grounded:bool):
 	if not skim:
 		actor.cue.emit("skim",.69)
 		surf_age=0.
-		surf_travel=0.
 		carve=0.
-		surf_clip="fall"
 		surf_pose.handed=1. if flat.dot(actor.look.cross(U))>=0. else -1.
 	surf_age+=dt
-	surf_travel+=flat.length()*dt
 	skim=true
 	actor.position.y=-.39
 	actor.velocity=flat
-	if flat.length()>27.:surf_clip="rise_open"
-	elif flat.length()<21.:surf_clip="fall"
 	actor._air_jump_available=true
 	actor._air_from_swing=false
 	actor._air_flip_time=0.
@@ -769,11 +762,9 @@ func steer_water(dt,wish,sprint):
 
 func surf_balance(hero):
 	var flow=smoothstep(5.,48.,actor.velocity.length())
-	var beat=sin(surf_travel*.32)
 	surf_pose.age=surf_age
-	surf_pose.travel=surf_travel
-	surf_pose.pose_weight=smoothstep(0.,.16,surf_age)*(.83+.08*flow+.1*absf(carve))
-	surf_pose.pose(hero,flow,beat,carve*.29+beat*.042)
+	surf_pose.pose_weight=smoothstep(0.,.16,surf_age)
+	surf_pose.pose(hero,flow,carve*.2)
 
 func water_draw(dt):
 	if actor.pole.active or actor.thread_gap.active or actor.facade.active or actor.grind.active:skim=false

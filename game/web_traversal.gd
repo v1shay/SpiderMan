@@ -352,6 +352,7 @@ func begin_point(candidate: Dictionary, aim: Vector3, entry: Vector3) -> bool:
 		_end_point()
 		return false
 	_hero.begin_venom_route("point",cast_left)
+	_hero.takes.air.point_alt=not _hero.takes.air.point_alt
 	# A single airborne take is retimed to the distance, including long pulls.
 	# A short catch has no time for a full rotation.
 	clip = reel_motion(_pull_length,power)
@@ -671,6 +672,7 @@ func try_zip(entry: Vector3, near_ground := false, command := Vector3.ZERO) -> b
 
 func _choose_zip_motions(bend: float, rise: float) -> void:
 	_hero.begin_venom_route("zip",cast_left)
+	_hero.takes.air.zip_alt=not _hero.takes.air.zip_alt
 	# Adjacent source ranges are contiguous, including the recovery. Select
 	# once for the entire cast, never reroll individual pieces mid-spin.
 	if move_power > .53:

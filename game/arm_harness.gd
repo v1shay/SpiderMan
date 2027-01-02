@@ -16,11 +16,11 @@ var active := false
 
 static func for_suit(tag: String) -> int:
 	match tag:
-		"miles", "stark", "homemade", "masked", "unmasked", "tasm2", "spiderman", "tasm1": return 1
+		"miles", "stark", "homemade", "masked", "unmasked", "tasm2", "spiderman", "tasm1", "tasm1_alt", "tasm2_movie", "tasm2_2014", "miles_alt","miles_jacket": return 1
 		"hybrid", "iron_spider": return 2
-		"peter", "street", "final_swing", "brand_new_day", "scarlet", "web_shadows", "zero": return 3
+		"peter", "street", "final_swing", "brand_new_day", "scarlet", "web_shadows", "superior": return 3
 		"black_gold", "gold_unmasked": return 4
-		"black_suited", "symbiote_blend", "symbiote_ps5", "ultimate_black": return 5
+		"black_suited", "symbiote_blend", "symbiote_ps5", "tasm2_black": return 5
 		_: return 0
 
 func loaded() -> bool:
@@ -188,7 +188,7 @@ static func shape_body(actor, t: float, vault: String = "forward"):
 
 # Spine2-local rear surface sampled on each bind mesh, less socket embed.
 # Same index order as suit_catalog.gd. Keep the pad inside the skin on bends.
-const BACK_DEPTH := [0.031, 0.089, 0.05, 0.104, 0.072, 0.078, 0.081, 0.104, 0.096, 0.067, 0.067, 0.067, 0.086, 0.104, 0.104, 0.089, 0.074, 0.104, 0.062, 0.072, 0.046, 0.057, 0.073, 0.04, 0.047, 0.052, 0.056]
+const BACK_DEPTH := [0.031, 0.089, 0.05, 0.104, 0.072, 0.078, 0.081, 0.104, 0.096, 0.067, 0.067, 0.067, 0.086, 0.104, 0.104, 0.089, 0.074, 0.104, 0.062, 0.072, 0.046, 0.057, 0.072, 0.04, 0.047, 0.052, 0.056, 0.086, 0.086, 0.05, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.086, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.089, 0.05, 0.089, 0.089, 0.089]
 const OPEN_HIGH := [58.,42.,13.,-28.,-68.,-115.]
 const OPEN_LOW := [-8.,-12.,-24.,-48.,-75.,-115.]
 const STREAM_HIGH := [48.,28.,-12.,-41.,-75.,-117.]

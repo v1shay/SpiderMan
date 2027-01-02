@@ -11,7 +11,6 @@ var busy := false
 var pointer := false
 var swallow_click := false
 var confirm := -1.
-var portrait_hover := false
 
 func setup(host) -> void:
 	game = host
@@ -41,20 +40,7 @@ func _layout() -> void:
 	if game.phone:
 		logo.position.y = grid.position.y-logo.size.y-size.y*.018
 
-func _hover(enabled: bool) -> void:
-	if enabled == portrait_hover: return
-	portrait_hover = enabled
-	queue_redraw()
-
-func _draw() -> void:
-	if not portrait_hover: return
-	var unit := minf(size.x/1450.,size.y/900.)
-	var center := Vector2(66.,61.)*unit
-	draw_arc(center,51.*unit,0.,TAU,80,Color("41d7ff44"),6.*unit,true)
-	draw_arc(center,51.*unit,0.,TAU,80,Color("a2feff"),1.5*unit,true)
-
 func _pointer(enabled: bool) -> void:
-	if not enabled and not open: _hover(false)
 	pointer = enabled
 	game.set_pointer_capture(not (enabled or open))
 	game.player.ui_pointer = pointer or open or swallow_click
@@ -100,8 +86,6 @@ func handle(event: InputEvent) -> bool:
 			logo.hide()
 			game.player.ui_pointer = false
 		return false
-	if event is InputEventMouseMotion:
-		_hover((pointer or open or Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and game.instruments.portrait_hit(event.position))
 	if event is InputEventKey and not event.echo:
 		if event.keycode == KEY_ALT:
 			_pointer(event.pressed)
@@ -119,7 +103,6 @@ func handle(event: InputEvent) -> bool:
 				swallow_click = true
 				game.player.ui_pointer = true
 			if portrait:
-				_hover(false)
 				if not busy: _toggle(not open)
 				return true
 			if open and not grid.get_global_rect().has_point(event.position):

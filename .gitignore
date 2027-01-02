@@ -12,3 +12,4 @@ __pycache__/
 # Local authoring assets, excluded from public builds
 /assets/Models/
 /assets/Animations/
+/assets/motion239/

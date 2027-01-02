@@ -122,10 +122,10 @@ func set_endpoints(from: Vector3, to: Vector3) -> void:
 	_base = from
 	_tip_pin = to
 
-func sync_wrist(from: Vector3) -> void:
+func sync_wrist(from: Vector3, support := Vector3.INF) -> void:
 	_base = from
 	if state != State.IDLE:
-		_update_skin()
+		_update_skin(support)
 
 ## Render a reeled-in strand on the current pose. Used by paired
 ## lines. They have no spare rope to integrate when the wrists converge.
@@ -296,7 +296,7 @@ func _begin_silk() -> void:
 	_core_material.set_shader_parameter("black_silk", black)
 	_wrap_material.set_shader_parameter("black_silk", black)
 
-func _update_skin() -> void:
+func _update_skin(support := Vector3.INF) -> void:
 	var parent_inverse := skeleton.global_transform.affine_inverse()
 	var frame := _frame_basis
 	var visible_points := _points.duplicate()
@@ -315,6 +315,11 @@ func _update_skin() -> void:
 		for i in range(1,PARTICLE_COUNT-1):
 			var f:=float(i)/(PARTICLE_COUNT-1)
 			visible_points[i]+=lateral*(.102*sin(PI*f)*sin(f*TAU*2.5-age*39.)*(1.-age/.39))
+	# Reserve the first span for both hands after interpolation and waves.
+	# The simulated rope still begins at the leading hand.
+	if support.is_finite() and support.distance_squared_to(_base) > .000001:
+		visible_points[1] = _base
+		visible_points[0] = support
 	var previous_center := parent_inverse * visible_points[0]
 	var bounds := AABB(previous_center, Vector3.ZERO)
 	var meters := 0.0

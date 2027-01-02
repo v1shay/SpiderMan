@@ -12,7 +12,10 @@ const DRESSING_ART := [
 ]
 const Interactions = preload("res://city_interactions.gd")
 const CityStream = preload("res://city_stream.gd")
-const CANOPIES = preload("res://assets/city_stream/canopies.res")
+var CANOPIES: Resource:
+	get:
+		if not CANOPIES:CANOPIES=load("res://assets/city_stream/canopies.res")
+		return CANOPIES
 const WebPacks = preload("res://web_packs.gd")
 const CityAirTraffic = preload("res://city_air_traffic.gd")
 const WaterShader = preload("res://shaders/harbor_water.gdshader")
@@ -253,7 +256,7 @@ func canopy_top_at(body: Object, point: Vector3) -> bool:
 	if not is_instance_valid(body):
 		return false
 	var id: String = body.get_meta("semantic_id", "")
-	if not CANOPIES.surfaces.has(id):
+	if id.is_empty() or OS.has_feature("web") or not CANOPIES.surfaces.has(id):
 		return false
 	var faces: PackedVector3Array = CANOPIES.surfaces[id].faces
 	for offset in range(0, faces.size() - 2, 3):

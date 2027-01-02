@@ -76,7 +76,11 @@ func pick(event: InputEvent) -> int:
 				KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
 					var step := 1 if event.keycode in [KEY_RIGHT,KEY_DOWN] else -1
 					var current := group.find(panel.focus_style)
-					if group.size()==4:
+					if group.size()>4 and event.keycode in [KEY_UP,KEY_DOWN]:
+						var cols := 2 if Suits.TAGS[group[0]]=="masked" else 4
+						var row := posmod(floori(current/float(cols))+step,ceili(group.size()/float(cols)))
+						panel.focus_style = group[mini(row*cols+current%cols,group.size()-1)]
+					elif group.size()==4 and Suits.TAGS[group[0]]=="masked":
 						var axis := 1 if event.keycode in [KEY_LEFT,KEY_RIGHT] else 2
 						panel.focus_style = group[current ^ axis]
 					else:
@@ -109,6 +113,7 @@ func _sweep(area: Rect2) -> void:
 
 func display(elapsed: float,dt: float) -> void:
 	material.set_shader_parameter("elapsed",elapsed)
+	if panel.message == "PREPARING CITY" and pulse >= 1.: _sweep(panel.start_rect)
 	if panel.message == "LOADING…" and pulse >= 1.: pulse = 0.
 	if pulse < 1.:
 		pulse = minf(1.,pulse+dt*(3.6 if panel.editing >= 0 else 1.65))

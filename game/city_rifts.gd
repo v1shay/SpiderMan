@@ -40,6 +40,9 @@ func setup(owner_game) -> void:
 	game = owner_game
 	city = game.city
 	rider = game.player
+	_clear_query.shape = _clear_box
+	_clear_query.collision_mask = 1
+	_clear_query.exclude = [rider.get_rid()]
 	rider.actions.portal=self
 	stream = city.skyline
 	process_physics_priority = 8
@@ -56,6 +59,11 @@ func _build() -> void:
 	lens.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	rider.camera.cull_mask &= ~(1<<16)
 	lens.cull_mask = (rider.camera.cull_mask & ~GATE_LAYER) | (1<<16)
+	# The portal looks from a different position. Always use its own
+	# geometry and exclude the gameplay camera's depth packing pass.
+	if "districts_view" in game and game.districts_view:
+		var district=game.districts_view
+		lens.cull_mask=(lens.cull_mask | district.FAR | district.HIDDEN) & ~district.PACK
 	lens.fov = 74.
 	lens.far = 1150.
 	view.add_child(lens)
@@ -76,14 +84,15 @@ func _build() -> void:
 	gate.hide()
 	add_child(gate)
 
+# All clearance tests run serially on the physics thread.
+var _clear_box:=BoxShape3D.new()
+var _clear_query:=PhysicsShapeQueryParameters3D.new()
 func _clear(at: Vector3, dir: Vector3, length: float, radius: float) -> bool:
-	var box := BoxShape3D.new()
+	var box := _clear_box
 	box.size = Vector3(radius*2.,radius*2.,length)
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = box
+	var query := _clear_query
 	query.transform = Transform3D(Basis.looking_at(dir,Vector3.RIGHT if absf(dir.y)>.97 else Vector3.UP),at+dir*length*.5)
-	query.collision_mask = 1
-	query.exclude = [rider.get_rid()]
+
 	return city.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 
 func gate_clear(at:Vector3,dir:Vector3)->bool:

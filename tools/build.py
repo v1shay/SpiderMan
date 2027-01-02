@@ -8,7 +8,7 @@ import shutil
 import struct
 import subprocess
 import zipfile
-from download import restore
+from download import restore, restore_motion239
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist'
@@ -28,28 +28,19 @@ def sources(folder):
 def pack(phone):
     """Write relative-offset, unencrypted Godot v4 PCK. Mobile overrides shared resources."""
     engine = ROOT / 'engine'
-    files = sources(engine / 'resources')
+    # Motion 239 uses the same resources on both platforms except for
+    # the runtime pack manifest. Preserve the exported file order.
+    order = json.loads((engine / 'motion239.json').read_text())
+    files = {key: (ROOT / 'game' if key.endswith(('.gd','.gdshader','.gdshaderinc'))
+                   else engine / 'resources') / key for key in order}
     if phone:
-        files.update(sources(engine / 'mobile'))
-    # Street._ready returns before constructing the legacy CityStream on
-    # web. Citywide streams its own collisions, skyline and ledges. Keep
-    # the old source assets available for native scenes outside this export.
-    for path in list(files):
-        if (path.startswith('web-collision/') or
-                path in {'grind_city.res', 'grind_district.res', 'semantic/ledges.json',
-                         'assets/city_stream/textures/distance_facades.res'} or
-                (path.startswith('assets/city_stream/meshes/') and path.endswith('_distance.res'))):
-            del files[path]
-    scripts = sources(ROOT / 'game')
-    if files.keys() & scripts.keys():
-        raise ValueError('Resource and source path collision')
-    files.update(scripts)
+        files['web-packs.json'] = engine / 'mobile/web-packs.json'
     result = bytearray((engine / 'header').read_bytes())
     base = len(result)
     if result[:8] != b'GDPC\x04\0\0\0' or struct.unpack_from('<Q', result, 24)[0] != base:
         raise ValueError('Invalid PCK header')
     directory = bytearray(struct.pack('<I', len(files)))
-    for name, path in sorted(files.items()):
+    for name, path in files.items():
         content = path.read_bytes()
         result.extend(bytes(-len(result) % 16))
         key = name.encode()
@@ -58,6 +49,7 @@ def pack(phone):
         directory.extend(struct.pack('<QQ16sI', len(result)-base, len(content),
                                      hashlib.md5(content, usedforsecurity=False).digest(), 0))
         result.extend(content)
+    result.extend(bytes(-len(result) % 16))
     struct.pack_into('<Q', result, 32, len(result))
     return result + directory
 
@@ -70,11 +62,11 @@ def publish(payload, ext):
 
 def workers():
     aliases = {}
-    for source in ['heights.mjs', 'window.mjs', 'paving.mjs', 'decode.js', 'bridge.js']:
+    for source in ['heights.mjs', 'window.mjs', 'paving.mjs', 'decode.js', 'skyline.js', 'bridge.js']:
         text = (ROOT / 'web' / source).read_text()
         for name, immutable in aliases.items():
             text = text.replace(name, immutable)
-        aliases[source] = publish(text.encode(), Path(source).suffix)
+        aliases[source] = publish(text.encode(), '.js' if source == 'window.mjs' else Path(source).suffix)
     return aliases
 
 
@@ -83,6 +75,9 @@ def unpack():
     restore(ASSETS, manifest)
     if set(manifest) != {p.name for p in ASSETS.glob('*.zip')}:
         raise ValueError('Archive set differs from manifest')
+    extra = json.loads((ASSETS / 'motion239.json').read_text())
+    restore_motion239(ASSETS / 'motion239', extra)
+    manifest.update({'motion239/' + name: sha for name, sha in extra.items()})
     # Replace individual suit packs without republishing the city archives.
     wardrobe = ROOT / 'engine' / 'wardrobe'
     replacements = {Path('packs-a026391') / p.name: p for p in wardrobe.glob('*character-*.pck')}
@@ -166,51 +161,18 @@ def desktop_loader(html):
     return html.replace(name, publish(source, '.js'))
 
 
-def split_print_pack(html):
-    """Split the sole style-specific texture out of the pinned contacts archive."""
-    name = 'boot33-3cb1d8020663f12fa2fe.pck'
-    original = (OUT/name).read_bytes()
-    if not digest(original).startswith(name[7:27]):
-        raise ValueError('Contacts archive changed')
-    base, pos = struct.unpack_from('<QQ', original, 24)
-    count, = struct.unpack_from('<I', original, pos)
-    pos += 4
-    packs = [bytearray(original[:base]), bytearray(original[:base])]
-    entries = [[], []]
-    for _ in range(count):
-        length, = struct.unpack_from('<I', original, pos)
-        offset = pos+4+length
-        path = original[pos+4:offset].rstrip(b'\0')
-        relative, size, checksum, flags = struct.unpack_from('<QQ16sI', original, offset)
-        payload = original[base+relative:base+relative+size]
-        if flags or hashlib.md5(payload, usedforsecurity=False).digest() != checksum:
-            raise ValueError(path)
-        target = int(path == b'midtown/news.bin')
-        pack_bytes = packs[target]
-        pack_bytes.extend(bytes(-len(pack_bytes) % 16))
-        entries[target].append(original[pos:offset]+struct.pack('<Q',len(pack_bytes)-base)+original[offset+8:offset+36])
-        pack_bytes.extend(payload)
-        pos = offset+36
-    if len(entries[1]) != 1:
-        raise ValueError('Missing print texture')
-    specs = json.loads(re.search(r'const packs39=(.+);', html)[1])
-    specs.pop(name)
-    names = []
-    for content, directory in zip(packs, entries):
-        struct.pack_into('<Q', content, 32, len(content))
-        content.extend(struct.pack('<I', len(directory))+b''.join(directory))
-        part = publish(content, '.pck')
-        specs[part] = [len(content), digest(content)]
-        names.append(part)
-    html = re.sub(r'const packs39=.+;', 'const packs39='+json.dumps(specs)+';', html)
-    return html.replace(name, names[0]).replace('/*PAPER_PACK*/null', json.dumps(names[1]))
-
-
 def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir()
     unpack()
+    # The base archives also contain pages from the preceding city catalog.
+    # Keep exactly the dependency closure selected by the Motion 239 worker.
+    from city import dependencies
+    required, _ = dependencies(OUT / 'data')
+    for page in (OUT / 'data').iterdir():
+        if page.name not in required:
+            page.unlink()
     # Optional preview-server transport. Static hosts retain the hashed
     # gzip stream. Verify decoded bytes before advertising the smaller file.
     brotli = shutil.which('brotli')
@@ -221,7 +183,7 @@ def build():
         if subprocess.check_output([brotli, '-dc', encoded]) != wasm.read_bytes():
             raise ValueError('Brotli engine mismatch')
     html = (ROOT / 'web/index.html').read_text().replace('src="bridge.js"', 'src="'+workers()['bridge.js']+'"')
-    html = split_print_pack(desktop_loader(html))
+    html = desktop_loader(html)
     for phone in (False, True):
         raw = pack(phone)
         key = 'const mobileBytes = ' if phone else '"index.pck":'
@@ -231,7 +193,7 @@ def build():
         parts = []
         for i, pos in enumerate(range(0, len(raw), STEP)):
             block = raw[pos:pos+STEP]
-            compressed = gzip.compress(block, compresslevel=5, mtime=0)
+            compressed = gzip.compress(block, compresslevel=9, mtime=0)
             if phone:
                 (OUT / f'index.phone.pck.{i}.bin').write_bytes(compressed)
             else:
@@ -239,6 +201,7 @@ def build():
                 (OUT / f'index.pck.{i}.part').write_bytes(block)
         if not phone:
             html = html.replace('/*BOOT_PARTS*/[]', json.dumps(parts))
+    html = re.sub(r'rev=[a-f0-9]{16}', 'rev='+digest(raw)[:16], html)
     for key, base in [('engine-compressed.bin', 'index.wasm'), ('street-compressed.bin','street34-index.pck')]:
         html = html.replace(key, publish(gzip.compress((OUT / base).read_bytes(), compresslevel=5, mtime=0), '.bin'))
     # The live locker sees the same street scene as the first swing. Give

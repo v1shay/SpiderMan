@@ -11,13 +11,20 @@ class Vehicle:
 	var crossing:int
 
 var lanes=[]
+var lane_ids=[]
 var cars={}
 var ready={}
 
 func _init():
+	var lane_id=0
 	var file=FileAccess.open("res://decks.bin",FileAccess.READ)
 	while file.get_position()<file.get_length():
-		var path=file.get_buffer(file.get_32()*12).to_vector3_array()
+		var size=file.get_32()*12
+		lane_id+=1
+		if not size:
+			continue
+		lane_ids.append(lane_id-1)
+		var path=file.get_buffer(size).to_vector3_array()
 		var arc=PackedFloat32Array([0.])
 		var bounds=AABB(path[0],Vector3.ZERO)
 		for j in range(1,path.size()):
@@ -29,7 +36,7 @@ func _init():
 func draw(fleet,eye:Vector3,time:float):
 	var active={}
 	for i in lanes.size():
-		var idx=i>>1
+		var idx=lane_ids[i]>>1
 		if not ready.has(idx) or not lanes[i][2].has_point(eye):continue
 		var path:PackedVector3Array=lanes[i][0]
 		var arc:PackedFloat32Array=lanes[i][1]

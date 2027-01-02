@@ -53,3 +53,38 @@ def restore(folder, manifest):
             temp.unlink(missing_ok=True)
     with ThreadPoolExecutor(max_workers=5) as pool:
         list(pool.map(ensure,manifest))
+
+
+def restore_motion239(folder, manifest):
+    """Keep the additional desktop and phone assets outside Git history."""
+    folder.mkdir(exist_ok=True)
+    url = 'https://github.com/v1shay/SpiderMan/releases/download/motion239/'
+
+    def ensure(name):
+        if not re.fullmatch(r'motion239-[a-z]+\.zip', name):
+            raise ValueError(name)
+        target = folder / name
+        if target.exists():
+            return
+        temp = target.with_suffix('.partial')
+        try:
+            for attempt in range(4):
+                try:
+                    h = hashlib.sha256()
+                    with urllib.request.urlopen(url + name, timeout=120) as response, temp.open('wb') as out:
+                        while block := response.read(1024 * 1024):
+                            h.update(block)
+                            out.write(block)
+                    if h.hexdigest() != manifest[name]:
+                        raise ValueError('Incomplete download ' + name)
+                    temp.replace(target)
+                    return
+                except (OSError, ValueError):
+                    if attempt == 3:
+                        raise
+                    time.sleep(2**attempt)
+        finally:
+            temp.unlink(missing_ok=True)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        list(pool.map(ensure, manifest))

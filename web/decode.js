@@ -1,11 +1,15 @@
 let pending=Promise.resolve()
 const decoding39=new Map()
-onmessage=({data:{token39,parts,cancel39}})=>{
+onmessage=({data:{token39,parts,cancel39,level}})=>{
  if(cancel39!==undefined){decoding39.get(cancel39)?.abort();return}
  const [id,key,length,...sizes]=parts
  const ctrl=new AbortController()
  const signal=ctrl.signal
  decoding39.set(token39,ctrl)
+ // The serial decoder queue must never wait on optional geometry.
+ let indices=null
+ if(level)fetch(level,{priority:'low',signal}).then(r=>r.ok?r.arrayBuffer():null)
+    .then(bytes=>{indices=bytes}).catch(()=>{})
  const packet=fetch(key===null?'models/'+id+'.res':(key.startsWith('paint41-')?'':'data/')+key+'.bin',{priority:'low',signal}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
  pending=pending.then(async()=>{
   const buffer=await packet
@@ -42,8 +46,9 @@ onmessage=({data:{token39,parts,cancel39}})=>{
    transfer.push(rgba.buffer)
   }
   if(off!==buffer.byteLength)throw Error()
-  if(!signal.aborted)postMessage({id,token39,type:'painted',data:new Uint8Array(buffer,0,length),paints},transfer)
- }).catch(()=>{if(!signal.aborted)postMessage({id,token39,type:'retry'})}).finally(()=>decoding39.delete(token39))
+  if(indices)transfer.push(indices)
+  if(!signal.aborted)postMessage({id,token39,type:'painted',levels:indices?new Uint8Array(indices):null,data:new Uint8Array(buffer,0,length),paints},transfer)
+ }).catch(()=>{if(!signal.aborted)postMessage({id,token39,type:'retry'})}).finally(()=>{ctrl.abort();decoding39.delete(token39)})
 }
 
 // Pack successive RGBA8 levels in Godot Image order on the decoder worker.

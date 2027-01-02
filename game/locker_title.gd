@@ -6,14 +6,18 @@ const VENOM := 42
 const RED := 0
 const GLITCH := .29
 const TITLES := {
+	"nemesis_psp":4,"chasm":4,"night_monkey":10,"spidey2000":4,"mua09":4,"all_new_classic":4,"noir":5,"classic2099":4,"rivals_miles":4,"rivals_mcu":4,"de_mist":4,"miles_jacket":5,"phantom_blue":4,"ultimate_game":4,"sm3_game":4,
 	"gwen":5, "peter":5, "miles":5, "street":5,
 	"stark":12, "homemade":12, "iron_spider":6, "hybrid":3,
 	"final_swing":3, "brand_new_day":3, "masked":10, "unmasked":10,
 	"black_gold":11, "gold_unmasked":11, "tasm1":8, "tasm2":8,
 	"spiderman":4, "scarlet":4, "ultimate_1610":4, "web_shadows":11,
-	"future_foundation":RED, "battle_pass":RED, "zero":RED,
+	"future_foundation":RED, "battle_pass":RED, "superior":RED, "ps4":RED, "ps4_alt":RED, "ps2":4, "spider_scarlet":4,
 	"black_suited":VENOM, "symbiote_blend":VENOM,
-	"symbiote_ps5":VENOM, "ultimate_black":VENOM,
+	"symbiote_ps5":VENOM, "tasm2_black":VENOM,
+	"tasm1_alt":8, "tasm2_movie":8, "tasm2_2014":8,
+	"miles_alt":5, "punk_open":5, "punk_mask":5, "sm2099_atsv":5, "pavitr":5,
+	"sm2099":4, "alliance3":4, "edge_time":4,
 }
 
 var active_title := -1

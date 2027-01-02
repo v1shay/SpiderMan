@@ -15,7 +15,10 @@ static func load_carry() -> bool:
 		carry_bank = load(CARRY_PATH) as AnimationLibrary
 	return carry_bank != null
 
-const VENOM_GAMEPLAY = preload("res://libraries/venom_gameplay.res")
+var charge_bank: AnimationLibrary
+var venom_gameplay: AnimationLibrary
+var locker_only := false
+var awaiting_bank := false
 
 const Suits = preload("res://suit_catalog.gd")
 const CHARACTERS = Suits.TAGS
@@ -154,7 +157,7 @@ const CLIPS := {
 	"corner_curl_mirror": "mixamo_corkscrew_evade_5b6c469b",
 	"duck_shoulders": "ducking",
 	"duck_slide": "running_slide",
-	"idle": "locomotion_pack_idle_4b0f686d",
+	"idle": "action_adventure_pack_idle_2_a494fe1b",
 	"idle_shift": "action_adventure_pack_idle_2_a494fe1b",
 	"idle_ready": "action_adventure_pack_idle_4_a3ecf475",
 	"walk": "locomotion_pack_walking_6c5a5ded",
@@ -243,7 +246,7 @@ const CLIPS := {
 	"swing_jump": "mixamo_swing_to_land_high_leg_0c564856",
 	"swing_jump_left": "mixamo_swing_to_land_high_leg_0c564856",
 }
-const IDLES := ["idle", "idle_shift"]
+const IDLES := ["idle", "idle_personality"]
 const WALKS := ["walk", "walk_brisk", "walk_light"]
 const RUNS := ["sprint", "sprint_stride", "sprint_quick", "sprint_light"]
 const BRAKES := ["stop", "stop_mirror"]
@@ -429,8 +432,9 @@ var motion_neutral: Array = []
 var motion_velocity := Vector3.ZERO
 var motion_steer := 0.0
 var jacket: StreetCloth
+const NoirCoat = preload("res://noir_coat.gd")
+var coat: NoirCoat
 var _venom_sequence := 0
-var _fall_sequence := 0
 var _venom_route := ""
 var _venom_route_left := false
 var motion_age := 0.0
@@ -457,6 +461,8 @@ var _angular_velocity := PackedVector3Array()
 var _outgoing_velocity := PackedVector3Array()
 var _hips_from := Vector3.ZERO
 var restore_base_pose: Callable
+var _joined_swing := false
+var _recovering_sweep := false
 var _blend_age := 0.0
 var _blending_from_trick := false
 var _blending_from_wall := false
@@ -481,6 +487,8 @@ func choose(who: int) -> void:
 			venom.native.free()
 		venom = VenomMotion.new()
 		model.free()
+	_fists.clear()
+	_open_digits.clear()
 	index = who
 	var tag: String = CHARACTERS[index]
 	model = (load("res://characters/%s.glb" % tag) as PackedScene).instantiate() as Node3D
@@ -504,20 +512,28 @@ func choose(who: int) -> void:
 	hips = bone("Hips")
 	_cache_dive_fingers()
 	var motion_tag := Suits.motion(tag)
-	var base := load("res://libraries/%s.res" % motion_tag) as AnimationLibrary
+	awaiting_bank = OS.has_feature("web") and not FileAccess.file_exists("res://libraries/traversal.res")
+	locker_only = motion_tag=="peter" and awaiting_bank
+	var base := load("res://libraries/locker.res" if locker_only else "res://libraries/%s.res" % motion_tag) as AnimationLibrary
 	var tricks_path := "res://libraries/tricks/%s.res" % motion_tag
 	var tricks := load(tricks_path) as AnimationLibrary if ResourceLoader.exists(tricks_path) else null
 	var baked: bool = base.has_meta("baked_gameplay")
 	motion_neutral = base.get_meta("motion_neutral", [])
+	coat = NoirCoat.new(rig,hips) if tag == "noir" else null
 	jacket = StreetCloth.new(self) if tag == "street" else null
 	source = AnimationLibrary.new() if baked else base.duplicate() as AnimationLibrary
 	if tricks:
 		for clip in tricks.get_animation_list():
 			source.add_animation(clip, tricks.get_animation(clip))
 	prepared = base.duplicate() as AnimationLibrary if baked else AnimationLibrary.new()
-	if not baked:
+	if not baked and not awaiting_bank:
 		for trick: String in STRAIGHT_RELEASE_TRICKS + BANKED_RELEASE_TRICKS + MIRRORED_RELEASE_TRICKS + ZIP_MOTIONS + POINT_MOTIONS:
 			prepare_motion(trick)
+	# Both the dismount and gameplay sample motion/idle directly.
+	if prepared.has_animation("idle_shift"):
+		if prepared.has_animation("idle"):
+			prepared.remove_animation("idle")
+		prepared.add_animation("idle", prepared.get_animation("idle_shift"))
 	player = AnimationPlayer.new()
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	model.add_child(player)
@@ -535,20 +551,41 @@ func choose(who: int) -> void:
 		pole_neutral.append(rig.get_bone_pose_rotation(joint))
 var pole_neutral:Array[Quaternion]=[]
 
+func mount_gameplay() -> void:
+	awaiting_bank=false
+	charge_bank=load("res://libraries/charge.res") as AnimationLibrary
+	Takes.BANK=load("res://libraries/traversal.res") as AnimationLibrary
+	venom_gameplay = load("res://libraries/venom_gameplay.res") as AnimationLibrary
+	if not locker_only:return
+	var full := load("res://libraries/peter.res") as AnimationLibrary
+	for key in full.get_animation_list():
+		if not prepared.has_animation(key):
+			prepared.add_animation(key,full.get_animation(key))
+	locker_only=false
+
 func bone(label: String) -> int:
 	return bone_ids.get(label, -1)
+
+func grounded_idle() -> String:
+	if current == "idle_personality":
+		return "idle" if motion_age >= player.current_animation_length else current
+	if current == "idle" and motion_age < 4.6:
+		return current
+	return "idle_personality"
 
 func play_motion(key: String, rate := 1.0, restart := false, source_override := -1) -> void:
 	var gameplay := not key.begins_with("preview/")
 	var mode_changed := gameplay and _playing_venom_only != venom_only
-	if current == key and not restart and not mode_changed:
+	var draw_changed := key == "jump_charge" and (source_override == Takes.DRAW) != (takes.active in [Takes.SLING_BRACE,"Spiderman_WebZip","WireExtend"])
+	if current == key and not restart and not mode_changed and not draw_changed:
 		player.speed_scale = _motion_rate(key, rate)
 		return
 	var phase := -1.0
 	if mode_changed and current == key and not restart and player.current_animation_length > 0.0:
 		phase = player.current_animation_position / player.current_animation_length
-	var take := takes.resolve(self, key, source_override)
-	var use_venom := take.is_empty() and gameplay and not key.begins_with("thread_") and (venom_only or (_use_venom(key) if source_override < 0 else source_override == 1))
+	# A route override or the animation preset must never replace Falling Idle.
+	var take := [] if awaiting_bank or key == "fall" else takes.resolve(self, key, source_override)
+	var use_venom := key != "fall" and key not in IDLES and not awaiting_bank and take.is_empty() and gameplay and not key.begins_with("thread_") and (venom_only or (_use_venom(key) if source_override < 0 else source_override == 1))
 	var next_venom := str(VenomTraversal.profile(key)[0]) if use_venom else ""
 	if not take.is_empty(): next_venom = take[0]
 	if mode_changed and current == key and not restart and current_venom == next_venom:
@@ -559,6 +596,10 @@ func play_motion(key: String, rate := 1.0, restart := false, source_override := 
 	var animation: Animation
 	if not take.is_empty():
 		var mirrored := take_mirror(key)
+		if source_override in [Takes.DRAW,Takes.SLING_LAUNCH]:mirrored=takes.draw_left
+		elif source_override==Takes.EXIT:mirrored=takes.air.mirror
+		elif source_override in [Takes.POINT_DRAW,Takes.ZIP_DRAW]:mirrored=_venom_route_left
+		elif source_override==Takes.SINGLE:mirrored=key.ends_with("_mirror")
 		motion_name = take_name(key, take, mirrored)
 		animation = prepare_take(key, take, mirrored)
 	elif use_venom:
@@ -577,15 +618,27 @@ func play_motion(key: String, rate := 1.0, restart := false, source_override := 
 	if take.is_empty() and not current.is_empty() and (key in SWING_RELEASES or key in SWING_ENTRIES) and key != "run_swing" and (
 			key not in SWING_STARTS and not (use_venom and key in SWING_RELEASES)):
 		start_time = match_transition_pose(animation).y
-	# Both parts of Wire Swing Jump share the same authored boundary frame.
+	# Match the actual outgoing pose, including interrupted flips, without
+	# delaying the new cast or replaying the previous trick.
+	if key in SWING_ENTRIES and (current in RELEASE_FLIPS or current in SWING_RELEASES):
+		start_time = match_transition_pose(animation).y
+		if takes.family == "roll" and not take.is_empty():
+			start_time = minf(start_time,animation.length * .08)
+	elif key in SWING_RELEASES and not take.is_empty() and takes.finish not in ["double","open","recover"]:
+		start_time = minf(match_transition_pose(animation).y,animation.length*.13)
+	# Both halves of a paired exit share the same authored boundary frame.
+	_recovering_sweep = current in SWING_RELEASES and current_venom == "H_Biohazard_WireSwingAttack2" and key in ["soar","fall"]
+	_joined_swing = key in SWING_BODIES and current in SWING_ENTRIES and not take.is_empty() and current_venom == next_venom
 	var same_take := (key == "swing_backflip" and current in SWING_RELEASES
-		and next_venom in ["WireSwingJump","Spiderman_WireSwingJump"] and current_venom == next_venom)
+		and (next_venom == "WireSwingJump" or not take.is_empty()) and current_venom == next_venom)
 	if key in ZIP_MOTIONS and current in ZIP_MOTIONS and next_venom != "" and next_venom == current_venom:
-		same_take = is_equal_approx(VenomTraversal.profile(current)[2],VenomTraversal.profile(key)[1])
+		same_take = next_venom=="DI_slingshot_01" or is_equal_approx(VenomTraversal.profile(current)[2],VenomTraversal.profile(key)[1])
 	var blend := .085 if key in ["jump", "run_jump"] else .15
 	# The crane turn already blends the entire rig. Capturing that overlay
 	# as the source of another fade would turn the pelvis twice.
-	if same_take or (key == "fall" and current == "run_jump" and restore_base_pose.is_valid()):
+	if key in IDLES and current in IDLES:
+		blend = .36
+	if same_take or (key == "fall" and current == "run_jump" and not takes.launched and restore_base_pose.is_valid()):
 		_pose_from.clear()
 		_blending_from_wall = false
 		blend = 0.0
@@ -621,6 +674,8 @@ func play_motion(key: String, rate := 1.0, restart := false, source_override := 
 	if key.begins_with(VenomMotion.KEY):
 		current_venom = key.trim_prefix(VenomMotion.KEY)
 	player.speed_scale = _motion_rate(key, rate)
+	if source_override==Takes.EXIT:
+		takes.air.start_phase=start_time/animation.length
 	motion_age = 0.0
 
 static func motion_source(key: String) -> String:
@@ -630,6 +685,12 @@ func prepare_motion(key: String) -> Animation:
 	var motion_name := key.replace("/", "_")
 	if prepared.has_animation(motion_name):
 		return prepared.get_animation(motion_name)
+	if key == "idle_personality":
+		var original_idle: Animation = preload("res://libraries/personality.res")
+		var personality := VenomMotion.retarget_span(self, original_idle, Vector3(0, original_idle.length, original_idle.length), false)
+		personality.loop_mode = Animation.LOOP_LINEAR
+		prepared.add_animation(motion_name, personality)
+		return personality
 	var id: String = motion_source(key)
 	if id.begins_with(VenomMotion.PREFIX):
 		var preview := VenomMotion.retarget(self, id.trim_prefix(VenomMotion.PREFIX))
@@ -669,10 +730,6 @@ func venom_swing() -> bool:
 func begin_venom_route(action: String, left: bool) -> void:
 	_venom_route = action
 	_venom_route_left = left
-
-func active_fall_source() -> int:
-	_fall_sequence += 1
-	return int(venom_enabled and posmod(hash([index, _fall_sequence, "fall"]), 2) == 0)
 
 func _venom_roll() -> float:
 	_venom_sequence += 1
@@ -716,7 +773,8 @@ func prepare_venom(key: String, mirrored := false) -> Animation:
 	if prepared.has_animation(motion_name):
 		return prepared.get_animation(motion_name)
 	var profile := VenomTraversal.profile(key)
-	var bank := VENOM_GAMEPLAY
+	if not venom_gameplay:venom_gameplay=load("res://libraries/venom_gameplay.res") as AnimationLibrary
+	var bank := venom_gameplay
 	if key.begins_with("carry_"):
 		if not load_carry(): return null
 		bank = carry_bank
@@ -728,6 +786,7 @@ func prepare_venom(key: String, mirrored := false) -> Animation:
 		duration = CONTACT_SEGMENTS[key].z
 	var segment := Vector3(float(profile[1]) * original.length, float(profile[2]) * original.length, duration)
 	var clip := VenomMotion.retarget_span(self, original, segment, mirrored)
+	if key in SWING_BODIES or key in SWING_ENTRIES or key in SWING_RELEASES:_fit_neck(clip)
 	clip.loop_mode = Animation.LOOP_LINEAR if key.begins_with("carry_walk") or key.begins_with("carry_run") or key.begins_with("carry_idle") or key in IDLES or key in GAIT or key in WALL_LOOPS or key in ["soar", "fall", "ledge_hang"] else Animation.LOOP_NONE
 	keep_in_place(clip, key)
 	if key.begins_with("turn_"):
@@ -739,19 +798,78 @@ func prepare_venom(key: String, mirrored := false) -> Animation:
 
 func take_mirror(key: String) -> bool:
 	if key in SWING_ENTRIES or key in SWING_RELEASES or key in SWING_BODIES or key == "swing_backflip":
+		# These takes were authored with the left hand high.
+		if (key in SWING_BODIES or key in SWING_ENTRIES) and takes.family in ["inside","tuck","coil","pull"]:return not web_left
 		return web_left
 	return key.ends_with("_mirror")
 
 func take_name(key: String, take: Array, mirrored: bool) -> String:
-	return "catalog_" + key + "_" + str(take[0]) + ("_left" if mirrored else "")
+	var span_id := "_" + str(take[1]) + "_" + str(take[2]) if key == "run_jump" or key in SWING_RELEASES or take[0]=="H_Biohazard_WireSwingAttack2" else ""
+	return "catalog_" + key + "_" + str(take[0]) + span_id + ("_left" if mirrored else "")
+
+static var infinity_bank: AnimationLibrary
+static var swing_bank: AnimationLibrary
+
+# M_power_10 freezes inverted after 80%. Complete the roll using the
+# mirrored side dodge as the legs come back underneath the torso. Build once per
+# rig/hand so the controller still owns the full 0.62 second release clock.
+func _complete_roll(clip: Animation, mirrored: bool) -> void:
+	var src := Takes.BANK.get_animation("Spiderman_DodgeLeft")
+	var recovery := VenomMotion.retarget_span(self, src, Vector3(.22*src.length,.74*src.length,.33), not mirrored)
+	for track in clip.get_track_count():
+		var kind := clip.track_get_type(track)
+		var other := recovery.find_track(clip.track_get_path(track),kind)
+		if other < 0:continue
+		var values := []
+		for frame in clip.track_get_key_count(track):
+			var t := clip.track_get_key_time(track,frame)
+			var at := minf(t + .083*smoothstep(.0,.21,t),clip.length)
+			var tail := clampf(t-(clip.length-recovery.length),0.,recovery.length)
+			var mix := smoothstep(clip.length-.36,clip.length-.16,t)
+			if kind == Animation.TYPE_ROTATION_3D:
+				var q := clip.rotation_track_interpolate(track,at)
+				values.append(q.slerp(recovery.rotation_track_interpolate(other,tail),mix).normalized())
+			else:
+				var point := clip.position_track_interpolate(track,at)
+				values.append(point.lerp(recovery.position_track_interpolate(other,tail),mix))
+		for frame in values.size():
+			clip.track_set_key_value(track,frame,values[frame])
 
 func prepare_take(key: String, take: Array, mirrored: bool) -> Animation:
 	var id := take_name(key, take, mirrored)
 	if prepared.has_animation(id): return prepared.get_animation(id)
-	var original := Takes.BANK.get_animation(take[0])
+	var tag := str(take[0])
+	if tag.begins_with("@"):
+		var move:=tag.substr(1)
+		if mirrored and (move+"_mirror") in MIRRORED:move+="_mirror"
+		var baked:=prepare_motion(move)
+		if baked:
+			prepared.add_animation(id,baked)
+			return baked
+		tag="DodgeLeft"
+	var bank := Takes.BANK
+	if tag.begins_with("DI_"):
+		if not infinity_bank:infinity_bank=load("res://infinity_air.res")
+		bank=infinity_bank
+	elif not bank.has_animation(tag):
+		if not venom_gameplay:venom_gameplay=load("res://libraries/venom_gameplay.res")
+		if venom_gameplay.has_animation(tag):bank=venom_gameplay
+		elif tag in [Takes.SLING_BRACE,Takes.SLING_FLIGHT] or key in SWING_ENTRIES or key in SWING_BODIES or key in SWING_RELEASES or key=="swing_backflip":
+			if not swing_bank:swing_bank=load("res://swing_bank.res")
+			bank=swing_bank
+		else:
+			if not charge_bank:charge_bank=load("res://libraries/charge.res")
+			bank=charge_bank
+	var original := bank.get_animation(tag)
 	var span := Vector3(take[1]*original.length, take[2]*original.length, original.length)
 	if AIR_SEGMENTS.has(key): span.z = AIR_SEGMENTS[key].z
+	if key in SWING_RELEASES and take.size()>3:span.z=.76
+	if key=="run_jump" and tag in [Takes.SLING_FLIGHT,"Spiderman_WebZip","WireExtend"]:span.z=.52
+	if tag.begins_with("DI_dive") or key in IDLES:span.z=span.y-span.x
 	var clip := VenomMotion.retarget_span(self, original, span, mirrored)
+	if (key=="swing_backflip" or key in SWING_RELEASES) and tag=="M_power_10":
+		_complete_roll(clip,mirrored)
+	_fit_neck(clip)
 	clip.loop_mode = Animation.LOOP_LINEAR if key in GAIT else Animation.LOOP_NONE
 	keep_in_place(clip, key)
 	prepared.add_animation(id, clip)
@@ -980,11 +1098,17 @@ func advance(dt: float, web_on: bool, anchor: Vector3, fixed_phase: float = -1.0
 		ground_speed := 0.0, web_shape := Vector2.ZERO, swing_pose := Vector4.ZERO, air_pose := Vector2.ZERO,
 		swing_expression := Vector3.ZERO, wing_pose := false) -> void:
 	if restore_base_pose.is_valid(): restore_base_pose.call()
+	# Bank clips without finger tracks leave the previous IK pose in place.
+	# Restore the exact pre-grip rotations before sampling the next frame.
+	if not _open_digits.is_empty():
+		for joint in _open_digits:
+			rig.set_bone_pose_rotation(joint,_open_digits[joint])
+		_open_digits.clear()
 	motion_age += dt
 	var prior := player.current_animation_position
 	# Only sample loose airborne cycles on twos. Keep physics, camera, hand
 	# contacts, grounded gait and authored move clocks at their native rate.
-	if stepped_air and current in ["fall", "fall_fast"] and not web_on and fixed_phase < 0. and motion_age > .18:
+	if stepped_air and current in ["fall", "fall_fast"] and not web_on and fixed_phase < 0. and motion_age > .18 and not (_recovering_sweep and not _pose_from.is_empty()):
 		_pose_debt += dt
 		var slice := floorf(_pose_debt * 12.) / 12.
 		if slice > 0.:
@@ -1004,7 +1128,7 @@ func advance(dt: float, web_on: bool, anchor: Vector3, fixed_phase: float = -1.0
 		if not current_venom.is_empty() and current in SWING_BODIES:
 			var bands: Vector3 = SWING_BODIES[current]
 			fixed_phase = remap(fixed_phase, bands.x, bands.z, .08, .93)
-		var edge := 0. if current in ZIP_MOTIONS or current in POINT_MOTIONS else .04
+		var edge := 0. if current == "jump_charge" and current_venom in [Takes.SLING_BRACE,"WireExtend","Spiderman_WebZip"] or current in SWING_RELEASES or current in ZIP_MOTIONS or current in POINT_MOTIONS else .04
 		var time := clampf(fixed_phase, edge, 1.-edge) * player.current_animation_length
 		player.seek(time, true)
 	if venom.native != null:
@@ -1045,6 +1169,8 @@ func advance(dt: float, web_on: bool, anchor: Vector3, fixed_phase: float = -1.0
 		shape_swing(swing_pose, web_shape, swing_expression)
 	elif wing_pose:
 		pass # Wing rig shapes the sampled clip after body clearance.
+	elif current_venom.begins_with("DI_dive"):
+		rotate_joint(bone("Spine2"),Vector3.BACK,web_shape.y*.12)
 	elif current == "dive_recover":
 		shape_glide(air_pose, web_shape.y)
 	elif current in DIVE_POSES or (current in ["fall", "dive_entry"] and air_pose.x > .001):
@@ -1065,9 +1191,27 @@ func advance(dt: float, web_on: bool, anchor: Vector3, fixed_phase: float = -1.0
 		shape_swing_hands(dt, anchor, web_shape.x, swing_pose, web_shape.y)
 	else:
 		_support_grip = 0.
+	if takes.active == "A_Ultimate_END_RM" or (not takes.charged_take.is_empty() and takes.active == takes.charged_take[0]):
+		relax_air_wrists()
 	record_pose_motion(dt)
 	if jacket != null:
 		jacket.advance(self, dt)
+
+# Limit twist in forearm-local space first. Aligning the fingers alone
+# cannot detect a palm rotated 180 degrees around the forearm.
+func relax_air_wrists() -> void:
+	for left in [true,false]:
+		var hand := left_hand if left else right_hand
+		var middle := bone("LeftHandMiddle1" if left else "RightHandMiddle1")
+		if mini(hand,middle)<0:continue
+		var rest := rig.get_bone_rest(hand).basis.orthonormalized().get_rotation_quaternion()
+		var pose := rig.get_bone_pose_rotation(hand)
+		var twist := rest.angle_to(pose)
+		if twist > .82:rig.set_bone_pose_rotation(hand,rest.slerp(pose,.82/twist))
+		var axis := limb_direction(left_lower if left else right_lower,hand)
+		var palm := limb_direction(hand,middle)
+		var bend := palm.angle_to(axis)
+		if bend > .47:aim_joint(hand,palm,axis,1.-.47/bend)
 
 func shape_swing_hands(dt: float, anchor: Vector3, load: float, pose: Vector4, steer: float) -> void:
 	# Solve in the moving shoulder frame, including inverted and mirrored takes.
@@ -1087,12 +1231,13 @@ func shape_swing_hands(dt: float, anchor: Vector3, load: float, pose: Vector4, s
 	var guard := 1. - smoothstep(1.4, 2.4, clearance)
 	guard = maxf(guard, smoothstep(.15, 1.8, offset.dot(up) / maxf(span, .001)))
 	var sweep := outward * (.94 - .36 * pose.w) - up * (.58 - .24 * pose.z) - forward * (.25 + .55 * pose.w - .20 * pose.x)
-	var together := takes.active in ["Spiderman_WireSwing","Biohazard_WebSwing3"]
+	var together := takes.paired_hands()
 	var weight := 0. if together else engagement * maxf(guard, .26)
 	aim_joint(arm, limb_direction(arm, elbow), sweep, weight)
 	aim_joint(elbow, limb_direction(elbow, wrist), outward * .58 - up * (.79 + .16 * steer) - forward * .23, weight)
 	# A paired catch must be reachable from both shoulders, even under side load.
-	var paired := (together and current in SWING_BODIES) or current in ["swing_reach", "swing_catch", "swing_hang", "swing_fold"]
+	var paired := (together and (current in SWING_BODIES or current in SWING_ENTRIES)) or (
+		takes.active.is_empty() and current in ["swing_reach", "swing_catch", "swing_hang", "swing_fold"])
 	_support_grip = move_toward(_support_grip, float(paired), dt * 7.)
 	if _support_grip > 0.:
 		_pair_grip(anchor, load, engagement, arm, elbow, wrist, center, outward, up, forward)
@@ -1107,6 +1252,65 @@ func shape_swing_hands(dt: float, anchor: Vector3, load: float, pose: Vector4, s
 		if bend > .30:
 			aim_joint(hand, palm, axis, engagement * (1. - .30 / bend))
 
+	if _support_grip > 0.:
+		close_web_hand(web_left, engagement)
+		close_web_hand(not web_left, engagement * _support_grip)
+
+func swing_contact() -> Vector3:
+	return hand_position().lerp(web_contact(web_left),_support_grip) if _support_grip>0. else hand_position()
+
+# Build each fist once from this suit's rest pose. Local rotations keep the
+# thumb opposed to the fingers even when a held animation stops advancing.
+var _fists := {}
+var _open_digits := {}
+
+func close_web_hand(left: bool, weight: float) -> void:
+	if weight <= .001:return
+	if not _fists.has(left):
+		var chain := "LeftHand" if left else "RightHand"
+		var hand := bone(chain)
+		var middle := bone(chain+"Middle1")
+		var pinky := bone(chain+"Pinky1")
+		var index_id := bone(chain+"Index1")
+		if mini(mini(hand,middle),mini(pinky,index_id)) < 0:return
+		var fist := {}
+		var along := limb_direction(hand,middle)
+		var across := limb_direction(pinky,index_id)
+		var palm := along.cross(across).normalized() * (-1. if left else 1.)
+		for digit in ["Index","Middle","Ring","Pinky","Thumb"]:
+			var stem: String = chain + digit
+			for j in range(1,4):
+				var id := bone(stem + str(j))
+				if id < 0:break
+				_open_digits[id] = rig.get_bone_pose_rotation(id)
+				rig.set_bone_pose_rotation(id,rig.get_bone_rest(id).basis.get_rotation_quaternion())
+				var next := bone(stem + str(j+1))
+				if next >= 0:
+					var aim := along.rotated(along.cross(palm).normalized(),[.96,2.27,2.98][j-1])
+					if digit == "Thumb":
+						aim = along * (.89-.23*j) + palm * (.77-.20*j) - across * (.23*j)
+					aim_joint(id,limb_direction(id,next),aim,1.)
+				fist[id] = rig.get_bone_pose_rotation(id)
+		_fists[left] = fist
+	var target: Dictionary = _fists[left]
+	for id in target:
+		if not _open_digits.has(id):_open_digits[id] = rig.get_bone_pose_rotation(id)
+		var original: Quaternion = _open_digits[id]
+		rig.set_bone_pose_rotation(id,original.slerp(target[id],weight))
+
+func web_contact(left: bool) -> Vector3:
+	var hand := left_hand if left else right_hand
+	var middle := bone("LeftHandMiddle1" if left else "RightHandMiddle1")
+	if mini(hand,middle) < 0:return wrist_position(left)
+	var wrist := joint_position(hand)
+	var knuckle := joint_position(middle)
+	var palm := hand_palm("Left" if left else "Right")
+	return rig.to_global(wrist.lerp(knuckle,.83) - palm * wrist.distance_to(knuckle)*.19)
+
+func support_contact() -> Vector3:
+	if _support_grip <= .68:return Vector3.INF
+	return web_contact(web_left).lerp(web_contact(not web_left),smoothstep(.68,1.,_support_grip))
+
 func _pair_grip(anchor: Vector3, load: float, engagement: float, arm: int, elbow: int, wrist: int,
 		center: Vector3, outward: Vector3, up: Vector3, forward: Vector3) -> void:
 	var line := (rig.to_local(anchor) - center).normalized()
@@ -1115,12 +1319,12 @@ func _pair_grip(anchor: Vector3, load: float, engagement: float, arm: int, elbow
 	var grip := center + reach * (forward * .58 + up * .30 + line * .21)
 	# Leave space for the lower fist even on the shorter, hunched rigs.
 	var head := rig.get_bone_global_pose(bone("Head")).origin
-	var lower := grip - line * reach * .14
+	var lower := grip - line * reach * .22
 	var clear := (forward - up * .55).normalized()
 	grip += clear * maxf(0., reach * .39 - (lower - head).dot(clear))
 	var blend := smoothstep(0., 1., _support_grip) * engagement
 	align_grip(web_left, rig.to_global(grip), load, blend, true, -outward - up)
-	align_grip(not web_left, rig.to_global(grip - line * reach * .14), load, blend, true, outward - up)
+	align_grip(not web_left, rig.to_global(grip - line * reach * .22), load, blend, true, outward - up)
 
 func shape_web_zip(phase: float, power: float, left: bool, elevation: float) -> void:
 	var handed := 1.0 if left else -1.0
@@ -1275,7 +1479,7 @@ func shape_swing(pose: Vector4, web_shape: Vector2, expression: Vector3) -> void
 		wide_reach = .36
 	elif current in ["swing_tuck", "swing_hang", "kick_tuck"]:
 		wide_reach = .15
-	if takes.active not in ["Spiderman_WireSwing","Biohazard_WebSwing3"]:
+	if not takes.paired_hands():
 		aim_joint(free_arm, limb_direction(free_arm, free_elbow), reach, (.22 + pull * .31 + wide_reach) * pose.y)
 	var leg := bone("RightUpLeg" if web_left else "LeftUpLeg")
 	var trailing_leg := bone("LeftUpLeg" if web_left else "RightUpLeg")
@@ -1309,6 +1513,7 @@ var dive_take := DiveTake.BULLET
 var dive_sign := 1.
 
 var _previous_dive := -1
+var _unused_dives := 0
 var _dive_digits: Array[int] = []
 var _dive_relaxed: Array[Quaternion] = []
 
@@ -1321,9 +1526,15 @@ func begin_dive(velocity: Vector3, facing: Vector3) -> void:
 	var bullet := (.36+.82*drop)*(.32 if _previous_dive == DiveTake.BULLET else 1.)
 	var flip := (.31+.72*pace+.26*(1.-drop))*(.32 if _previous_dive == DiveTake.FREEFALL else 1.)
 	var spin := (.23+.82*turn+.26*pace)*(.32 if _previous_dive == DiveTake.TORPEDO else 1.)
+	# Draw without replacement, retaining trajectory weights.
+	if _unused_dives==0:_unused_dives=7
+	if not (_unused_dives & 1):bullet=0.
+	if not (_unused_dives & 2):flip=0.
+	if not (_unused_dives & 4):spin=0.
 	var pick := randf()*(bullet+flip+spin)
 	dive_take = DiveTake.BULLET if pick < bullet else (DiveTake.FREEFALL if pick < bullet+flip else DiveTake.TORPEDO)
 	dive_sign = signf(lateral) if absf(lateral) > 1. else (1. if randf() < .5 else -1.)
+	_unused_dives &= ~(1 << dive_take)
 	_previous_dive = dive_take
 	_dive_ribs = 0.
 	_dive_hips = 0.
@@ -1618,12 +1829,14 @@ func blend_web_pose(dt: float) -> void:
 	if _pose_from.is_empty():
 		return
 	_blend_age += dt
-	var duration := .20
+	var duration := .28 if _recovering_sweep else .20
 	if current.begins_with("thread_"):
 		# Let the incoming swing unwind during the two-handed reach.
 		duration = .155 if current == "thread_cast" else .083
 	if current in SWING_ENTRIES or current in SWING_RELEASES:
-		duration = .12
+		duration = .16 if current in SWING_RELEASES else .12
+	elif _joined_swing and current in SWING_BODIES:
+		duration = .065
 	elif current in POINT_COILS:
 		duration = .069
 	elif current in ZIP_MOTIONS or current in POINT_MOTIONS:
@@ -1819,3 +2032,32 @@ func shape_digits(side: String, fingers: Vector3, palm: Vector3, spread: float, 
 			var direction := ray.normalized().rotated(curl_axis, minf(2.53, flex * amount))
 			aim_joint(joint, limb_direction(joint, child), direction, weight)
 
+
+# Work in chest space once per prepared clip. Never limit world rotation during flips.
+func _fit_neck(clip:Animation):
+	var n:=bone("Neck")
+	var h:=bone("Head")
+	if n<0 or h<0 or rig.get_bone_parent(h)!=n:return
+	var path:=str(model.get_path_to(rig))+":"
+	var nt:=clip.find_track(NodePath(path+str(rig.get_bone_name(n))),Animation.TYPE_ROTATION_3D)
+	var ht:=clip.find_track(NodePath(path+str(rig.get_bone_name(h))),Animation.TYPE_ROTATION_3D)
+	if nt<0 or ht<0 or clip.track_get_key_count(nt)!=clip.track_get_key_count(ht):return
+	var parent:=VenomMotion.neutral(self,rig.get_bone_parent(n))
+	var nr:=VenomMotion.neutral(self,n)
+	var hr:=VenomMotion.neutral(self,h)
+	for i in clip.track_get_key_count(nt):
+		var nq:Quaternion=clip.track_get_key_value(nt,i)
+		var hq:Quaternion=clip.track_get_key_value(ht,i)
+		var neck:Quaternion=(parent*nq*nr.inverse()).normalized()
+		var gaze:Quaternion=(parent*nq*hq*hr.inverse()).normalized()
+		var adjusted:=_soft_turn(neck,.61,.84)
+		var target:=_soft_turn(gaze,1.04,1.36)
+		var skull:=_soft_turn((adjusted.inverse()*target).normalized(),.65,.9)
+		clip.track_set_key_value(nt,i,(parent.inverse()*adjusted*nr).normalized())
+		clip.track_set_key_value(ht,i,(nr.inverse()*skull*hr).normalized())
+
+static func _soft_turn(q:Quaternion, start:float, stop:float)->Quaternion:
+	var angle:=Quaternion.IDENTITY.angle_to(q)
+	if angle<=start:return q
+	var arc:=stop-start
+	return Quaternion.IDENTITY.slerp(q,(start+arc*tanh((angle-start)/arc))/angle).normalized()

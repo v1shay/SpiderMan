@@ -146,9 +146,9 @@ func _refresh(pos:Vector3) -> void:
 		for a:Dictionary in cell[3]:
 			if pos.distance_squared_to(a.point)<84.*84.:_world.sockets.append(a)
 
-# The opening crane already has these packets. Mount its 5x5 safety
-# window in nearest-first order, without publishing a partial socket list.
-# This queue is independent of portal reservations and normal streaming.
+# The worker can finish the first batch before all three collision
+# streams cover the spawn. Keep expected cells queued across arrivals.
+# The forced scan at release remains the final safety check.
 var _opening_tiles:Array[int]=[]
 var _opening_center:=Vector2i.MAX
 func stage_opening(pos:Vector3) -> bool:
@@ -161,34 +161,57 @@ func stage_opening(pos:Vector3) -> bool:
 				for z in range(-ring,ring+1):
 					if maxi(absi(x),absi(z))!=ring:continue
 					var id:=(here.x+x)*1024+here.y+z
-					if id>=0 and id<_offset.size() and (_offset[id] or facades.has_tile(id) or curb.has_tile(id)):
+					if id<0 or id>=_offset.size():continue
+					if _offset[id] or facades.has_tile(id) or curb.has_tile(id) or missing_tile(id) or facades.missing_tile(id) or curb.missing_tile(id):
 						_opening_tiles.append(id)
-	while not _opening_tiles.is_empty():
-		var id:int=_opening_tiles.pop_front()
-		if active.has(id):continue
-		_load_tile(id)
-		# A packet that was late gets retried by the final forced scan.
+	# Skip waiting cells without losing their priority on the next frame.
+	for i in _opening_tiles.size():
+		var id:int=_opening_tiles[i]
+		if not active.has(id):
+			if missing_tile(id) or facades.missing_tile(id) or curb.missing_tile(id):continue
+			_load_tile(id)
+			if not active.has(id):continue
+		_opening_tiles.remove_at(i)
 		break
 	return _opening_tiles.is_empty()
+
+# The 7x7 window can turn over completely on a portal crossing. Keep
+# distant bodies registered until their turn, then remove each tile and
+# its lookup data together. Rebuild the list on moves and reservations.
+var _retiring:Array[int]=[]
+var _last_stream_frame:=-1
+func _retire_distant(start:int) -> void:
+	var count:=0
+	while not _retiring.is_empty() and count<3:
+		if count>0 and Time.get_ticks_usec()-start>=800:break
+		var id:int=_retiring.pop_back()
+		if reserved.has(id) or not active.has(id):continue
+		var old:Array=active[id]
+		triangles-=old[1]
+		props-=old[2]
+		remove_child(old[0])
+		old[0].queue_free()
+		facades.unload_tile(id)
+		curb.unload_tile(id)
+		active.erase(id)
+		count+=1
 
 func update_at(pos:Vector3,force:=false) -> void:
 	var here:=Vector2i(floori(pos.x/64.),floori(pos.z/64.))+Vector2i(512,512)
 	var start:=Time.get_ticks_usec()
 	var changed:=here!=_last or force
+	# Multiple physics ticks can run before one draw. Collision under
+	# the player stays synchronous, but outer rings get one slice per draw.
+	var frame:=Engine.get_process_frames()
+	var can_stream:=frame!=_last_stream_frame
 	if changed:
 		_last=here
 		_pending.clear()
-		for id:int in active.keys():
+		_retiring.clear()
+		for id:int in active:
 			var d:=Vector2i(id>>10,id&1023)-here
 			if maxi(absi(d.x),absi(d.y))>3 and not reserved.has(id):
-				var old:Array=active[id]
-				triangles-=old[1]
-				props-=old[2]
-				remove_child(old[0])
-				old[0].queue_free()
-				facades.unload_tile(id)
-				curb.unload_tile(id)
-				active.erase(id)
+				_retiring.append(id)
 		for ring in 4:
 			for x in range(-ring,ring+1):
 				for z in range(-ring,ring+1):
@@ -198,12 +221,15 @@ func update_at(pos:Vector3,force:=false) -> void:
 					if ring<=1 or (force and ring<=2):_load_tile(id)
 					else:_pending.append(id)
 		load_usec=Time.get_ticks_usec()-start
-	elif not _pending.is_empty():
+	elif can_stream and not _pending.is_empty():
 		while not _pending.is_empty():
 			var next_id=_pending.pop_front()
 			if not active.has(next_id):_load_tile(next_id)
 			if Time.get_ticks_usec()-start>=1200:break
 		load_usec=Time.get_ticks_usec()-start
+	if can_stream:
+		_last_stream_frame=frame
+		if not _retiring.is_empty():_retire_distant(start)
 	if changed or pos.distance_squared_to(_socket_center)>100. or (_pending.is_empty() and contacts_dirty):
 		_refresh(pos)
 		contacts_dirty=false

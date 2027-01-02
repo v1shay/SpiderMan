@@ -65,6 +65,7 @@ func setup(env,key):
 		motion_registered=true
 	mat.shader=load("res://atmos/ink.gdshader")
 	mat.set_shader_parameter("paper",cloud_seed)
+	
 	world.sky=Sky.new()
 	world.sky.process_mode=Sky.PROCESS_MODE_REALTIME
 	world.sky.radiance_size=Sky.RADIANCE_SIZE_256
@@ -101,6 +102,7 @@ func mix_keys(a,b,x):
 	return arr
 var published38={}
 static var motion_registered := false
+var load_tier:=0.
 var refresh_sky := true
 var last_sky := -1.
 func put(key,value):
@@ -130,7 +132,7 @@ func update(dt):
 	# Keep lighting changes and lightning immediate. Slowly moving clouds
 	# need a new environment sample only after a fraction of a texel.
 	var lightning=(weather==4 or style==3) and absf(fposmod(clock,11.3)-2.45)<1.
-	refresh_sky=dt<=0. or clock-last_sky>=.1 or lightning
+	refresh_sky=dt<=0. or clock-last_sky>=.72+load_tier*.36 or lightning or weather!=lighting_weather or absf(phase-lighting_phase)>.025
 	if refresh_sky:last_sky=clock
 	put("capture_rotation",-(azimuth+spin_angle))
 	var elevation=values[10]
@@ -255,10 +257,25 @@ func install(city):
 var light_candidates39:=[]
 var weather_bind38:=Vector2.INF
 var targets38:Array=[]
+var lighting_elapsed:=0.
+var lighting_weather:=-1
+var lighting_phase:=-1.
 func apply(city,camera,dt):
 	var pos=camera.global_position
 	altitude=pos.y
-	update(dt)
+	# The visible clouds, rain and camera stay frame synchronous. Batch
+	# expensive palette interpolation and shared material writes together.
+	lighting_elapsed+=dt
+	var relight=dt<=0. or lighting_elapsed>=.032+load_tier*.03 or weather!=lighting_weather or phase!=lighting_phase or weather==4 or style==3
+	if relight:
+		update(lighting_elapsed if dt>0. else 0.)
+		lighting_elapsed=0.
+		lighting_weather=weather
+		lighting_phase=phase
+	else:
+		var motion=Vector2(clock+clock_offset+lighting_elapsed,-(azimuth+spin_angle))
+		RenderingServer.global_shader_parameter_set("atlas_motion",motion)
+		city.clay.set_shader_parameter("cloud_motion",motion)
 	var r=city.runtime
 	var lamp=smoothstep(.16,.82,night)
 	if surface_weather!=Vector2(wet,snow):
@@ -268,12 +285,13 @@ func apply(city,camera,dt):
 		r.ground.set_shader_parameter("surface_weather",surface_weather)
 		r.lawns.set_shader_parameter("surface_weather",surface_weather)
 		r.player.thread_gap.gardens.canopy_material.set_shader_parameter("snow",snow)
-	if r.traffic.fleet:
-		var paint=r.traffic.fleet._shader
-		paint.set_shader_parameter("surface_weather",surface_weather)
-		paint.set_shader_parameter("night",night)
-		paint.set_shader_parameter("horizon",Vector3(horizon.r,horizon.g,horizon.b))
-		paint.set_shader_parameter("zenith",Vector3(zenith.r,zenith.g,zenith.b))
+	if relight and r.traffic.fleet:
+		r.traffic.fleet.distant.set_shader_parameter("surface_weather",surface_weather)
+		for paint in [r.traffic.fleet._shader,r.traffic.fleet.opaque]:
+			paint.set_shader_parameter("surface_weather",surface_weather)
+			paint.set_shader_parameter("night",night)
+			paint.set_shader_parameter("horizon",Vector3(horizon.r,horizon.g,horizon.b))
+			paint.set_shader_parameter("zenith",Vector3(zenith.r,zenith.g,zenith.b))
 	var glow=lamp*.88+.12*haze_factor()
 	lamp_check-=dt
 	if lamp_check<=0. or pos.distance_squared_to(last_lamp_pos)>81. or dt==0.:
@@ -282,7 +300,7 @@ func apply(city,camera,dt):
 		var lights=light_candidates39
 		lights.clear()
 		if glow>.03 and pos.y<56.:
-			for group in r.art.bulbs.values():
+			for group in r.art.nearby_lamps(pos):
 				for point in group:
 					var d=pos.distance_squared_to(point)
 					if d>=3600.:continue
@@ -304,7 +322,7 @@ func apply(city,camera,dt):
 	if targets38.size()!=r.materials.size()+3 or targets38[0]!=city.clay:
 		targets38=[city.clay,city.skim_material,r.lawns]+r.materials
 		weather_bind38=Vector2.INF
-	for target in targets38:
+	for target in targets38 if relight else []:
 		if not target:continue
 		target.set_shader_parameter("horizon",horizon38)
 		target.set_shader_parameter("zenith",sky38)
@@ -325,12 +343,12 @@ func apply(city,camera,dt):
 	if deck.visible:
 		deck.position=Vector3(pos.x,91.,pos.z)
 		deck_mat.set_shader_parameter("strength",sea*(1.-smoothstep(1200.,2500.,altitude)))
-		deck_mat.set_shader_parameter("clock",clock)
+		deck_mat.set_shader_parameter("clock",clock+lighting_elapsed)
 		deck_mat.set_shader_parameter("tint",Vector3(horizon.r,horizon.g,horizon.b))
 	drops.visible=maxf(wet,snow)>.01
 	if drops.visible:
 		drops.position=pos
-		drop_mat.set_shader_parameter("clock",clock)
+		drop_mat.set_shader_parameter("clock",clock+lighting_elapsed)
 		drop_mat.set_shader_parameter("amount",maxf(wet,snow))
 		drop_mat.set_shader_parameter("frost",snow)
 		drop_mat.set_shader_parameter("tint",Vector3(.6,.82,1.)*(1.-night*.51+snow*.66))

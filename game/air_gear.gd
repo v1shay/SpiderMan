@@ -122,8 +122,8 @@ func portrait(who: int,p: Vector3,width: float):
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = ATLAS if who>=0 else preload("res://assets/signal/wordmark.res")
 	if who>=0:
-		mat.uv1_scale = Vector3(.198,.198,1)
-		mat.uv1_offset = Vector3(.001+.2*(who%5),.001+.2*floorf(who/5.),0)
+		mat.uv1_scale = Vector3(.198,.08133,1)
+		mat.uv1_offset = Vector3(.001+.2*(who%5),.001+(1./12.)*floorf(who/5.),0)
 	else: art.size.y = width/mat.albedo_texture.get_size().aspect()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

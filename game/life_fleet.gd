@@ -12,11 +12,18 @@ var _colors:Array[Color]=[]
 var _batches:Array[MultiMesh]=[]
 var _used:=PackedInt32Array()
 var _previous:=PackedInt32Array()
+var blockers=preload("res://street_visibility.gd").new()
 var _center:=Vector3.ZERO
 var _inverse:=Transform3D.IDENTITY
 var _perspective:=false
 var _view:=Vector2.ONE
+var saving:=false
 var _shadow:=0
+var distant:=ShaderMaterial.new()
+var shells:Array[MultiMeshInstance3D]=[]
+var near_mask:=0
+var fade_mask:=0
+var opaque:=ShaderMaterial.new()
 var _shader:=ShaderMaterial.new()
 var _initialized:=false
 var _moving:Dictionary={}
@@ -32,6 +39,8 @@ var count:=0
 var submitted:=0
 var triangles:=0
 var batches:=0
+var projected_scale_sq:=1.
+var detail_scale:=1.
 var tiers:=PackedInt32Array([0,0,0])
 
 func _pool(mesh:Mesh,material:Material,label:String,cast:bool,custom:bool)->void:
@@ -47,6 +56,7 @@ func _pool(mesh:Mesh,material:Material,label:String,cast:bool,custom:bool)->void
 	node.name=label
 	node.multimesh=mm
 	node.material_override=material
+	shells.append(node)
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(node)
@@ -64,6 +74,26 @@ func _grow_pool(index:int)->void:
 	# Resizing may reset visible_instance_count. Force finish() to publish it.
 	_previous[index]=-1
 
+func restore_panels()->bool:
+	var stream:=FileAccess.open(ROOT+"fleet_full.bin",FileAccess.READ)
+	var textures:Array[Image]=[]
+	while stream.get_position()<stream.get_length():
+		var page=Image.new()
+		if page.load_webp_from_buffer(stream.get_buffer(stream.get_32()))!=OK:return false
+		# Upload native RGBA directly. Expanding the combined RGB array on
+		# the WebGL thread stalls an entire frame on Apple GPUs.
+		page.convert(Image.FORMAT_RGBA8)
+		page.generate_mipmaps()
+		textures.append(page)
+		await get_tree().process_frame
+	var array:=Texture2DArray.new()
+	if array.create_from_images(textures)==OK:
+		_shader.set_shader_parameter("panel",array)
+		opaque.set_shader_parameter("panel",array)
+		distant.set_shader_parameter("panel",array)
+		return true
+	return false
+
 func setup()->void:
 	if _initialized:return
 	var data:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"fleet.json"))
@@ -75,18 +105,27 @@ func setup()->void:
 	var stride:=stream.get_length()/n
 	for i in n:
 		var page=Image.new()
+		if i>0 and i%2==0:await get_tree().process_frame
 		page.load_webp_from_buffer(stream.get_buffer(stream.get_32()))
+		# Upload native RGBA directly. Expanding the combined RGB array on
+		# the WebGL thread stalls an entire frame on Apple GPUs.
+		page.convert(Image.FORMAT_RGBA8)
 		page.generate_mipmaps()
 		textures.append(page)
+	await get_tree().process_frame
 	var array:=Texture2DArray.new()
 	array.create_from_images(textures)
 	_shader.shader=preload("res://life/fleet.gdshader")
+	opaque.set_shader_parameter("panel",array)
 	_shader.set_shader_parameter("panel",array)
+	distant.set_shader_parameter("panel",array)
 	for rgb in PAINT:_colors.append(Color(rgb))
 	for vehicle in _fleet:
+		await get_tree().process_frame
+		var mesh=load(ROOT+"fleet_%s_2.res"%vehicle[0])
 		for tier in 3:
 			var label:="fleet_%s_%d"%[vehicle[0],tier]
-			_pool(load(ROOT+"fleet_%s_2.res"%vehicle[0]),_shader,label,tier==0,true)
+			_pool(mesh,_shader,label,tier==0,true)
 	_shadow=_batches.size()
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2.ONE
@@ -102,6 +141,8 @@ func setup()->void:
 func begin()->void:
 	# A moving car keeps its original body across district boundaries. Retain
 	# active IDs, while expiring cars removed by the simulation.
+	near_mask=0
+	fade_mask=0
 	_generation+=1
 	if _generation%240==0:
 		_moving=_recent
@@ -115,13 +156,18 @@ func begin()->void:
 	var cam:=get_viewport().get_camera_3d()
 	_perspective=cam!=null and cam.projection==Camera3D.PROJECTION_PERSPECTIVE
 	if cam!=null:
-		_center=cam.global_position
+		_center=cam.get_camera_transform().origin
+		if _perspective:blockers.prepare(_center)
 		_inverse=cam.get_camera_transform().affine_inverse()
 		if _perspective:
 			var area:=get_viewport().get_visible_rect().size
 			var ratio:=area.x/maxf(1.,area.y)
 			var slope:=tan(deg_to_rad(cam.fov)*.5)
 			_view=Vector2(slope*ratio,slope) if cam.keep_aspect==Camera3D.KEEP_HEIGHT else Vector2(slope,slope/ratio)
+			# Convert distance to projected size once per camera, preserving
+			# close detail during zoom and reducing subpixel panels at wide FOV.
+			var pixels:=clampf(area.y/(1750.*maxf(.1,_view.y)),.69,1.18)
+			projected_scale_sq=pow(maxf(.64,pixels*detail_scale),2.)
 
 func _mix(seed_id:int)->int:
 	var v:=(seed_id^(seed_id>>32))&0xffffffff
@@ -143,10 +189,47 @@ func _paint(model:int,seed_id:int,parked:bool,braking:bool)->Color:
 	paint.a=0. if parked else (1. if braking else .5)
 	return paint
 
+# Collision follows the same interpolated pose and model as the renderer,
+# independently of camera visibility, mesh downloads, and the draw limit.
+var contact_center:=Vector3.INF
+var contacts:Dictionary={}
+var car_shapes:Dictionary={}
+var _retired:Array[int]=[]
+const CONTACT_RANGE:=24.
+
+func _contact(pos:Vector3,dir:Vector3,seed_id:int,district:int,parked:bool):
+	var key:=seed_id*2+int(parked)
+	var body:AnimatableBody3D=contacts.get(key)
+	if body==null:
+		var model:=model_index(seed_id,district,parked)
+		if not parked:model=_moving.get(seed_id,model)
+		if not car_shapes.has(model):
+			var dims:Array=_fleet[model]
+			var shape:=BoxShape3D.new()
+			shape.size=Vector3(dims[1],dims[2],dims[3])
+			car_shapes[model]=shape
+		body=AnimatableBody3D.new()
+		body.sync_to_physics=false
+		body.collision_layer=1
+		body.collision_mask=0
+		body.set_meta("rideable_vehicle",true)
+		body.set_meta("semantic_kind","vehicle")
+		body.set_meta("vehicle_label","Car")
+		var box:=CollisionShape3D.new()
+		box.shape=car_shapes[model]
+		box.position.y=box.shape.size.y*.5
+		body.add_child(box)
+		add_child(body)
+		contacts[key]=body
+	body.set_meta("seen",_generation)
+	var pose:=Transform3D(Basis.looking_at(dir,Vector3.UP),pos)
+	if body.global_transform!=pose:body.global_transform=pose
+
 func may_submit_stalls(group:Vector4)->bool:
 	var center:=Vector3(group.x,group.y,group.z)
 	var r:=group.w
-	if center.distance_squared_to(_center)>(280.+r)*(280.+r):return false
+	if center.distance_squared_to(contact_center)<=(CONTACT_RANGE+r)*(CONTACT_RANGE+r):return true
+	if center.distance_squared_to(_center)>(165.+r)*(165.+r):return false
 	# Offscreen cars also feed the mirror field. Keep the complete 82 m
 	# square while writing it, regardless of the current camera direction.
 	if not _perspective:return true
@@ -156,9 +239,11 @@ func may_submit_stalls(group:Vector4)->bool:
 
 func put(pos:Vector3,dir:Vector3,seed_id:int,district:int,parked:bool,braking:bool)->void:
 	submitted+=1
+	if pos.distance_squared_to(contact_center)<CONTACT_RANGE*CONTACT_RANGE and dir.length_squared()>.0001:
+		_contact(pos,dir,seed_id,district,parked)
 	if count>=LIMIT:return
 	var range_sq:=pos.distance_squared_to(_center)
-	if range_sq>(280.*280. if parked else 271.*271.):return
+	if range_sq>(78.*78. if saving else (165.*165. if parked else 188.*188.)):return
 	if ray_actors and ray_actors.writing and absf(pos.x-_center.x)<82. and absf(pos.z-_center.z)<82.:
 		var kind:=4+absi(seed_id%6)
 		ray_actors.place(pos,kind)
@@ -167,6 +252,9 @@ func put(pos:Vector3,dir:Vector3,seed_id:int,district:int,parked:bool,braking:bo
 	if _perspective:
 		var q:=_inverse*pos
 		if q.z>5. or absf(q.x)>_view.x*(-q.z+4.)+5. or absf(q.y)>_view.y*(-q.z+4.)+5.:return
+		# Ray-field contributions above and simulation stay intact. Preserve
+		# close shadow casters, including the projected contact patch.
+		if range_sq>38.*38. and blockers.hidden(pos+Vector3.UP,5.):return
 	var model:=-1
 	if not parked:
 		model=_moving.get(seed_id,-1)
@@ -191,10 +279,17 @@ func put(pos:Vector3,dir:Vector3,seed_id:int,district:int,parked:bool,braking:bo
 				stall_slot=(stall_slot+1)%8192
 			parked_cache[seed_id]=cached
 		model=cached[0]
-	var tier:=0 if range_sq<31.*31. else (1 if range_sq<74.*74. else 2)
+	var screen_range:=range_sq/projected_scale_sq*(4. if saving else 1.)
+	var tier:=0 if screen_range<15.*15. else (1 if screen_range<36.*36. else 2)
 	var tr:Transform3D=cached[1] if parked else Transform3D(Basis(Vector3.UP,atan2(-dir.x,-dir.z)),pos)
 	if not parked and absf(dir.y)>.0001:tr.basis=Basis.looking_at(dir,Vector3.UP)
 	var i:=model*3+tier
+	# Reflection contribution is zero past 51 m. Retain a generous vehicle
+	# extent and camera motion margin, and never split a batch for this.
+	# Only vehicles immediately around the camera can cross the fade zone.
+	# Keep the complete tier-zero batch on the fade shader in that case.
+	if range_sq<9.*9.:fade_mask|=1<<i
+	if tier==2 and range_sq<58.*58.:near_mask|=1<<i
 	if tier<2 and not requested.has(i):
 		requested[i]=true
 		stream_link.model(40000+i)
@@ -210,7 +305,7 @@ func put(pos:Vector3,dir:Vector3,seed_id:int,district:int,parked:bool,braking:bo
 	tiers[tier]+=1
 	count+=1
 	triangles+=_fleet[model][4][tier]
-	if range_sq<150.*150.:
+	if range_sq<(28.*28. if saving else 80.*80.):
 		if _used[_shadow]==_batches[_shadow].instance_count:_grow_pool(_shadow)
 		if parked:
 			var shadow39:=_shadow*LIMIT+_used[_shadow]
@@ -227,12 +322,29 @@ func put(pos:Vector3,dir:Vector3,seed_id:int,district:int,parked:bool,braking:bo
 		_batches[_shadow].set_instance_transform(_used[_shadow],tr)
 		_used[_shadow]+=1
 
+var marked_cars:=false
 func finish()->void:
+	for key:int in contacts:
+		var body:AnimatableBody3D=contacts[key]
+		if body.get_meta("seen")!=_generation:
+			body.collision_layer=0
+			body.queue_free()
+			_retired.append(key)
+	for key in _retired:contacts.erase(key)
+	_retired.clear()
 	for i in _batches.size():
+		if _used[i] and i<_shadow:
+			var paint:=opaque
+			if fade_mask & (1<<i):paint=_shader
+			elif i%3==2 and not (near_mask & (1<<i)):paint=distant
+			if shells[i].material_override!=paint:shells[i].material_override=paint
 		if _used[i]!=_previous[i]:
 			_batches[i].visible_instance_count=_used[i]
 			_previous[i]=_used[i]
 		if _used[i]:batches+=1
+		if not marked_cars and i!=_shadow and _used[i] and OS.has_feature("web"):
+			marked_cars=true
+			JavaScriptBridge.eval("performance.mark('population-car-instances')")
 
 func stats()->Dictionary:
 	return {"submitted":submitted,"visible":count,"batches":batches,"triangles":triangles,"lod":tiers.duplicate()}

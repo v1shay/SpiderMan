@@ -2,6 +2,7 @@ extends Control
 ## Harbor's instrument cluster. Viewports cache the vector artwork and isolate
 ## the startup distortion from the game camera and the rest of the interface.
 const BOOT = preload("res://signal_boot.gdshader")
+const SUIT_BOOT = preload("res://hud/suit_boot.gdshader")
 const WORDMARK = preload("res://assets/signal/wordmark.res")
 const ENAMEL = preload("res://signal_wordmark.gdshader")
 const GLASS = preload("res://signal_glass.gdshader")
@@ -10,12 +11,12 @@ const MAP = preload("res://assets/signal/buildings.res")
 const ROSTER = preload("res://assets/signal/roster.res")
 const SIZES := [Vector2i(502,146),Vector2i(454,216)]
 const DELAY := [.49,0.]
-# The map bezel and the keycap centers use the same oblique basis.
+# Keycaps are positioned in map-panel coordinates.
 const MAP_CENTER := Vector2(300,108)
-const MAP_SLOPE := .05
-const MAP_LEAN := -.018
+# Common screen-space roll, midway between the old Signal meter and map baselines.
+const HUD_ROLL := deg_to_rad(4.68)
 const MAP_HALF := Vector2(105,68)
-const CAP_CENTER := MAP_CENTER - Vector2(206,206*MAP_SLOPE)
+const CAP_CENTER := MAP_CENTER - Vector2(206,0)
 const ACTIONS := [&"thread_gap",&"grind",&"zip",&"point_launch"]
 var key_names := PackedStringArray(["B","G","Z","C"])
 const INK := Color("050c21f8")
@@ -54,6 +55,134 @@ var _portrait_cache: SubViewport
 var performance_readout := Control.new()
 var _frame_stats := ""
 
+const Styles = preload("res://hud/styles.gd")
+var style := Styles.SIGNAL
+const Instrument = preload("res://hud/instrument.gd")
+var drawing: Instrument
+const Plate = preload("res://hud/plates.gd")
+var plate: Plate
+var badge_center := Vector2(66,61)
+var badge_radius := 50.
+var _bezel_cache: SubViewport
+var _rim: Control
+var _cache_images := {}
+var _sizes := SIZES.duplicate()
+var _center := MAP_CENTER
+var _window := Vector2(124,82)
+var _terrain := {}
+var _last_facing := Vector2.INF
+var facing := Vector2.UP
+
+func bind_terrain(inland, soil, lakes) -> void:
+	_terrain = {"inland":inland,"soil":soil,"park_lakes":lakes}
+	_apply_terrain()
+
+func _apply_terrain() -> void:
+	if _terrain.is_empty(): return
+	if style in [Styles.ULTIMATE,Styles.TABLET,Styles.FORT]:
+		chart.set_shader_parameter("inland",_terrain.inland)
+	if style == Styles.TABLET:
+		chart.set_shader_parameter("soil",_terrain.soil)
+		chart.set_shader_parameter("park_lakes",_terrain.park_lakes)
+		chart.set_shader_parameter("terrain_ready",true)
+
+func _select_style(next: int, index:int) -> void:
+	var id:int = Plate.GROUPS.get(Styles.TAGS[index],-1) if index>=0 and index<Styles.TAGS.size() else -1
+	if next == style and id == (plate.kind if plate else -1): return
+	plate = Plate.new(id) if id>=0 else null
+	style = next
+	drawing = Styles.DRAWINGS[style].new() if style else null
+	var tablet := style == Styles.TABLET
+	var factor := 1 if phone else 2
+	badge_center = plate.center() if plate else Styles.BADGES[style]
+	badge_radius = plate.radius() if plate else Styles.RADII[style]
+	_sizes[0] = plate.layout[2] if plate else Styles.LEFT[style]
+	_sizes[1] = _sizes[0] if tablet else Vector2i(454,246 if style == Styles.ULTIMATE else 216)
+	_center = Vector2(149,79) if tablet else Vector2(300,123) if style == Styles.ULTIMATE else MAP_CENTER
+	_window = Styles.HALF[style] if tablet else Vector2(124,82)
+	# Reuse the two panels and their draw connections across locker changes.
+	for i in 2:
+		targets[i].size = _sizes[i]*factor
+		var fx: ShaderMaterial = panels[i].material
+		fx.shader = SUIT_BOOT if style or (i==0 and plate!=null) else BOOT
+		fx.set_shader_parameter("panel",i)
+		if not style and (i!=0 or not plate): continue
+		fx.set_shader_parameter("soft_rail",style == Styles.ULTIMATE and i == 0 and not plate)
+		fx.set_shader_parameter("focus_point",badge_center if i == 0 else _center)
+		fx.set_shader_parameter("focus_radius",badge_radius if i == 0 else 15.)
+		fx.set_shader_parameter("density",float(factor))
+	_portrait_cache.size = _sizes[0]*factor if style or plate else Vector2i(120,114)*factor
+	_bezel_cache.size = targets[1].size
+	for cache in [_portrait_cache,_bezel_cache]:
+		var image: TextureRect = _cache_images[cache]
+		image.size = cache.size
+		cache.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_rim.queue_redraw()
+	# Tablet badge and altitude sit on top of the glass.
+	if tablet:
+		move_child(panels[0],panels[1].get_index())
+	elif panels[0].get_index() > _live_map.get_index():
+		move_child(panels[0],_live_map.get_index())
+	_boot_map.size = _window*2.*factor
+	_boot_map.position = (_center-_window)*factor
+	var blocks = chart.get_shader_parameter("blocks")
+	var origin = chart.get_shader_parameter("field_origin")
+	chart.shader = Styles.RADARS[style] if style != Styles.CLASSIC else CHART
+	_map_tints()
+	if style in [Styles.FORT,Styles.SHADOWS]:
+		chart.set_shader_parameter("shadows",style==Styles.SHADOWS)
+	chart.set_shader_parameter("blocks",blocks)
+	chart.set_shader_parameter("field_origin",origin)
+	if tablet:
+		chart.set_shader_parameter("map_size",_window*2.)
+	else:
+		chart.set_shader_parameter("half_extent",Styles.HALF[style])
+	_apply_terrain()
+	# Classic has a compass instead of a street grid. Keep its tracker hit area.
+	_live_map.modulate.a = 0. if style == Styles.CLASSIC else 1.
+	_boot_map.modulate.a = _live_map.modulate.a
+	location = Vector2.INF
+	_compass_heading = Vector2.INF
+	_last_facing = Vector2.INF
+	_map_draw_wait = 0.
+	_layout()
+	if age >= 0.: restart(title.visible)
+
+# A single plate key selects both the street window and the full tracker.
+const MAP_KEYS := {2:"fort",6:"shadows",9:"future",0:"rivals",4:"edge",8:"alliance",10:"shattered"}
+const MAP_TINTS := {
+	"rivals":["252b3a","8c97ba","feffff","b2c0ea"],
+	"shattered":["1d2b35","4f7182","829fac","5e8092"],
+	"edge":["68719d","a7c9ff","181c25","0b0e16"],
+	"alliance":["cbd4de","52a9f2","4a5f6d","141c27"]
+}
+
+func tracker_style() -> String:
+	if style == Styles.SIGNAL and not plate and suit >= 0 and suit < Styles.TAGS.size():
+		var tag: String = Styles.TAGS[suit]
+		if SIGNAL_COLORS.has(tag): return "signal_" + tag
+	return MAP_KEYS.get(plate.kind,Styles.TRACKER[style]) if plate else Styles.TRACKER[style]
+
+func _map_tints() -> void:
+	if style != Styles.SIGNAL and style != Styles.ULTIMATE: return
+	var inks: Array = MAP_TINTS.get(tracker_style(),[])
+	for i in 4:
+		var key := "metal"+str(i)
+		if inks.is_empty():
+			chart.set_shader_parameter(key,null)
+		else:
+			var ink := Color(inks[i])
+			chart.set_shader_parameter(key,Vector3(ink.r,ink.g,ink.b))
+
+func tracker_hit(point: Vector2) -> bool:
+	if not _live_map.is_visible_in_tree() or portrait_hit(point): return false
+	var local := _live_map.get_global_transform().affine_inverse()*point
+	var p := (local/_live_map.size*2.-Vector2.ONE)*_window
+	if style==Styles.FORT: return maxf(absf(p.x),absf(p.y))<=82.
+	if style in [Styles.CLASSIC,Styles.CITYWIDE,Styles.SPLIT,Styles.SHADOWS]:
+		return (p/Styles.HALF[style]).length() <= 1.12
+	return Rect2(Vector2.ZERO,_live_map.size).has_point(local)
+
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -74,7 +203,6 @@ func _ready() -> void:
 			map.size = Vector2(248,164)*factor
 			chart.shader = CHART
 			chart.set_shader_parameter("blocks",MAP)
-			chart.set_shader_parameter("skew",Vector2(MAP_SLOPE,MAP_LEAN))
 			chart.set_shader_parameter("half_extent",MAP_HALF)
 			map.material = chart
 			vp.add_child(map)
@@ -97,9 +225,10 @@ func _ready() -> void:
 			portrait.draw.connect(_portrait)
 		else:
 			var bezel := Control.new()
+			_rim = bezel
 			bezel.scale = layer.scale
 			bezel.draw.connect(_bezel.bind(bezel))
-			_cache_art(vp, bezel, vp.size)
+			_bezel_cache = _cache_art(vp, bezel, vp.size)
 		var view := TextureRect.new()
 		view.mouse_filter = MOUSE_FILTER_IGNORE
 		view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -116,7 +245,6 @@ func _ready() -> void:
 	add_child(background)
 	lens.shader = GLASS
 	if not phone: _bake_key_labels()
-	lens.set_shader_parameter("skew",Vector2(MAP_SLOPE,MAP_LEAN))
 	caps.material = lens
 	caps.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(caps)
@@ -141,18 +269,19 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 
-func _cache_art(parent: SubViewport, drawing: Control, extent: Vector2i) -> SubViewport:
+func _cache_art(parent: SubViewport, canvas: Control, extent: Vector2i) -> SubViewport:
 	var cache := SubViewport.new()
 	cache.size = extent
 	cache.disable_3d = true
 	cache.transparent_bg = true
 	cache.render_target_update_mode = SubViewport.UPDATE_ONCE
 	parent.add_child(cache)
-	cache.add_child(drawing)
+	cache.add_child(canvas)
 	var image := TextureRect.new()
 	image.texture = cache.get_texture()
 	image.texture_filter = TEXTURE_FILTER_LINEAR
 	parent.add_child(image)
+	_cache_images[cache] = image
 	return cache
 
 func _bake_key_labels() -> void:
@@ -186,36 +315,69 @@ func _bake_key_labels() -> void:
 
 func _layout() -> void:
 	var ratio := minf(size.x/1450.,size.y/900.)
+	if style: ratio = minf(size.x/1280.,size.y/800.)
 	for i in panels.size():
-		var extent := Vector2(SIZES[i])*ratio
+		var extent := Vector2(_sizes[i])*ratio
 		panels[i].size = extent
 		panels[i].position = (size-extent)*[Vector2.ZERO,Vector2.ONE][i]
 	if phone:
 		var unit := minf(size.x/1170.,size.y/835.)
-		panels[0].size = Vector2(SIZES[0])*unit
+		panels[0].size = Vector2(_sizes[0])*unit
 		panels[0].position = Vector2(size.x*.046,size.y*.016)
-		panels[1].size = Vector2(SIZES[1])*unit
-		panels[1].position = Vector2(size.x*.05-MAP_CENTER.x*unit+117.*unit,panels[0].size.y*.82)
-	var map_scale := panels[1].size / Vector2(SIZES[1])
-	_live_map.size = Vector2(248,164) * map_scale
-	_live_map.position = panels[1].position + (MAP_CENTER - Vector2(124,82)) * map_scale
-	caps.position = panels[1].position + (CAP_CENTER-Vector2(82,82))*ratio
+		panels[1].size = Vector2(_sizes[1])*unit
+		panels[1].position = Vector2(size.x*.05-_center.x*unit+117.*unit,panels[0].size.y*.82)
+	if style == Styles.TABLET:
+		panels[1].position = Vector2(24,24)*ratio if phone else size-panels[1].size-Vector2(52,42)*ratio
+		panels[0].position = panels[1].position
+	elif style and not phone:
+		panels[1].position -= Vector2(20,24)*ratio
+	elif (style or plate) and phone:
+		panels[1].position.y = panels[0].position.y+panels[0].size.y
+	if style==Styles.SHADOWS:
+		var unit:float=panels[1].size.x/454.
+		panels[1].position=Vector2(110.*unit,size.y-113.*unit)-_center*unit
+		panels[0].position=size-panels[0].size-Vector2(18,22)*unit
+	elif style==Styles.FORT:
+		panels[1].position=size-panels[1].size-Vector2(0,14)*ratio
+		panels[1].position.x=size.x-113.*panels[1].size.x/454.-_center.x*panels[1].size.x/454.
+	var map_scale := panels[1].size / Vector2(_sizes[1])
+	_live_map.size = (_window*2.) * map_scale
+	_live_map.position = panels[1].position + (_center - _window) * map_scale
+	# Rotate the live glass and baked rim around the same optical center.
+	panels[0].pivot_offset = panels[0].size*.5
+	panels[1].pivot_offset = _center*map_scale
+	if style == Styles.TABLET: panels[0].pivot_offset = panels[1].pivot_offset
+	_live_map.pivot_offset = _live_map.size*.5
+	# Keep the live field, cached rim, and portrait on the same basis.
+	for panel in panels:
+		panel.rotation = HUD_ROLL
+	_live_map.rotation = HUD_ROLL
+	if style == Styles.SIGNAL and not plate:
+		panels[0].position.y += 19.*panels[0].size.y/146.
+	if style == Styles.ULTIMATE:
+		panels[0].position.y += 10.*panels[0].size.y/126.
 	caps.size = Vector2(164,164)*ratio
+	caps.pivot_offset = caps.size*.5
+	caps.rotation = HUD_ROLL
+	caps.position = panels[1].get_transform()* (CAP_CENTER*map_scale) - caps.pivot_offset
 	background.rect = Rect2(caps.position,caps.size).grow(2.)
 
 	performance_readout.position = Vector2(size.x - 344. * ratio, 30. * ratio)
 	performance_readout.scale = Vector2.ONE * ratio
 	if phone: performance_readout.position = Vector2(size.x*.5-159.*ratio,size.y*.025)
-	status.position = Vector2(28., 138.) * ratio
+	status.position = Vector2(28., _sizes[0].y if style else 138.) * ratio
 	status.add_theme_font_size_override("font_size", maxi(12, roundi(17. * ratio)))
 	var width := minf(size.x*.48,size.y*.86)
 	title.size = Vector2(width,width*WORDMARK.get_height()/WORDMARK.get_width())
 	title.pivot_offset = title.size*.5
 	title.position = Vector2(.5*size.x, maxf(.22*size.y,115.*ratio+title.pivot_offset.y))-title.pivot_offset
 
+func portrait_transform() -> Transform2D:
+	var unit := panels[0].size.x/float(_sizes[0].x)
+	return panels[0].get_global_transform()*Transform2D(0.,Vector2.ONE*(badge_radius*unit/50.),0.,badge_center*unit)
+
 func portrait_hit(screen: Vector2) -> bool:
-	var local := panels[0].get_global_transform().affine_inverse()*screen
-	return (local*Vector2(SIZES[0])/panels[0].size).distance_to(Vector2(66.,61.)) <= 50.
+	return (portrait_transform().affine_inverse()*screen).length() <= 50.
 
 func _title_frame(dt: float) -> void:
 	title_age += dt
@@ -245,6 +407,17 @@ func _refresh(i: int) -> void:
 
 func present(dt: float, index: int, pos: Vector3, forward: Vector3, speed: float,
 		web_ready: float, action: int, held: StringName = &"") -> void:
+	if suit != index:
+		_select_style(Styles.for_suit(index),index)
+		# Same-layout swaps skip the style rebuild but still need new inks.
+		if style == Styles.SIGNAL and not plate and index>=0 and index<Styles.TAGS.size():
+			var pair: Array = SIGNAL_COLORS[Styles.TAGS[index]]
+			recolor(Color(pair[0]), Color(pair[1]))
+		else:
+			metal=Color("7a93c9")
+			flare=Color("42ffef")
+			enamel=Color("174a78")
+			pearl=Color("dfedf9")
 	if _arrival_view and _arrival_view.visible:_arrival_frame(dt)
 	if age < 0.:
 		restart(true)
@@ -253,7 +426,7 @@ func present(dt: float, index: int, pos: Vector3, forward: Vector3, speed: float
 	if age < 1.8:
 		age += dt
 		for i in panels.size():
-			panels[i].material.set_shader_parameter("elapsed",age-DELAY[i])
+			panels[i].material.set_shader_parameter("elapsed",age-(0. if style == Styles.TABLET else DELAY[i]))
 		lens.set_shader_parameter("elapsed",age-.06)
 	# Keep the scan composited until it settles. Then shade the moving
 	# city directly under the cached bezel instead of redrawing the dial.
@@ -271,7 +444,23 @@ func present(dt: float, index: int, pos: Vector3, forward: Vector3, speed: float
 	if suit != index:
 		portrait.queue_redraw()
 		_portrait_cache.render_target_update_mode = SubViewport.UPDATE_ONCE
-	if suit != index or readiness != ready_steps or velocity != roundi(speed):
+	var changed := velocity != roundi(speed)
+	if plate:
+		plate.suit = index
+		plate.velocity = roundi(speed)
+		plate.readiness = ready_steps
+	if drawing:
+		if style == Styles.TABLET: changed = drawing.altitude != roundi(pos.y)
+		if style == Styles.ULTIMATE and not plate: changed = false
+		drawing.suit = index
+		drawing.readiness = ready_steps
+		drawing.velocity = roundi(speed)
+		drawing.altitude = roundi(pos.y)
+		if style != Styles.CLASSIC and facing != _last_facing:
+			chart.set_shader_parameter("facing",facing)
+			_last_facing = facing
+			if _boot_map.visible: targets[1].render_target_update_mode = SubViewport.UPDATE_ONCE
+	if suit != index or readiness != ready_steps or changed:
 		readiness = ready_steps
 		suit = index
 		velocity = roundi(speed)
@@ -281,6 +470,12 @@ func present(dt: float, index: int, pos: Vector3, forward: Vector3, speed: float
 	if aim.length_squared() < .0001:
 		aim = heading
 	aim = aim.normalized()
+	if style == Styles.CLASSIC:
+		var angle := aim.angle_to(facing)
+		if absf(angle-drawing.bearing) > .005:
+			drawing.bearing = angle
+			_refresh(1)
+		return
 	var xz := Vector2(pos.x,pos.z)
 	_map_draw_wait -= dt
 	if _map_draw_wait <= 0.0 and (location.distance_squared_to(xz) > .015 or heading.distance_squared_to(aim) > .000005):
@@ -288,10 +483,11 @@ func present(dt: float, index: int, pos: Vector3, forward: Vector3, speed: float
 		var turn := _compass_heading.distance_squared_to(aim) > .00008
 		location = xz
 		heading = aim
+		if drawing: drawing.heading = aim
 		chart.set_shader_parameter("center",xz)
 		chart.set_shader_parameter("ahead",aim)
 		# Moving the map only changes shader uniforms. Rebuild compass ticks on turns.
-		if turn:
+		if turn and style in [Styles.SIGNAL,Styles.CITYWIDE]:
 			_compass_heading = aim
 			_refresh(1)
 		elif _boot_map.visible:
@@ -325,29 +521,53 @@ func _type(c, at: Vector2, label: String, height: int, color: Color) -> void:
 	c.draw_string_outline(font,pos,label,HORIZONTAL_ALIGNMENT_LEFT,-1,height,3,INK)
 	c.draw_string(font,pos,label,HORIZONTAL_ALIGNMENT_LEFT,-1,height,color)
 
+const SIGNAL_COLORS := {"gwen": ["e3e2e3", "ff6bb5"], "miles": ["838389", "ff5455"], "miles_alt": ["7c7e85", "ff3a3c"], "street": ["67a3b3", "ff5052"], "miles_jacket": ["5f997f", "ff2f2e"], "punk_mask": ["3167dd", "ff3c42"], "punk_open": ["406dce", "ff323e"], "peter": ["3c3ab4", "ff2e51"], "pavitr": ["d22f2e", "ffbb66"], "sm2099_atsv": ["2a3cbf", "ff2e4f"], "noir": ["8d939b", "fdfeff"], "homemade": ["6978a2", "ff4655"], "stark": ["5683b3", "ff3344"], "masked": ["8a8486", "ff5865"], "unmasked": ["8a8486", "ff5765"], "night_monkey": ["959495", "ffffff"], "iron_spider": ["982127", "ffbe7e"], "hybrid": ["d03341", "ffc983"], "black_gold": ["979190", "ffd5a9"], "gold_unmasked": ["97968f", "ffe8ad"], "final_swing": ["2a78bd", "ff2e3b"], "brand_new_day": ["3f78b8", "ff3c59"], "symbiote_ps5": ["959699", "feffff"], "ps4": ["64789f", "ff8980"], "ps4_alt": ["556999", "ff6d66"]}
+var metal := Color("7a93c9")
+var flare := Color("42ffef")
+var enamel := Color("174a78")
+var pearl := Color("dfedf9")
+func recolor(base:Color,accent:Color):
+	metal=base
+	flare=accent
+	enamel=base.darkened(.42)
+	pearl=base.lerp(Color.WHITE,.49)
+	var swatches=[base.darkened(.84),base,base.lerp(Color.WHITE,.66),accent.lightened(.18)]
+	for j in 4:
+		var color:Color=swatches[j]
+		chart.set_shader_parameter("metal"+str(j),Vector3(color.r,color.g,color.b))
+	_rim.queue_redraw()
+	_bezel_cache.render_target_update_mode=SubViewport.UPDATE_ONCE
+	_refresh(1)
+
 func _left(c: Control) -> void:
+	if plate:
+		plate._left(c)
+		return
+	if drawing:
+		drawing._left(c)
+		return
 	if suit < 0: return
-	c.draw_set_transform_matrix(Transform2D(Vector2(1.,.058),Vector2.DOWN,Vector2(108,42)))
+	c.draw_set_transform(Vector2(108,42))
 	var width := 336.
 	var fill := width*readiness/100.
 	var edge := Color("edf8ffbf")
-	var mint := Color("42ffef")
+	var mint := flare
 	# One white recovery strip with an open stepped outline.
-	c.draw_rect(Rect2(0,0,width,15),Color("101830a4"))
+	c.draw_rect(Rect2(0,0,width,15),Color(enamel.darkened(.68),.91))
 	if fill > 0:
-		c.draw_rect(Rect2(0,1,fill,13),Color("dfedf9ec"))
+		c.draw_rect(Rect2(0,1,fill,13),pearl)
 		c.draw_line(Vector2(0,2),Vector2(fill,2),WHITE,1.,true)
 	_hairline(c,[Vector2(1,-4),Vector2(width+5,-4),Vector2(width+5,19),Vector2(width-16,19)])
 	_hairline(c,[Vector2(0,19),Vector2(41,19),Vector2(47,25),Vector2(97,25)])
 	_path(c,[Vector2(fill-3,-11),Vector2(fill,-8),Vector2(fill+3,-11)],WHITE,1.4)
 	# The teal strip remains a speed readout. Each third represents 20 m/s.
 	var run := 246.*clampf(velocity/60.,0.,1.)
-	c.draw_rect(Rect2(45,32,246,9),Color("081129b8"))
+	c.draw_rect(Rect2(45,32,246,9),Color(enamel.darkened(.65),.93))
 	c.draw_rect(Rect2(45,34,246,5),Color("cfe4fa68"))
 	if run > 0.:
 		for k in range(5,0,-1):
-			c.draw_rect(Rect2(45-k,33-k,run+k*2,7+k*2),Color("03ffe321"))
-		c.draw_rect(Rect2(45,33,run,7),Color("08c5c0"))
+			c.draw_rect(Rect2(45-k,33-k,run+k*2,7+k*2),Color(flare,.12))
+		c.draw_rect(Rect2(45,33,run,7),flare.darkened(.26))
 		c.draw_rect(Rect2(45,34,run,4),mint)
 	for k in 4:
 		var x := 45.+k*82.
@@ -358,13 +578,19 @@ func _left(c: Control) -> void:
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _portrait() -> void:
+	if plate:
+		plate._portrait(portrait)
+		return
+	if drawing:
+		drawing._portrait(portrait)
+		return
 	if suit < 0: return
 	var c := portrait
 	var p := Vector2(66,61)
 	c.draw_circle(p,49,Color("02081485"),true,-1,true)
 	c.draw_circle(p,46,INK,true,-1,true)
 	for j in 16:
-		c.draw_circle(p+Vector2(-.4,.6)*j,42.-j,Color("09112c").lerp(Color("174a78"),j/16.))
+		c.draw_circle(p+Vector2(-.4,.6)*j,42.-j,metal.darkened(.87).lerp(enamel,j/16.))
 	var pts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var crop := Vector2(.5,.47)
@@ -374,9 +600,9 @@ func _portrait() -> void:
 		pts.append(p+unit*41.)
 		uvs.append((Vector2(suit%5,floori(suit/5.))+crop+unit*radius)/preload("res://suit_catalog.gd").ATLAS_SIZE)
 	c.draw_colored_polygon(pts,Color.WHITE,uvs,ROSTER)
-	_arc(c,p,42,0,360,ICE,1.)
-	_arc(c,p,46,0,360,Color("223553"),5.)
-	_arc(c,p,49,0,360,Color("e2f7ffbd"),1.)
+	_arc(c,p,42,0,360,flare,2.1)
+	_arc(c,p,46,0,360,metal.darkened(.43),5.)
+	_arc(c,p,49,0,360,pearl,1.)
 	for j in 12:
 		var v := Vector2.from_angle(TAU*j/12.)
 		c.draw_line(p+v*48.,p+v*50.,WHITE,1.,true)
@@ -399,16 +625,19 @@ func _draw_performance() -> void:
 
 func _hairline(c: Control, points: Array, opacity := .76) -> void:
 	_path(c,points,Color("050c215c"),2.2)
-	_path(c,points,Color(WHITE,opacity),1.)
+	_path(c,points,Color(pearl,opacity),1.)
 
 func _bezel(c: Control) -> void:
+	if drawing:
+		drawing._bezel(c)
+		return
 	var center := MAP_CENTER
 	# The outer bracket, compass, and inset follow the same projection as the city.
-	c.draw_set_transform_matrix(Transform2D(Vector2(1.,MAP_SLOPE),Vector2(MAP_LEAN,1.),center))
+	c.draw_set_transform(center)
 	var half := MAP_HALF
 	var rim := Rect2(-half,2.*half)
 	c.draw_rect(rim,Color("07112caa"),false,3.,true)
-	c.draw_rect(rim,Color("cce7ff82"),false,1.,true)
+	c.draw_rect(rim,Color(pearl,.75),false,1.,true)
 	for side in [-1,1]:
 		for vertical in [-1,1]:
 			var corner := Vector2(side,vertical)*half
@@ -427,14 +656,17 @@ func _bezel(c: Control) -> void:
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	# Small hollow navigation pip, centered over the player's actual world sample.
 	for i in range(16,5,-1):
-		c.draw_circle(center,i,Color("00deff10"),true,-1,true)
+		c.draw_circle(center,i,Color(flare,.07),true,-1,true)
 	var arrow := [center+Vector2(0,-8),center+Vector2(6,6),center+Vector2(0,3),center+Vector2(-6,6)]
 	_path(c,arrow+[arrow[0]],Color("081833e2"),4.)
 	c.draw_colored_polygon(arrow,Color("103055"))
-	_path(c,arrow+[arrow[0]],CYAN,2.)
+	_path(c,arrow+[arrow[0]],flare,2.)
 
 func _navigation(c: Control) -> void:
-	c.draw_set_transform_matrix(Transform2D(Vector2(1.,MAP_SLOPE),Vector2(MAP_LEAN,1.),MAP_CENTER))
+	if drawing:
+		drawing._navigation(c)
+		return
+	c.draw_set_transform(MAP_CENTER)
 	var frame := MAP_HALF+Vector2(10,9)
 	var bearing := Vector2.UP.angle_to(heading)
 	for j in range(-32,32):

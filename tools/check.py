@@ -63,6 +63,8 @@ def check():
         for variant in ('light','full'):
             name=f'intro-a026391/{film}-{variant}.mp4'
             require((OUT/name).stat().st_size>0,name)
+    for name in re.findall(r'boot33-[a-f0-9]{20}\.bin', (ROOT/'web/bridge.js').read_text() + (ROOT/'web/skyline.js').read_text()):
+        require(digest(contents(name))[:20] == name[7:27], name)
     for script in OUT.glob('boot33-*js'):
         for name in re.findall(r'boot33-[a-f0-9]{20}\.m?js',script.read_text()):
             require(digest(contents(name))[:20]==name[7:27], name)

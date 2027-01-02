@@ -115,10 +115,18 @@ func _find_plane(eye: Camera3D, center: Vector3, dt: float) -> float:
 	var normal := Vector3(_plane.x,_plane.y,_plane.z)
 	if normal.is_zero_approx() or normal.dot(eye.global_position) <= _plane.w + .08:
 		return 0.
-	return 1. - smoothstep(5.,RADIUS,absf(normal.dot(center)-_plane.w))
+	# The facade shader samples the portrait only inside its 8 m ellipsoid.
+	# Even with tilted walls, a more distant plane cannot intersect that volume.
+	var separation := normal.dot(center)-_plane.w
+	var reach := 8.*sqrt(1.+.5625*normal.y*normal.y)+.4
+	if absf(separation)>reach:return 0.
+	# A virtual image fully behind the camera cannot be sampled by a window.
+	var image := center - 2.*normal*separation
+	if eye.global_basis.z.dot(image-eye.global_position)>3.:return 0.
+	return 1. - smoothstep(5.,RADIUS,absf(separation))
 
 func _stop() -> void:
-	if view.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+	if _weight>0. or view.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		RenderingServer.global_shader_parameter_set("city_mirror_weight", 0.)
 	_weight = 0.
@@ -153,6 +161,7 @@ func warm_departure(eye: Camera3D, landing: Vector3) -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(true)
 
+var mirror_elapsed:=0.
 func _process(dt: float) -> void:
 	if not enabled or not is_instance_valid(_rider) or not _rider.is_processing() or _rider.preview_mode:
 		_stop()
@@ -170,11 +179,15 @@ func _process(dt: float) -> void:
 	# Ignore small aspect changes caused by dynamic resolution rounding.
 	var size := eye.get_viewport().get_visible_rect().size
 	var aspect := size.x / maxf(1., size.y)
-	if view.render_target_update_mode == SubViewport.UPDATE_DISABLED or absf(aspect - _aspect) > .01:
+	mirror_elapsed+=dt
+	var interval:=1./30. if _rider.velocity.length_squared()>1. else 1./12.
+	if _weight>0. and mirror_elapsed+.0005<interval and absf(aspect-_aspect)<=.01:return
+	mirror_elapsed=fmod(mirror_elapsed+.0005,interval)
+	if _weight==0. or absf(aspect - _aspect) > .01:
 		_aspect = aspect
-		var h := 240 if quality > .58 else (320 if quality > .2 else 448)
+		var h := 144 if quality > .58 else (180 if quality > .2 else 240)
 		view.size = Vector2i(clampi(roundi(h * aspect), 2, 1536), h)
-		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var n := Vector3(_plane.x,_plane.y,_plane.z)
 	var offset := n.dot(eye.global_position) - _plane.w
 	var origin := eye.global_position - 2. * n * offset

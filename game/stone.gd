@@ -8,15 +8,20 @@ var slots=[]
 var choices
 var last=Vector3.INF
 var inflight={}
+var touched=[]
+var generation=0
+var retry_at={}
 var needed={}
 var samples={}
 var link
 func setup(mat,web):
 	link=web
-	var file=FileAccess.open("res://swatches.bin",FileAccess.READ)
+	var small=FileAccess.file_exists("res://facade16.bin")
+	var file=FileAccess.open("res://facade16.bin" if small else "res://swatches.bin",FileAccess.READ)
+	var side=16 if small else 64
 	var a:Array[Image]=[]
 	while file.get_position()<file.get_length():
-		a.append(Image.create_from_data(64,64,true,Image.FORMAT_RGB8,file.get_buffer(16383)))
+		a.append(Image.create_from_data(side,side,true,Image.FORMAT_RGB8,file.get_buffer(1023 if small else 16383)))
 	cloth.create_from_images(a)
 	mat.set_shader_parameter("brick",cloth)
 	a.clear()
@@ -24,6 +29,7 @@ func setup(mat,web):
 	for j in COUNT:
 		a.append(layer)
 		slots.append(-1)
+		touched.append(-1)
 	# These 24 layers are all blank and are not addressed through the
 	# page table until receive() uploads their real mip chains.
 	var browser=JavaScriptBridge.get_interface("window") if OS.has_feature("web") else null
@@ -72,19 +78,26 @@ func gather(cell):
 						needed[k]=true
 						if needed.size()==COUNT:return
 func update(pos):
-	if last.distance_squared_to(pos)>900.:
+	if last==Vector3.INF or floori(pos.x/64.)!=floori(last.x/64.) or floori(pos.z/64.)!=floori(last.z/64.):
 		last=pos
 		gather(Vector2i(floori(pos.x/64.),floori(pos.z/64.)))
+		generation+=1
+		for j in COUNT:
+			if needed.has(slots[j]):touched[j]=generation
 	if inflight.size():return
 	for k in needed:
-		if not slots.has(k):
+		if not slots.has(k) and Time.get_ticks_msec()>=retry_at.get(k,0):
 			inflight[k]=true
 			link.model(30000+k)
 			return
 func receive(msg):
 	var k=int(msg.id)-30000
 	inflight.erase(k)
-	if not needed.has(k) or msg.type=="missing":return
+	if msg.type=="missing":
+		retry_at[k]=Time.get_ticks_msec()+3000
+		return
+	retry_at.erase(k)
+	if not needed.has(k) or slots.has(k):return
 	var im=Image.new()
 	var pixels=JavaScriptBridge.js_buffer_to_packed_byte_array(msg.data)
 	if msg.type=="facade":
@@ -93,11 +106,15 @@ func receive(msg):
 		if im.load_webp_from_buffer(pixels)!=OK:return
 		im.convert(Image.FORMAT_RGBA8)
 	if not im.has_mipmaps():im.generate_mipmaps()
+	# Fill unused layers first. Keep recently visible materials for turns.
+	var victim=-1
 	for j in COUNT:
 		if needed.has(slots[j]):continue
-		if slots[j]>=0:indirection.set_pixel(slots[j],0,Color.BLACK)
-		slots[j]=k
-		atlas.update_layer(im,j)
-		indirection.set_pixel(k,0,Color((j+1)/255.,0,0))
-		indices.update(indirection)
-		break
+		if victim<0 or touched[j]<touched[victim]:victim=j
+	if victim<0:return
+	atlas.update_layer(im,victim)
+	if slots[victim]>=0:indirection.set_pixel(slots[victim],0,Color.BLACK)
+	slots[victim]=k
+	touched[victim]=generation
+	indirection.set_pixel(k,0,Color((victim+1)/255.,0,0))
+	indices.update(indirection)

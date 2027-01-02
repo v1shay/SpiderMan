@@ -16,6 +16,8 @@ var skim_material
 var print_pass=preload("res://city_print.gd").new()
 var camera
 var host
+var horizon_stream=preload("res://horizon.gd").new()
+var districts_view
 var rifts=preload("res://city_rifts.gd").new()
 var districts=[]
 var district_index=0
@@ -97,15 +99,25 @@ func start(g):
 	var env=WorldEnvironment.new()
 	env.environment=world
 	add_child(env)
-	sun.shadow_enabled=true
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var saving:bool=JavaScriptBridge.get_interface("window").smv2Saver==true
+	sun.shadow_enabled=not saving
+	art.saving=saving
+	people.saving=saving
+	traffic.fleet.saving=saving
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 	atlas.install(self)
-	sun.directional_shadow_max_distance=138.
+	sun.directional_shadow_max_distance=54.
 	sun.directional_shadow_fade_start=.74
-	sun.directional_shadow_split_1=.25
-	RenderingServer.directional_shadow_atlas_set_size(2048,true)
+
+	RenderingServer.directional_shadow_atlas_set_size(1024,true)
 	clay.shader=preload("res://web_city.gdshader")
+	city.mirror=preload("res://facade_mirror.gd").new()
+	add_child(city.mirror)
+	city.mirror.bind(clay)
+	city.mirror.track(player)
+	city.mirror.enabled=false
+	clay.set_shader_parameter("rider_center",player.global_position+Vector3.UP)
 	ground.shader=preload("res://land.gdshader")
 	lawns.shader=ground.shader
 	lawns.set_shader_parameter("park",true)
@@ -129,9 +141,10 @@ func start(g):
 	var dry=FileAccess.get_file_as_bytes("res://dry.bin").decompress(1638*1638,FileAccess.COMPRESSION_DEFLATE)
 	skim_material.set_shader_parameter("dry",ImageTexture.create_from_image(Image.create_from_data(1638,1638,false,Image.FORMAT_R8,dry)))
 	await get_tree().process_frame
-	var raster=FileAccess.get_file_as_bytes("res://skyline28.bin").decompress(16777216,FileAccess.COMPRESSION_DEFLATE)
-	var city_height=ImageTexture.create_from_image(Image.create_from_data(4096,4096,false,Image.FORMAT_R8,raster))
+	var raster=FileAccess.get_file_as_bytes("res://height_entry.bin").decompress(512*512,FileAccess.COMPRESSION_DEFLATE)
+	var city_height=ImageTexture.create_from_image(Image.create_from_data(512,512,false,Image.FORMAT_R8,raster))
 	for target in [skim_material,lawns]:target.set_shader_parameter("distant_height",city_height)
+	skim_material.set_shader_parameter("soil",ground.get_shader_parameter("soil"))
 	sea.material_override=skim_material
 	await get_tree().process_frame
 	for surface in [clay,skim_material,lawns]:
@@ -144,11 +157,11 @@ func start(g):
 	clay.set_shader_parameter("winter_grain",grain_texture)
 	for i in 3:
 		var road=ShaderMaterial.new()
-		road.shader=preload("res://midtown/pavement.gdshader")
+		road.shader=[preload("res://midtown/pavement.gdshader"),preload("res://midtown/walkway.gdshader"),preload("res://midtown/kerb.gdshader")][i]
 		road.set_shader_parameter("grain_map",grain_texture)
-		road.set_shader_parameter("kind",i)
 		road.set_shader_parameter("balance",1.184 if i==0 else 1.)
 		road.set_shader_parameter("heights",field)
+		road.set_shader_parameter("street_light_cache",street_light_cache)
 		materials.append(road)
 	# Supply actual diffuse, normal and roughness before the first frame.
 	for i in 2:
@@ -161,7 +174,7 @@ func start(g):
 			materials[i].set_shader_parameter(channel,tex)
 			if i==1:materials[2].set_shader_parameter(channel,tex)
 			await get_tree().process_frame
-	for m in [ground,lawns]:m.set_shader_parameter("concrete",materials[1].get_shader_parameter("Diffuse"))
+	for m in [ground,lawns,skim_material]:m.set_shader_parameter("concrete",materials[1].get_shader_parameter("Diffuse"))
 	print_pass.setup(player.camera,1<<17,visual)
 	var s=city.skyline
 	s.deck_traffic=traffic.bridges
@@ -173,16 +186,21 @@ func start(g):
 	art.stone.setup(clay,link)
 	await get_tree().process_frame
 	add_child(traffic)
-	traffic.setup()
+	traffic.fleet.opaque.shader=preload("res://life/fleet_opaque.gdshader")
+	traffic.fleet.opaque.set_shader_parameter("heights",field)
+	traffic.fleet.distant.shader=preload("res://life/fleet_distant.gdshader")
+	traffic.fleet._shader.shader=preload("res://life/fleet.gdshader")
+	traffic.set_process(false)
 	traffic.fleet._shader.set_shader_parameter("heights",field)
 	traffic.player_here=true
 	player.actions.traffic=traffic
 	await get_tree().process_frame
 	add_child(people)
 	people.window=link
-	people.setup()
+	people.set_process(false)
 	people.rider=player
-	ray_actors.surfaces=materials+[clay,skim_material,lawns,traffic.fleet._shader]
+	ray_actors.surfaces=materials+[clay,skim_material,lawns,traffic.fleet._shader,traffic.fleet.opaque]
+	people.blockers=traffic.fleet.blockers
 	people.ray_actors=ray_actors
 	traffic.fleet.ray_actors=ray_actors
 	for mat in ray_actors.surfaces:
@@ -192,21 +210,42 @@ func start(g):
 	art.fleet=traffic.fleet
 	art.people=people
 	art.paving=materials
+	art.terrain_materials=[ground,lawns]
 
 	city._ambient=world
 	city._sun=sun
 	city.street_floor=Vector3(-3244.366,.04,-4049.955)
 	add_child(rifts)
 	rifts.setup(self)
+	if OS.has_feature("web") and not host.phone:
+		var tier=JavaScriptBridge.eval("new URLSearchParams(location.search).get('district')")
+		if tier!="live":
+			districts_view=preload("res://district_view.gd").new()
+			add_child(districts_view)
+			districts_view.setup(self,false,JavaScriptBridge.eval("new URLSearchParams(location.search).has('auditCity')"))
+	art.occlusion=districts_view
 	set_process(true)
-	# Startup tiles are independently streamed during the intro. The locker
-	# becomes interactive only once its immediate landing corridor is available.
+	# The live locker can accept input before the landing corridor is ready.
+	# Wait for the corridor in prepare_opening before releasing the queued jump.
 # Keep the double-sided standard shader alive for streamed meshes.
 var two_sided_surface:=StandardMaterial3D.new()
 # Both emissive surface variants first become visible during departure.
 # Keep a reference to each until the streamed meshes take over.
 var opening_emissive: Array[StandardMaterial3D]=[]
+# Keep the hidden portal from redrawing while the user browses suits.
+func _warm_checkpoint(rim: DirectionalLight3D) -> void:
+	if _facade_pending:await RenderingServer.frame_post_draw
+	if rim and not host._hold_web_locker:rim.show()
+	if not host._hold_web_locker and (host.starter.play_when_ready or host.starter.busy or host._frame_clock.smv2Browsing()):
+		if rim:rim.show()
+		rifts.view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		await host.opening_checkpoint()
+		rifts.view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		if rim and host._hold_web_locker:rim.hide()
+
 func warm_street():
+	var BATCH_SIZE: int = 2 if host._hold_web_locker else 4
+	_warming_materials=true
 	two_sided_surface.cull_mode=BaseMaterial3D.CULL_DISABLED
 	# The temporary rim light changes the renderer-wide directional-light
 	# shader key even at zero energy or with a portrait-only layer mask.
@@ -214,30 +253,47 @@ func warm_street():
 	var portrait=host.starter.side_flip if host.starter.side_flip else host.starter.ballistic
 	var rim:DirectionalLight3D=portrait.rim if portrait else null
 	var restore_rim:=rim!=null and rim.visible
-	if restore_rim:rim.hide()
+	if restore_rim and host._hold_web_locker:rim.hide()
 	var draws=[]
 	rifts._build()
+	# Prepare variants in the portal viewport. Never put swatches in the
+	# wardrobe lens, even when a slow transfer runs past the film.
+	var original_size=rifts.view.size
+	var original_mask=rifts.lens.cull_mask
+	camera.set_cull_mask_value(20,false)
+	rifts.view.size=Vector2i(128,96)
+	rifts.lens.cull_mask=(1<<19)
+	var original_sun_layers=sun.layers
+	sun.layers|=1<<19
+	rifts.lens.global_transform=camera.global_transform
+	rifts.view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	# Keep the exact materials alive through gameplay, including standard
 	# materials whose shader variants are freed with the last instance.
-	for effect in [two_sided_surface,preload("res://grove.gdshader"),preload("res://crossing.gdshader"),preload("res://solid.gdshader"),preload("res://finish.gdshader"),ground,lawns,materials[0],clay,preload("res://mechanic_lens.gdshader"),preload("res://native_film.gdshader"),player.flow.fx.ink,city.skyline.grips.batches[0].mesh.material,
+	horizon_stream.mid.shader=preload("res://middle.gdshader")
+	for effect in [two_sided_surface,preload("res://district_shell.gdshader"),preload("res://grove.gdshader"),preload("res://crossing.gdshader"),preload("res://solid.gdshader"),preload("res://finish.gdshader"),ground,lawns,materials[0],materials[1],materials[2],clay,skim_material,preload("res://shaders/city_rift.gdshader"),preload("res://mechanic_lens.gdshader"),preload("res://native_film.gdshader"),player.flow.fx.ink,city.skyline.grips.batches[0].mesh.material,
 			preload("res://shaders/web_strand_core.gdshader"),preload("res://shaders/web_strand_wrap.gdshader"),
 			preload("res://shaders/dash_light.gdshader"),preload("res://atmos/precipitation.gdshader"),
 			preload("res://vent_air.gdshader"),preload("res://web_wings.gdshader"),
-			preload("res://shaders/verse_lead.gdshader"),preload("res://atmos/deck.gdshader"),preload("res://midtown/press.gdshader"),preload("res://silver.gdshader"),preload("res://verse.gdshader")]:
+			preload("res://shaders/verse_lead.gdshader"),preload("res://atmos/deck.gdshader"),preload("res://midtown/press.gdshader"),preload("res://midtown/ink_print.gdshader"),preload("res://silver.gdshader"),preload("res://verse.gdshader")]:
 		var swatch=MeshInstance3D.new()
 		swatch.mesh=QuadMesh.new()
 		swatch.mesh.size=Vector2(.08,.08)
 		var paint=ShaderMaterial.new()
 		if effect is Shader:paint.shader=effect
+		if effect==preload("res://midtown/ink_print.gdshader"):
+			paint.set_shader_parameter("ink_tile",rifts.preview.paper_texture())
 		swatch.material_override=paint if effect is Shader else effect
 		if effect!=preload("res://crossing.gdshader"):swatch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		camera.add_child(swatch)
+		swatch.layers=1<<19
+		rifts.lens.add_child(swatch)
 		swatch.position=Vector3(0.,0.,-1.6)
 		draws.append(swatch)
-		if draws.size()%2==0:
+		# Submit a small group at once in the isolated portal, then yield.
+		if host._hold_web_locker or draws.size()%BATCH_SIZE==0:
 			await RenderingServer.frame_post_draw
-			draws[-1].hide()
-			draws[-2].hide()
+			for chip_node in draws.slice(-1 if host._hold_web_locker else -BATCH_SIZE):chip_node.hide()
+			await _warm_checkpoint(rim if restore_rim else null)
+	_warming_materials=false
 	var lamp=MultiMesh.new()
 	lamp.transform_format=MultiMesh.TRANSFORM_3D
 	lamp.use_custom_data=true
@@ -277,7 +333,40 @@ func warm_street():
 	var railing=ShaderMaterial.new()
 	railing.shader=preload("res://rail_art/live.gdshader")
 	live_rail.mesh.material=railing
-	for source in [cutout,live_rail,steel,distant,carriage,painted,lamp,traffic.fleet._batches[0],traffic.fleet._batches.back(),people.batches[0],people.contacts,city.skyline.grips.batches[0]]:
+	# Compile instanced shader variants on tiny offscreen geometry. The
+	# first real vehicles and pedestrians can then arrive without compiling
+	# four programs on their first visible frame. No model files are needed.
+	var proxy_batch=MultiMesh.new()
+	proxy_batch.transform_format=MultiMesh.TRANSFORM_3D
+	proxy_batch.use_custom_data=true
+	proxy_batch.mesh=horizon_stream.cube
+	horizon_stream.mat.shader=preload("res://horizon.gdshader")
+	proxy_batch.mesh.material=horizon_stream.mat
+	var variants=[cutout,live_rail,steel,distant,carriage,painted,lamp,city.skyline.grips.batches[0]]
+	for shader in [preload("res://life/fleet.gdshader"),preload("res://life/fleet_opaque.gdshader"),preload("res://life/fleet_distant.gdshader"),preload("res://life/ped_skin.gdshader"),preload("res://life/fleet_contact.gdshader"),preload("res://life/ped_contact.gdshader")]:
+		var sample=MultiMesh.new()
+		sample.transform_format=MultiMesh.TRANSFORM_3D
+		sample.use_custom_data=shader in [preload("res://life/fleet.gdshader"),preload("res://life/fleet_opaque.gdshader"),preload("res://life/fleet_distant.gdshader"),preload("res://life/ped_skin.gdshader")]
+		sample.mesh=PlaneMesh.new()
+		var material=ShaderMaterial.new()
+		material.shader=shader
+		sample.mesh.material=material
+		variants.append(sample)
+	# Reuse the portal's first material frame rather than adding checkpoints.
+	var mid_sample=MeshInstance3D.new()
+	mid_sample.mesh=QuadMesh.new()
+	mid_sample.material_override=horizon_stream.mid
+	mid_sample.layers=1<<19
+	mid_sample.position=Vector3(0.,0.,-2.1)
+	rifts.lens.add_child(mid_sample)
+	var far_sample=MultiMeshInstance3D.new()
+	proxy_batch.instance_count=1
+	proxy_batch.set_instance_transform(0,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.12),Vector3.ZERO))
+	far_sample.multimesh=proxy_batch
+	far_sample.layers=1<<19
+	far_sample.position=Vector3(0.,0.,-1.5)
+	rifts.lens.add_child(far_sample)
+	for source in variants:
 		var batch=MultiMesh.new()
 		batch.transform_format=MultiMesh.TRANSFORM_3D
 		batch.use_colors=source.use_colors
@@ -287,17 +376,18 @@ func warm_street():
 		batch.set_instance_transform(0,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.09),Vector3.ZERO))
 		var node=MultiMeshInstance3D.new()
 		node.multimesh=batch
-		camera.add_child(node)
+		node.layers=1<<19
+		rifts.lens.add_child(node)
 		node.position=Vector3(0.,-.1,-1.6)
 		if source==painted:node.material_override=art.finish_mat(Color.WHITE,false)
 		elif source==lamp and not art.lenses.is_empty():node.material_override=art.lenses[0]
-		elif source==traffic.fleet._batches[0]:node.material_override=traffic.fleet._shader
-		elif source==traffic.fleet._batches.back():node.material_override=traffic.fleet.get_child(traffic.fleet._shadow).material_override
 		draws.append(node)
-		if draws.size()%2==0:
+		if draws.size()%BATCH_SIZE==0:
 			await RenderingServer.frame_post_draw
-			draws[-1].hide()
-			draws[-2].hide()
+			for chip_node in draws.slice(-BATCH_SIZE):chip_node.hide()
+			await _warm_checkpoint(rim if restore_rim else null)
+	mid_sample.free()
+	far_sample.free()
 	for with_ao in [false,true]:
 		var finish=StandardMaterial3D.new()
 		finish.cull_mode=BaseMaterial3D.CULL_DISABLED
@@ -312,35 +402,52 @@ func warm_street():
 		chip.mesh=QuadMesh.new()
 		chip.material_override=finish
 		chip.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		camera.add_child(chip)
+		chip.layers=1<<19
+		rifts.lens.add_child(chip)
 		chip.position=Vector3(0.,0.,-2.)
 		chip.scale=Vector3.ONE*.02
 		draws.append(chip)
 	rifts.lens.global_transform=camera.global_transform
 	rifts.view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	rifts.gate.global_transform=camera.global_transform.translated_local(Vector3(0.,0.,-3.))
-	for item39 in draws:item39.show()
-	rifts.gate.show()
-	rifts.lens.cull_mask |= 1
+	# Submit the emissive chips and any remaining partial batch.
+	if host._hold_web_locker:rifts.gate.show()
+	# Only the shader samples belong to this offscreen warm-up.
 	await RenderingServer.frame_post_draw
 	rifts.gate.hide()
 	rifts.gate.transform=Transform3D.IDENTITY
-	var street_light=OmniLight3D.new()
-	street_light.omni_range=125.
-	street_light.light_energy=.02
-	street_light.shadow_enabled=false
-	camera.add_child(street_light)
-	street_light.position=Vector3(0.,0.,-4.)
-	street_light.force_update_transform()
-	# Pair the local light with the runtime's persistent shadowed sun.
-	# Both the street and portal cameras share this world, even at night.
-	await RenderingServer.frame_post_draw
-	rifts.lens.global_transform=camera.global_transform
-	rifts.view.render_target_update_mode=SubViewport.UPDATE_ONCE
-	await RenderingServer.frame_post_draw
-	street_light.free()
+	# Only compile local-light variants for a street that uses them.
+	if atlas.current in [3,4,5,6] or atlas.night>0.01 or city._practicals.any(func(light):return light.visible):
+		var street_light=OmniLight3D.new()
+		street_light.omni_range=125.
+		street_light.light_energy=.02
+		street_light.shadow_enabled=false
+		# The warm-up camera sees only layer 20. A light on default layer 1
+		# is culled and produces DISABLE_LIGHT_OMNI for every swatch.
+		street_light.layers=1<<19
+		street_light.light_cull_mask=1<<19
+		rifts.lens.add_child(street_light)
+		street_light.position=Vector3(0.,0.,-4.)
+		street_light.force_update_transform()
+		# Draw small groups with both light types present. Presenting the entire
+		# material table in one frame can block video submission while linking.
+		for node in draws:node.hide()
+		rifts.lens.global_transform=camera.global_transform
+		rifts.view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		await RenderingServer.frame_post_draw
+		for first in range(0,draws.size(),BATCH_SIZE):
+			var batch=draws.slice(first,first+BATCH_SIZE)
+			for sample_node in batch:sample_node.show()
+			await RenderingServer.frame_post_draw
+			for sample_node in batch:sample_node.hide()
+			await _warm_checkpoint(rim if restore_rim else null)
+		street_light.free()
+	sun.layers=original_sun_layers
 	if restore_rim:rim.show()
 	for node in draws:node.free()
+	rifts.lens.cull_mask=original_mask
+	rifts.view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	rifts.view.size=original_size
 
 func _start_flights():
 	if not city.web_packs:return
@@ -354,6 +461,121 @@ func _start_flights():
 	city.add_child(aircraft)
 	aircraft.build_city()
 	city.air_traffic=aircraft
+
+func fetch_detail(key):
+	for attempt in 4:
+		if await city.web_packs.fetch(key):return true
+		await get_tree().create_timer(2.5).timeout
+	push_warning("Could not fetch "+key)
+	return false
+
+func stream_car_detail():
+	if await fetch_detail("fleet_detail"):
+		if not await traffic.fleet.restore_panels():return
+		JavaScriptBridge.eval("performance.mark('fleet-textures-ready')")
+
+var population_ready := false
+func stream_population():
+	# Let the first controllable frame present before starting any traffic work.
+	await RenderingServer.frame_post_draw
+	JavaScriptBridge.eval("performance.mark('population-request')")
+	while not await fetch_detail("population39"):
+		await get_tree().create_timer(5.).timeout
+	await get_tree().process_frame
+	await traffic.setup()
+	await get_tree().process_frame
+	await people.setup()
+	await get_tree().process_frame
+	population_ready=true
+	traffic.set_process(not paused)
+	people.set_process(not paused)
+	link.startPopulation()
+	JavaScriptBridge.eval("performance.mark('population-ready')")
+	# Allow the first actor batches to submit before launching the
+	# independent vehicle texture and aircraft downloads.
+	# Allow the first worker packets and instance buffers to settle before
+	# decoding optional texture pages. Keep flight downloads independent.
+	await get_tree().create_timer(.20).timeout
+	if not is_inside_tree():return
+	stream_car_detail()
+	await get_tree().create_timer(.25).timeout
+	if is_inside_tree():_start_flights()
+
+# Entry ground, walks and height rays cover both spawn points. Begin
+# streaming before the camera can reach the edge, or on a portal reservation.
+var terrain_requested:=false
+const TERRAIN_CENTER:=Vector2(-3250.,-3660.)
+# Keep a single destination image. Per-frame scratch is at most 384 KiB.
+func terrain_texture(path:String,w:int,h:int,format_id:int,stride:int):
+	var file=FileAccess.open(path,FileAccess.READ)
+	var image=Image.create_empty(w,h,false,format_id)
+	for y in range(0,h,96):
+		await get_tree().process_frame
+		var rows=mini(h-y,96)
+		var size=file.get_32()
+		var bytes=file.get_buffer(size).decompress(stride*rows,FileAccess.COMPRESSION_DEFLATE)
+		var strip=Image.create_from_data(w,rows,false,format_id,bytes)
+		image.blit_rect(strip,Rect2i(0,0,w,rows),Vector2i(0,y))
+	await get_tree().process_frame
+	var browser=JavaScriptBridge.get_interface("window") if OS.has_feature("web") else null
+	if browser==null or browser.smv2TerrainBegin==null or not browser.smv2TerrainBegin(w,h,stride):
+		return ImageTexture.create_from_image(image)
+	var texture=ImageTexture.create_from_image(image)
+	browser.smv2TerrainEnd()
+	image=null
+	while browser.smv2TerrainStep():
+		await get_tree().process_frame
+	return texture
+
+func request_terrain(at:Vector2,overview:=false):
+	if terrain_requested or not at.is_finite() or (not overview and at.distance_squared_to(TERRAIN_CENTER)<950.*950.):return
+	if not city.web_packs or not city.web_packs.groups.has("terrain_detail"):return
+	terrain_requested=true
+	JavaScriptBridge.eval("performance.mark('terrain-request')")
+	if not await fetch_detail("terrain_detail"):
+		await get_tree().create_timer(8.).timeout
+		terrain_requested=false
+		return
+	if host._tracker_open: host._tracker_action(["data"])
+	var soil=await terrain_texture("res://soil_full.bin",2048,2048,Image.FORMAT_RG8,4096)
+	for mat in [ground,lawns,skim_material]:mat.set_shader_parameter("soil",soil)
+	await get_tree().process_frame
+	var walks=await terrain_texture("res://walk_world.bin",3696,1716,Image.FORMAT_R8,3696)
+	lawns.set_shader_parameter("walk_tiles",walks)
+	await get_tree().process_frame
+	var full_height=await terrain_texture("res://height_world.bin",4096,4096,Image.FORMAT_R8,4096)
+	for target in [skim_material,lawns]:target.set_shader_parameter("distant_height",full_height)
+	await get_tree().process_frame
+	JavaScriptBridge.eval("performance.mark('terrain-ready')")
+
+var _warming_materials := false
+var _facade_pending := false
+
+func stream_surface_detail():
+	if not await fetch_detail("street_detail"):return
+	var file=FileAccess.open("res://facade64.bin",FileAccess.READ)
+	var layers:Array[Image]=[]
+	while file.get_position()<file.get_length():
+		layers.append(Image.create_from_data(64,64,true,Image.FORMAT_RGB8,file.get_buffer(16383)))
+		if layers.size()%32==0:await get_tree().process_frame
+	# A facade array upload and the first pavement shader link together
+	# stall the film. Reserve one draw without a new shader variant.
+	if _warming_materials:
+		_facade_pending=true
+		await RenderingServer.frame_post_draw
+		# Resume on a fresh process tick, away from the previous shader link.
+		await get_tree().process_frame
+		_facade_pending=false
+	var texture=Texture2DArray.new()
+	var browser = JavaScriptBridge.get_interface("window")
+	if browser.smv2FacadeBatch != null: browser.smv2FacadeBatch(layers.size())
+	var result = texture.create_from_images(layers)
+	if browser.smv2FacadeBatch != null: browser.smv2FacadeBatch(0)
+	if result == OK:
+		art.stone.cloth=texture
+		clay.set_shader_parameter("brick",texture)
+		horizon_stream.mid.set_shader_parameter("brick",texture)
+		JavaScriptBridge.eval("performance.mark('city-textures-ready')")
 
 func prepare_opening():
 	var window=JavaScriptBridge.get_interface("window")
@@ -373,7 +595,7 @@ func prepare_opening():
 	# A late tile should not trigger repeated hidden world+portal draws.
 	# Ingestion and the bridge drain both run in _process.
 	if not link.downloaded or not link.done():
-		RenderingServer.render_loop_enabled=false
+		if host._hold_web_locker:RenderingServer.render_loop_enabled=false
 		while not link.downloaded or not link.done():
 			await get_tree().process_frame
 		RenderingServer.render_loop_enabled=true
@@ -404,9 +626,13 @@ func release_opening():
 	# including an immediate Enter or an unusually slow departure frame.
 	_mount_opening()
 	ready_for_play=true
+	stream_population()
+	paused38=true
 	atlas.running=host._nyc_tempo>0
-	atlas.apply(self,camera,0.)
-	city.skyline.update_at(player.position)
+	# The normal process pass applies the live palette. Only a changed
+	# release cell requires synchronous collision work before physics.
+	if city.skyline._last != Vector2i(floori(player.position.x/64.),floori(player.position.z/64.))+Vector2i(512,512):
+		city.skyline.update_at(player.position)
 	print("NYC LIVE ",player.position," tiles ",packets.size()," hud ",host.instruments.visible," suit ",player.hero.index)
 	JavaScriptBridge.eval("document.documentElement.dataset.citywide='live'")
 func practice(repeat_spot):
@@ -419,6 +645,7 @@ func practice(repeat_spot):
 	pin(Vector2.INF)
 	host.progress_label.text=districts[district_index]
 func pin(v):
+	request_terrain(v)
 	target=v
 	last=Vector2.INF
 func reserve_exit(_p):pass
@@ -444,13 +671,14 @@ var mounted_keys={}
 var mounts=[]
 var live_visual={}
 var deferrals38:=0
-func flush_visual(start):
-	if mounts.size() and ready_for_play and deferrals38<3 and Time.get_ticks_usec()-start>=1100:
+func flush_visual(start,budget:int):
+	var visible_frame: bool = ready_for_play or not host._hold_web_locker
+	if mounts.size() and visible_frame and deferrals38<3 and Time.get_ticks_usec()-start>=budget:
 		deferrals38+=1
 		return
 	deferrals38=0
 	var mounted=false
-	while mounts.size() and (not mounted or Time.get_ticks_usec()-start<(1100 if ready_for_play else 4400)):
+	while mounts.size() and (not mounted or Time.get_ticks_usec()-start<(budget if visible_frame else 4400)):
 		mounted=true
 		var job=mounts.pop_front()
 		if live_visual.get(job[0])==job[5]:
@@ -479,13 +707,30 @@ func upload33(job,deadline):
 		piece.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 		piece.material_override=clay
 		group.add_child(piece)
+		if districts_view:districts_view.track(job[5],piece)
 		cursor=end
 		if deadline and Time.get_ticks_usec()>=deadline:
 			job[3]=cursor
 			job[4]=j+2
-			return j+2>=sections.size()
+			if j+2<sections.size():return false
+	horizon_stream.full(job[5],group)
+	traffic.fleet.blockers.mounted(job[5])
+	if districts_view:districts_view.index.mounted(job[5])
 	return true
 var pages38:Dictionary={}
+# Change shared thresholds, never walk every resident object on a tier change.
+func set_workload(weight:float,tier:float):
+	traffic.fleet.detail_scale=1.-weight*.29
+	people.detail_scale=1.-weight*.28
+	art.detail_scale=1.-weight*.24
+	atlas.load_tier=tier
+	if clay.shader:clay.set_shader_parameter("distance_tier",tier)
+	for road in materials:road.set_shader_parameter("distance_tier",tier)
+	sun.directional_shadow_max_distance=54.-tier*16.
+
+var street_light_cache:=ImageTexture.create_from_image(Image.create(128,128,false,Image.FORMAT_RGBA8))
+var previous_height:=PackedByteArray()
+var previous_grid:=PackedByteArray()
 func ingest(msg):
 	if msg.type=="retire38":
 		var file38=msg.file
@@ -531,11 +776,24 @@ func ingest(msg):
 			materials[0].set_shader_parameter("lane_origin",Vector2(msg.x,msg.z))
 		return
 	if msg.type=="height":
+		if msg.walls!=null:
+			traffic.fleet.blockers.snapshot(JSON.parse_string(msg.wallOwners),JavaScriptBridge.js_buffer_to_packed_byte_array(msg.walls).to_vector3_array())
+			if districts_view:
+				districts_view.index.walls(msg)
+		if host.instruments._terrain.is_empty():
+			host.instruments.bind_terrain(skim_material.get_shader_parameter("inland"),lawns.get_shader_parameter("soil"),lawns.get_shader_parameter("park_lakes"))
 		host.instruments.chart.set_shader_parameter("blocks",field)
 		host.instruments.chart.set_shader_parameter("field_origin",Vector2(msg.ox,msg.oz))
-		field.update(Image.create_from_data(512,512,false,Image.FORMAT_RF,JavaScriptBridge.js_buffer_to_packed_byte_array(msg.data)))
+		var height_bytes=JavaScriptBridge.js_buffer_to_packed_byte_array(msg.data)
+		if previous_height!=height_bytes:
+			field.update(Image.create_from_data(512,512,false,Image.FORMAT_RF,height_bytes))
+			previous_height=height_bytes
+			if msg.streetLight!=null:
+				var shading=JavaScriptBridge.js_buffer_to_packed_byte_array(msg.streetLight)
+				street_light_cache.update(Image.create_from_data(128,128,false,Image.FORMAT_RGBA8,shading))
 		var mesh_bytes=JavaScriptBridge.js_buffer_to_packed_byte_array(msg.geometry)
-		if mesh_bytes.size()==1048576:
+		if mesh_bytes.size()==1048576 and previous_grid!=mesh_bytes:
+			previous_grid=mesh_bytes
 			geometry31.update(Image.create_from_data(256,256,false,Image.FORMAT_RGBAF,mesh_bytes))
 		link.recycle(msg.data,msg.geometry)
 		for m in ray_actors.surfaces:
@@ -545,6 +803,9 @@ func ingest(msg):
 			m.set_shader_parameter("rays",true)
 		return
 	if msg.type=="drop":
+		horizon_stream.drop(msg.id)
+		traffic.fleet.blockers.forget(msg.id)
+		if districts_view:districts_view.drop(msg.id)
 		traffic.unload39(msg.id)
 		art.stone.untrack(msg.id)
 		if live_visual.erase(msg.id):
@@ -582,9 +843,12 @@ func ingest(msg):
 			var offset=data.size()-int(row[9])*24
 			traffic.add_stalls(id,int(row[8]),data.slice(offset))
 			data=data.slice(0,offset)
-		var distant=boulevard.mount(data,msg.sweep40)
+		var distant=boulevard.mount(data,msg.sweep40,traffic.fleet.saving)
 		packets[id]=distant
 		add_child(distant)
+		if districts_view:
+			for group in distant.get_children():
+				districts_view.watch(group,group.custom_aabb)
 		return
 	if kind=="routes":
 		traffic.mount(data,id)
@@ -603,6 +867,7 @@ func ingest(msg):
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.material_override=lawns if kind=="parks" else materials[["roads","walk","kerb"].find(kind)]
 		add_child(node)
+		if districts_view:districts_view.watch(node,node.transform*node.get_aabb())
 		packets[id]=node
 	elif kind in ["mesh","ground"]:
 		var a=[]
@@ -611,10 +876,11 @@ func ingest(msg):
 			var group=Node3D.new()
 			var p=player.position
 			var nearest=Vector2(clampf(p.x,float(row[1]),float(row[3])),clampf(p.z,float(row[2]),float(row[4])))
-			var job=[group,data,JavaScriptBridge.js_buffer_to_packed_byte_array(msg.sections).to_int32_array(),0,0]
-			if ready_for_play and nearest.distance_to(Vector2(p.x,p.z))>480.:
+			var job=[group,data,JavaScriptBridge.js_buffer_to_packed_byte_array(msg.sections).to_int32_array(),0,0,id]
+			if ready_for_play and nearest.distance_squared_to(Vector2(p.x,p.z))>128.*128.:
 				background33.append(job)
-			else:upload33(job,0)
+			elif not upload33(job,Time.get_ticks_usec()+350 if ready_for_play or not host._hold_web_locker else 0):
+				background33.push_front(job)
 			art.stone.track(id,JavaScriptBridge.js_buffer_to_packed_byte_array(msg.bins).to_int32_array())
 			add_child(group)
 			packets[id]=group
@@ -631,10 +897,17 @@ func ingest(msg):
 		node.mesh=ArrayMesh.new()
 		node.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 		node.material_override=clay if kind=="mesh" else ground
+		if kind=="mesh":
+			horizon_stream.full(id,node)
+			traffic.fleet.blockers.mounted(id)
+			if districts_view:
+				districts_view.track(id,node)
+				districts_view.index.mounted(id)
 		if kind=="ground":
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.position.y=-.26
 		add_child(node)
+		if kind=="ground" and districts_view:districts_view.watch(node,node.transform*node.get_aabb())
 		packets[id]=node
 	elif readers.has(kind) or kind=="details":
 		var stride=28 if kind=="physics" else (20 if kind=="details" else 16)
@@ -675,17 +948,28 @@ var previous_speed39:=0.0
 var last_direction38:=Vector2.ZERO
 func _process(dt):
 	if not link:return
-	if not ready_for_play and not opening_staged and host.ready_for_play and not host._hold_web_locker:
+	# Stage safety cells during hidden shader frames once entry packets
+	# are resident. Enter still forces a complete scan on an early skip.
+	if not ready_for_play and not opening_staged and ((not host.preparing_street and host.ready_for_play) or (link.downloaded and link.done())):
 		opening_staged=city.skyline.stage_opening(player.position)
-		if opening_staged and not boot:_mount_opening()
-	paused=host.paused or (host.quick_locker!=null and host.quick_locker.open)
+		if opening_staged:_mount_opening()
+	elif not ready_for_play and opening_mounted:
+		# The horizon expansion can deliver missing collision packets after
+		# staging. Drain the outer ring while the player is still in the
+		# locker instead of doing the first expensive tile at handoff.
+		if city.skyline._last==Vector2i.MAX or not city.skyline._pending.is_empty():
+			city.skyline.update_at(player.position)
+	paused=not ready_for_play or host.paused or (host.quick_locker!=null and host.quick_locker.open)
 	if paused38!=paused:
 		paused38=paused
-		traffic.set_process(not paused)
-		people.set_process(not paused)
+		traffic.set_process(population_ready and not paused)
+		people.set_process(population_ready and not paused)
 	if city.air_traffic and (city.air_traffic.is_processing()==paused or city.air_traffic.is_physics_processing()==paused):
 		city.air_traffic.set_process(not paused)
 		city.air_traffic.set_physics_process(not paused)
+	if ready_for_play:
+		city.mirror.enabled=host._reflections and not paused
+		if not paused:clay.set_shader_parameter("rider_center",player.global_position+Vector3.UP)
 	ray_actors.publish()
 	if not paused and ready_for_play and host._reflections:
 		ray_actors.begin(player.position)
@@ -693,13 +977,24 @@ func _process(dt):
 			ray_actors.air(city.air_traffic)
 			ray_actors.place(player.position,3)
 	var start=Time.get_ticks_usec()
-	if background33.size() and upload33(background33.front(),start+700):background33.pop_front()
-	var allowance=850 if ready_for_play else 3600
+	var visible_frame: bool = ready_for_play or not host._hold_web_locker
+	var streaming_budget: int = 520 if host._target_fps>90 else 850
+	var mount_budget:=650 if host._target_fps>90 else 1100
+	# In native mode the renderer keeps all pixels. When a frame misses
+	# its deadline, trim optional uploads and mounts together. Preserve
+	# the existing minimum throughput and bounded mount deferral.
+	if visible_frame:
+		var pressure:float=maxf(host._quality.pressure,host.scene_tier)
+		if city.web_packs and not city.web_packs.allow_visuals():pressure=1.
+		streaming_budget=roundi(lerpf(streaming_budget,240.,pressure))
+		mount_budget=roundi(lerpf(mount_budget,320.,pressure))
+	if background33.size() and upload33(background33.front(),start+streaming_budget*4/5):background33.pop_front()
+	var allowance=streaming_budget if visible_frame else 3600
 	while Time.get_ticks_usec()-start<allowance:
 		var msg=link.read()
 		if msg==null:break
 		ingest(msg)
-	flush_visual(start)
+	flush_visual(start,mount_budget)
 	var depth39:=background33.size()+mounts.size()
 	if depth39>=8 and not congested39 or depth39<=3 and congested39:
 		congested39=not congested39
@@ -707,19 +1002,25 @@ func _process(dt):
 	if not boot:stream_crossings(dt)
 	var p=player.position
 	var v=player.velocity
+	if not boot and not terrain_requested:request_terrain(Vector2(p.x,p.z)+Vector2(v.x,v.z)*2.)
 	if not boot and not paving_started:
 		paving_started=true
 		link.paving()
 	art.sync_lights(traffic.elapsed)
 	boulevard.update(traffic.elapsed,atlas)
 	art.update_finish(atlas,clay)
-	art.update(p,dt,v.length())
+	# High-resolution prop variants compete with the motion download.
+	# The opening meshes already have their resident materials.
+	if not host.preparing_street:art.update(p,dt,v.length())
 	traffic.player_here=not player.actions.goal.has("car") and not player.grind.active and not player.pole.active
-	traffic.refresh(p,false)
-	people.refresh(p,false)
+	if population_ready:
+		traffic.refresh(p,false)
+		people.refresh(p,false)
 	if last_lights38!=atlas.night:
 		last_lights38=atlas.night
 		traffic.fleet._shader.set_shader_parameter("headlight",atlas.night)
+		traffic.fleet.opaque.set_shader_parameter("headlight",atlas.night)
+		traffic.fleet.distant.set_shader_parameter("headlight",atlas.night)
 	var travel38:=Vector2(v.x,v.z)
 	var turn38:=travel38.length_squared()>400. and travel38.normalized().dot(last_direction38)<.5
 	var speed39:=travel38.length()
@@ -731,6 +1032,7 @@ func _process(dt):
 		link.move(p.x,p.z,v.x,v.z,null if target==Vector2.INF else target.x,null if target==Vector2.INF else target.y,false)
 	if not paused:
 		atlas.apply(self,player.camera,dt)
+	if ready_for_play and not boot:horizon_stream.tick(self,dt)
 
 
 var lanes40:ImageTexture
@@ -757,6 +1059,7 @@ func stream_crossings(dt):
 		crossing_clock=.6
 		var locations=player.grind.rails.route_data[3]
 		for i in locations.size():
+			if locations[i]==null:continue
 			var pos=locations[i][1]
 			var center39:=Vector2(pos[0],pos[2])
 			var distance39:=Vector2(player.position.x,player.position.z).distance_squared_to(center39)

@@ -17,6 +17,7 @@ var skyline: MultiMeshInstance3D
 var hips: Vector3
 var exit_direction: Vector3
 var game
+var merged_grade := false
 var grade := ColorRect.new()
 var saved := {}
 var rim := DirectionalLight3D.new()
@@ -65,6 +66,7 @@ func _init(owner) -> void:
 	var city = game.city
 	if not OS.has_feature("web"):saved = {"ambient":city._ambient.ambient_light_energy, "fog":city._ambient.fog_light_color,
 		"density":city._ambient.fog_density,"fill":city._fill.light_energy}
+	merged_grade = OS.has_feature("web") and not game.phone and game._present != null
 	grade.material = ShaderMaterial.new()
 	grade.material.shader = preload("res://sunset_flare.gdshader")
 	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -142,6 +144,7 @@ func _steel(at: Vector3,extent: Vector3,tint: String) -> MeshInstance3D:
 	return part
 
 func _finish() -> void:
+	if merged_grade: game._present.set_shader_parameter("rail_flare",Vector4.ZERO)
 	grade.queue_free()
 	rim.light_energy = 0.
 	menu.key.light_energy = light_energy
@@ -301,10 +304,15 @@ func sample(age: float, t: float) -> void:
 	var fade := smoothstep(.12,.52,t)
 	rim.light_energy = 1.88*(1.-fade)
 	if OS.has_feature("web"):rim.visible=fade<1.
-	grade.visible = t < .42 and not menu.winter
-	grade.material.set_shader_parameter("strength",1.-smoothstep(.11,.42,t))
-	grade.material.set_shader_parameter("travel",coast*1.15)
-	grade.material.set_shader_parameter("source",Vector2(.71+.16/aspect,.079))
+	if merged_grade:
+		grade.visible = false
+		var strength := 0. if menu.winter else 1.-smoothstep(.11,.42,t)
+		game._present.set_shader_parameter("rail_flare",Vector4(.71+.16/aspect,.079,coast*1.15,strength))
+	else:
+		grade.visible = t < .42 and not menu.winter
+		grade.material.set_shader_parameter("strength",1.-smoothstep(.11,.42,t))
+		grade.material.set_shader_parameter("travel",coast*1.15)
+		grade.material.set_shader_parameter("source",Vector2(.71+.16/aspect,.079))
 	# Let the print grade develop as the camera crosses to the back.
 	if not game.nyc and not print_start.is_empty() and t > .31:
 		eye.get_node("ComicInk").visible = true

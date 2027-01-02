@@ -86,6 +86,7 @@ var _dash_suit := -1
 var access: Access
 var web_moves: WebMoves
 var _zip_visual := false
+var _point_web: WebRig3D
 var _point_pose_offset := Vector3.ZERO
 var _floor_pose_offset := 0.0
 var _surface_rebound := false
@@ -145,7 +146,6 @@ var _takeoff_clip := "jump"
 var _crane_freefall := false
 var _air_jump_available := true
 var _air_flip := ""
-var _sling_trick := false
 var pending_flair:=0.
 var _air_flip_time := 0.0
 var _air_flip_duration := .62
@@ -206,6 +206,7 @@ var _swing_high_y := 0.0
 var _swing_drop := 0.0
 var _swing_work := 0.0
 var _wire_arc := true
+var _catch_heading := Vector3.ZERO
 var _entry_source := 0
 var _entry_clip := "swing_start"
 var _swing_style := "swing"
@@ -262,6 +263,9 @@ func configure(world: Street, initial_suit := 1) -> void:
 	var silk := WebRig3D.silk_material()
 	web = make_strand(silk)
 	retiring_web = make_strand(silk)
+	_point_web = make_strand(silk)
+	_point_web.set_physics_process(false)
+	_point_web.interpolate_visuals = false
 
 	camera = Camera3D.new()
 	camera.fov = 70
@@ -363,6 +367,9 @@ func _step_dash(dt: float, controls: Dictionary, held: bool) -> void:
 	burst = .46
 
 func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
+	if hero:
+		hero.takes.reset_swing()
+		hero.takes.launched=false
 	if nyc_active:
 		pending_flair=0.
 		step_lock=0.
@@ -393,6 +400,7 @@ func respawn(at_street: bool, spawn := Vector3.INF, heading := INF) -> void:
 	_surface_rebound = false
 	web.clear_visual()
 	retiring_web.clear_visual()
+	_point_web.clear_visual()
 	_cast_pending = false
 	_first_cast = true
 	anchor = {}
@@ -479,6 +487,7 @@ func cross_portal(at: Vector3, forward: Vector3) -> void:
 	_leave_vehicle(false)
 	web.clear_visual()
 	retiring_web.clear_visual()
+	_point_web.clear_visual()
 	wall_run.finish_flight()
 	aim_pick = {}
 	_target_timer = 0.
@@ -541,7 +550,7 @@ func _uses_carnage() -> bool:
 	return Hero.CHARACTERS[hero.index] == Hero.Suits.CARNAGE
 
 func _uses_symbiote() -> bool:
-	return Hero.CHARACTERS[hero.index] in ["black_suited", "symbiote_blend", "symbiote_ps5", "ultimate_black"]
+	return Hero.CHARACTERS[hero.index] in ["black_suited", "symbiote_blend", "symbiote_ps5", "tasm2_black"]
 
 func make_strand(silk: StandardMaterial3D, width_scale := 1.) -> WebRig3D:
 	var strand := Web.instantiate() as WebRig3D
@@ -711,10 +720,7 @@ func _step_slingshot(dt: float, controls: Dictionary) -> bool:
 		_stop_timer = 0.
 		_turn_timer = 0.
 		velocity = Vector3.ZERO
-		if sling.pins.size() == 1:
-			hero.play_motion("sling_pull" if sling.single_left else "sling_pull_mirror",1.,true,1)
-		else:
-			hero.play_motion("jump_charge", 1., true, Hero.Takes.DRAW)
+		sling.begin_draw(hero)
 	if ui_pointer or _floor_distance > GROUNDED_CLEARANCE:
 		sling.reset()
 		return false
@@ -734,7 +740,9 @@ func _step_slingshot(dt: float, controls: Dictionary) -> bool:
 			sling.notice = 1.35
 		return false
 	sling.release = 0.
+	sling.next_draw=(hero.takes.draw_index+1)%(Hero.Takes.DRAWS.size()+1)
 	clear_flight()
+	hero.takes.launched=true
 	_air_from_swing = false
 	grounded = false
 	_airtime = 0.
@@ -985,7 +993,7 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 			_swing_consumed = false
 			_airtime = 0.0
 			hero.web_left = web_moves.cast_left
-			hero.play_motion(web_moves.clip, web_moves.rate, true)
+			hero.play_motion(web_moves.clip, web_moves.rate, true, Hero.Takes.POINT_DRAW if hero.takes.air.point_alt else -1)
 			phase = web_moves.caption
 			return
 	if not zip_frame and grind.step(dt, controls):
@@ -1008,7 +1016,7 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 		# A boost also consumes the current press.
 		_swing_consumed = false
 		if not anchor.is_empty():
-			detach(jump)
+			detach(jump, dive and not controls.get("trick", false))
 			jump = false
 	_requested_course = intent
 	_course = intent
@@ -1043,7 +1051,7 @@ func _step_motion(dt: float, controls: Dictionary) -> void:
 		aim_pick = find_anchor(_course, _air_steer)
 		_target_timer = .05 if ready_to_catch or not street.browser_city else .10
 	if ready_to_catch and not aim_pick.is_empty():
-		catch_web(aim_pick, _course)
+		catch_web(aim_pick, _course, dive and not controls.get("trick", false))
 	if dash_age == INF and not flow.wings.active:
 		# Hysteresis keeps the pose stable near the camera threshold.
 		var look_dive := pitch > (.25 if descent == Descent.DIVE else .40)
@@ -1165,7 +1173,8 @@ func _try_corner_tether(side: float, speed: float) -> void:
 	_release_for_contact()
 	catch_web(pick, heading)
 	web_moves.start_corner(speed)
-	hero.play_motion(web_moves.clip, web_moves.rate, true)
+	if not _wire_arc or hero.venom_only:
+		hero.play_motion(web_moves.clip, web_moves.rate, true)
 
 func cancel_charge() -> void:
 	_jump_charge = -1.
@@ -1226,9 +1235,10 @@ func _update_jump(dt: float, pressed: bool, held: bool, speed: float) -> void:
 		grounded = false
 		velocity = charge_jump.launch(charge, Hero.CHARACTERS[hero.index], horizontal(velocity), _contact_wish, look)
 		if charge > .4:
-			_takeoff_clip = "run_jump" if running > .45 else "jump_tuck"
-			_takeoff_time = .32
-			_rise_clip = "rise_tuck" if charge_jump.acrobatic else "rise_reach"
+			charge_jump.select_take(speed)
+			hero.takes.charged_take = charge_jump.take
+			_takeoff_clip = "jump_tuck" if charge_jump.vertical else "run_jump"
+			_rise_clip = "soar"
 			burst = maxf(burst, charge * .54)
 		_leave_vehicle(true)
 	elif _air_jump_available:
@@ -1252,9 +1262,11 @@ func _update_jump(dt: float, pressed: bool, held: bool, speed: float) -> void:
 			})
 		velocity.y = maxf(13.2 + smoothstep(8.0, 42.0, speed) * 3.0,
 			velocity.y + lerpf(5.2, 7.3, _last_jump_charge))
+		hero.takes.air.air_jump=[]
+		if turn<.28 and hero.takes.air.rng.randf()<.55:
+			hero.takes.air.air_jump=["DI_jump_doubleforward" if speed>11. else "DI_jump_double",0.,.68]
 		_air_flip_duration = trick_duration(_air_flip, velocity, _floor_distance)
 		_air_flip_time = _air_flip_duration
-		_sling_trick = false
 		_push.y = maxf(0.0, _push.y)
 		_release_rise_time = _release_age + velocity.y / G
 
@@ -1411,6 +1423,10 @@ func _directional_air_weights(side: int, pace: float) -> Dictionary:
 func _air_weave_motion(pace: float) -> String:
 	if _airtime < _weave_until:
 		return _weave_clip
+	if _air_from_swing:
+		# Steering after release steers the flight. Explicit trick inputs
+		# still have their own action path.
+		return ""
 	if (not _weave_command or _weave_side == 0 or _weave_side == _animated_weave_side
 			or _airtime < _weave_until + .28 or pace < 22.0 or _manual_descent or _floor_distance < 5.0):
 		return ""
@@ -1459,7 +1475,12 @@ func _plan_descent(dt: float, tuck_requested: bool) -> void:
 	var blend := 1.0 - exp(-11.0 * dt)
 	if next == Descent.DIVE:
 		if _dive_age == 0. and hero != null:
-			hero.begin_dive(velocity,facing)
+			var air=hero.takes.air
+			air.dive_count+=1
+			air.dive_fast=velocity.y < -17. or horizontal(velocity).length()>32.
+			# Keep both Infinity entry/hold pairs, with speed deciding only which pair.
+			air.dive_native=air.dive_count%4==1 and hero.venom_enabled and not hero.venom_only
+			if not air.dive_native:hero.begin_dive(velocity,facing)
 		_dive_age += dt
 	elif _tuck < .02:
 		_dive_age = 0.
@@ -1696,6 +1717,7 @@ func _can_air_trick() -> bool:
 		and hero.current != "brace" and hero.current != "roll_brace")
 
 func clear_flight(preserve_launch := false) -> void:
+	if hero:hero.takes.launched=false
 	if flair.move >= 0:
 		flair.stop()
 	charge_jump.stop()
@@ -2165,14 +2187,47 @@ func line_is_clear(from: Vector3, point: Vector3) -> bool:
 	var hit := street.hit(from, point)
 	return hit.is_empty() or hit.position.distance_squared_to(point) <= .49
 
-func catch_web(pick: Dictionary, heading_hint: Vector3 = Vector3.ZERO) -> void:
+static func intentional_dive(state: int, pressed: bool, vertical_speed: float, age: float) -> bool:
+	# Automatic glide, camera pitch and pullout all share the descent planner.
+	# Only a sustained player dive can request a rolling catch.
+	return pressed and state == Descent.DIVE and vertical_speed < -18. and age >= .18
+
+func catch_web(pick: Dictionary, heading_hint: Vector3 = Vector3.ZERO, dive_pressed := false) -> void:
 	charge_jump.stop()
 	cancel_charge()
 	wall_run.finish_flight()
-	var dive_entry := descent != Descent.FREE and velocity.y < -7.0
+	var dive_entry := intentional_dive(descent, dive_pressed, velocity.y, _dive_age)
+	# clear_flight resets the downward survey before animation selection.
+	var clearance := minf(_floor_distance, _descent_height) if dive_entry else _floor_distance
+	var approach_speed := velocity.length()
+	var approach_climb := velocity.y
+	var approach_steer := _air_steer
+	# A normal recast may follow a turn just as the stick returns to neutral.
+	# Use residual heading only if it is still changing toward the next line.
+	if absf(approach_steer) < .12 and _air_from_swing and _release_age < 1.25 and _aim_turn_time > 0.:
+		approach_steer = clampf(-horizontal(velocity).signed_angle_to(look,Vector3.UP),-.65,.65)
+	if absf(approach_steer) < .18 and absf(_aim_rotation) > .48:
+		approach_steer = clampf(-_aim_rotation * .65,-1.,1.)
 	var transfer:bool=flow.link>0. and not grounded
 	flow.link=0.
-	var chaining := transfer or (_air_from_swing and _release_age < .9)
+	var recast_age := _release_age if _air_from_swing else INF
+	var chaining := transfer or recast_age < 1.65
+	_catch_heading = horizontal(velocity).normalized()
+	var wall: bool = pick.type in ["wall","roof"]
+	var corner: bool = pick.get("label","") == "Corner"
+	var aimed := false
+	# Check the player's sight line once on attachment. Auto-picked wall
+	# sockets beside a street do not imply that the player aimed at a wall.
+	if wall and not corner and not grounded and street.is_inside_tree():
+		var eye := global_position + CHEST
+		var sight := look * cos(pitch) - Vector3.UP * sin(pitch)
+		var hit := street.hit(eye, eye + sight * MAX_ROPE)
+		aimed = not hit.is_empty() and absf(hit.normal.y) < .5 and hit.collider.get_meta("web_surface", false)
+	if wall and _catch_heading.length_squared() > .5:
+		var bend := _catch_heading.signed_angle_to(look, Vector3.UP)
+		corner = corner or (absf(bend) > .57 and _aim_turn_time > 0. and (not aimed or absf(approach_steer) > .24))
+		if absf(approach_steer) < .18 and _aim_turn_time > 0.:
+			approach_steer = clampf(-bend, -1., 1.)
 	anchor = pick.duplicate()
 	_update_moving_anchor(1.0 / 60.0)
 	_air_flip_time = 0.0
@@ -2224,16 +2279,18 @@ func catch_web(pick: Dictionary, heading_hint: Vector3 = Vector3.ZERO) -> void:
 		_motion_rng.randf_range(-1.0, 1.0), _motion_rng.randf_range(-1.0, 1.0))
 	# Bias the pose for the equipped rig without changing swing physics.
 	if _uses_symbiote():_swing_expression.y=-.9
-	elif Hero.CHARACTERS[hero.index] in ["miles","street"]:_swing_expression.x=.88
+	elif Hero.CHARACTERS[hero.index] in ["miles","street","miles_alt","miles_jacket"]:_swing_expression.x=.88
 	elif Hero.CHARACTERS[hero.index] in ["iron_spider","hybrid"]:_swing_expression.z=-.85
 	var opening_cast := _first_cast
 	_first_cast = false
 	_wire_arc = hero.venom_swing()
-	hero.takes.catch_line(velocity.length(), _floor_distance, lateral / maxf(1., rope_length), chaining, dive_entry, ground_entry)
+	hero.takes.settle(hero.current in Hero.SWING_BODIES and hero.motion_age >= .12)
+	hero.takes.catch_line(approach_speed, clearance, lateral / maxf(1., rope_length), chaining, dive_entry, ground_entry,
+		approach_steer, approach_climb, rope_length, transfer, hero.current_venom, aimed, corner, recast_age)
 	_entry_clip = cast
-	if dive_entry:
+	if hero.takes.family == "roll":
 		_entry_clip="swing_dive_catch"
-	elif transfer or (not ground_entry and chaining):
+	elif hero.takes.family == "vault" or transfer or (not ground_entry and (chaining or (_wire_arc and not hero.venom_only))):
 		_entry_clip="swing_catch"
 	elif running_entry and not opening_cast:
 		_entry_clip="run_swing"
@@ -2268,7 +2325,7 @@ func pick_swing_kick() -> void:
 		"swing_long": _swing_kick = "kick_snap"
 
 func _swing_motion() -> String:
-	if _wire_arc:return "swing_left" if hero.web_left else "swing"
+	if _wire_arc and hero.venom_only:return "swing_left" if hero.web_left else "swing"
 	var region := "load"
 	if _line_load < .19 and (velocity.y > 4.0 or swing_angle > .62):
 		region = "crest"
@@ -2278,6 +2335,15 @@ func _swing_motion() -> String:
 		region = "drop"
 	var side := _weave_side if velocity.length() > 18.0 else 0
 	var lead := "swing_left" if hero.web_left else "swing"
+	if _wire_arc and not hero.venom_only:
+		# Keep the selected catch through the loaded arc, even under steering.
+		match hero.takes.family:
+			"fold":return "swing_fold"
+			"unfold":return "swing_unfold"
+			"long":return "swing_long"
+			"hang":return "swing_hang"
+			"reach":return "swing_extend" if hero.web_left else "swing_extend_right"
+		return "swing_tuck" if _pump>.045 and hero.takes.family=="" else lead
 	if _pump>.045 and not hero.venom_only:
 		_swing_style="swing_tuck"
 		_swing_style_at=rope_time
@@ -2319,7 +2385,7 @@ func _swing_motion() -> String:
 		"swing_long": reach * .73 + effort * .62 + climb * .49 + .30 * _swing_expression.y,
 	}
 	if _uses_symbiote():preferences.swing_tuck+=1.1
-	elif Hero.CHARACTERS[hero.index] in ["miles","street"]:preferences[split]+=1.
+	elif Hero.CHARACTERS[hero.index] in ["miles","street","miles_alt","miles_jacket"]:preferences[split]+=1.
 	elif Hero.CHARACTERS[hero.index] in ["iron_spider","hybrid"]:preferences.swing_long+=1.
 	if effort < .28 and _line_load < .48:
 		candidates.append("swing_hang")
@@ -2337,7 +2403,7 @@ func _swing_motion() -> String:
 	_swing_style = hero.pick_motion("swing_arc", candidates, preferences, true, swing_angle)
 	return _swing_style
 
-func detach(jump: bool) -> void:
+func detach(jump: bool, diving := false) -> void:
 	if anchor.is_empty():
 		return
 	_air_from_swing = true
@@ -2368,10 +2434,10 @@ func detach(jump: bool) -> void:
 	_release_clip = "release"
 	if jump and _floor_distance > 2.2:
 		_release_clip = "swing_jump_left" if hero.web_left else "swing_jump"
-	_release_pose_time = Hero.AIR_SEGMENTS[_release_clip].z - .02
+	_release_pose_time = Hero.AIR_SEGMENTS[_release_clip].z
 	_release_rise_time = maxf(0.0, velocity.y + _push.y) / G
 	_fall_tricks_pending = true
-	_plan_release_tricks(exit, swing_pace, jump)
+	_plan_release_tricks(exit, swing_pace, jump, diving)
 	if not _loop_axis.is_zero_approx():
 		_exit_loop()
 	anchor = {}
@@ -2388,7 +2454,7 @@ func detach(jump: bool) -> void:
 		retiring_web = old
 		web.clear_visual()
 
-func _plan_release_tricks(exit: Vector3, swing_pace: float, boosted: bool) -> void:
+func _plan_release_tricks(exit: Vector3, swing_pace: float, boosted: bool, diving := false) -> void:
 	_release_tricks.clear()
 	_release_trick_step = -1
 	var plane := horizontal(exit)
@@ -2399,17 +2465,12 @@ func _plan_release_tricks(exit: Vector3, swing_pace: float, boosted: bool) -> vo
 		steering = -_air_steer * .65
 	_release_steering = steering
 	var turn := absf(steering)
-	_paired_release = hero.venom_swing() and (_wire_arc or hero.venom_only) and web_moves.corner_time <= 0.0 and web_moves.duck_clip().is_empty()
+	_paired_release = hero.venom_swing() and (_wire_arc or hero.venom_only) and (web_moves.corner_time <= 0.0 or (_wire_arc and not hero.venom_only)) and web_moves.duck_clip().is_empty()
 	if _paired_release:
 		_release_pose_time = Hero.AIR_SEGMENTS[_release_clip].z
 	var turning := turn > .16
 	var turn_side := "_mirror" if steering < 0.0 else ""
 	var drive := smoothstep(26.0, 61.0, speed)
-	var rise := smoothstep(8.0, 30.0, exit.y)
-	var dip := smoothstep(3.0, 22.0, _swing_drop)
-	var load := maxf(_line_load, smoothstep(80.0, 410.0, _swing_work))
-	var arc := smoothstep(10.0, 47.0, rope_length)
-	var low := maxf(_low_release, (1.0 - rise) * drive)
 	_rise_clip = hero.pick_motion("rise", RISE_POSES, {
 		"rise_reach": .65 * drive,
 		"rise_open": .70 * turn,
@@ -2420,120 +2481,56 @@ func _plan_release_tricks(exit: Vector3, swing_pace: float, boosted: bool) -> vo
 	var driving := exit.y > -2.0 and swing_pace > (28.0 if boosted else 34.0) and _swing_drop > 4.0
 	var room := Arc.time_to_ground(_floor_distance, exit.y) - .34
 	var apex := maxf(0.0, exit.y) / G
-	# A short rising hop needs room to settle into the apex pose.
-	var paired := (_paired_release and hero.takes.family != "invert" and room >= _release_pose_time + TRICK_MIN_TIME
-		and (exit.y <= 0.0 or apex >= _release_pose_time + .42))
-	if _floor_distance < 5.0 or (not paired and (swing_pace < 20.0 or not (rising or driving))):
-		return
-
-	var end := _release_pose_time
-	# A low release earns a quick accent. A rising release can continue into a combo before the soar.
-	var combo_limit := minf(room, apex)
-	var accumulated := swing_pace + minf(6.0, _swing_drop * .22)
-	var trick_count := 1 + int(accumulated >= 43. and combo_limit-end > 1.32)
-	trick_count += int(accumulated >= 73. and combo_limit-end > 2.12)
+	# One continuous exit. A bank already in progress at detachment must
+	# not turn into a second rotation when the character reaches the apex.
 	_release_side = steering
-	var tempo := Arc.aerial_drive(exit.length())
-	var max_rate := lerpf(1.03, 1.18, tempo)
-	var preferences := {
-		"air_flip_open": .32 + .72 * rise + .18 * arc,
-		"air_flip_twist": .31 + .83 * turn,
-		"air_flip_tuck": .48 + .32 * dip * (1.0 - arc),
-		"front_tuck": .50 + .37 * low + .19 * dip,
-		"front_twist": .34 + .80 * turn + .20 * low,
-		"standing_backflip": .72 + .30 * (1.0 - turn) + .15 * rise,
-		"swing_backflip": 1.16 * rise + .28 * load + .24 * arc,
-	}
-	if not _paired_release:
-		match _swing_style:
-			"swing_high_leg", "swing_high_leg_mirror", "swing_long": preferences.swing_backflip += 1.2
-			"swing_fold", "swing_tuck": preferences.air_flip_tuck += 1.25
-			"swing_unfold", "swing_hang": preferences.air_flip_open += 1.15
-			"swing_extend", "swing_extend_right": preferences.air_flip_twist += 1.05
-	var first: Array = Hero.AIR_FLIPS + ["swing_backflip"] if rising else ["front_tuck", "front_twist"]
-	var follow := Hero.AIR_FLIPS + ["swing_backflip", "front_tuck", "front_twist"]
-	if driving:
-		preferences.scissor_kick = .62 + .77 * low + .13 * dip
-		preferences.goalkeeper_drop_kick = .48 + .75 * drive + .23 * load - .28 * turn
-		first += Hero.STRAIGHT_RELEASE_TRICKS
-		follow += Hero.STRAIGHT_RELEASE_TRICKS
-	if turning:
-		var banked := ["corkscrew", "aerial_evade", "hurricane_kick", "side_flip", "chapa_giratoria"]
-		preferences["corkscrew" + turn_side] = .30 + 1.03 * turn + .35 * rise
-		preferences["aerial_evade" + turn_side] = .54 + .76 * turn + .45 * low + .88 * (1. - drive) * turn
-		preferences["hurricane_kick" + turn_side] = .43 + turn * (.49 + .79 * drive)
-		preferences["side_flip" + turn_side] = .36 + .64 * turn + .92 * rise + .20 * arc
-		preferences["chapa_giratoria" + turn_side] = .48 + .82 * turn + .40 * low + .23 * load
-		if turn >= .47 and swing_pace >= 43.0 and apex >= .72 and room >= 1.35:
-			banked.append("breakdance_swipe")
-			preferences["breakdance_swipe" + turn_side] = .55 + .74 * turn + .63 * drive + .29 * load
-		for key: String in banked:
-			first.append(key + turn_side)
-			follow.append(key + turn_side)
-		if turn > .46:
-			first = banked.map(func(key: String) -> String: return key + turn_side)
-
-	if paired and "swing_backflip" not in first:
-		first.append("swing_backflip")
-	var used_sources := PackedStringArray()
-	var previous := ""
-	var outgoing: Animation
-	for index in trick_count:
-		var available := (room if index == 0 else combo_limit) - end
-		if available < TRICK_MIN_TIME:
-			break
-		# Check the shared trajectory once for the moves being considered at this slot.
-		var longest := minf(lerpf(.94, .82, tempo), available)
-		while longest >= TRICK_MIN_TIME and not _air_path_clear(exit, end + longest + .14):
-			longest -= .07
-		if longest < TRICK_MIN_TIME:
-			break
-		var choices: Array[String] = []
-		var scores := {}
-		for key: String in (first if index == 0 else follow):
-			if Hero.CLIPS[key] in used_sources:
-				continue
-			var nominal: float = Hero.AIR_SEGMENTS[key].z
-			var duration := minf(longest, trick_duration(key, exit, _floor_distance))
-			if duration < TRICK_MIN_TIME or nominal / duration > max_rate:
-				continue
-			var score: float = preferences.get(key, .18)
-			if not previous.is_empty():
-				if not _continues_rotation(previous,key): continue
-				if _release_trick_family(previous)==_release_trick_family(key): score += .44
-			if _release_trick_family(key)=="kick": continue
-			choices.append(key)
-			scores[key] = score
-		if choices.is_empty():
-			break
-		var paired_flip := paired and index == 0 and "swing_backflip" in choices
-		var clip := "swing_backflip" if paired_flip else hero.pick_motion("trick", choices, scores, true, INF, outgoing)
-		var authored := int(paired_flip or hero.venom_only)
-		var duration := minf(longest, trick_duration(clip, exit, _floor_distance))
-		end += duration
-		_release_tricks.append({"clip": clip, "end": end, "rate": Hero.AIR_SEGMENTS[clip].z / duration,
-			"authored": authored, "paired": paired_flip})
-		used_sources.append(Hero.CLIPS[clip])
-		previous = clip
-		outgoing = hero.audition(clip, authored)
-
-func _continues_rotation(before: String, after: String) -> bool:
-	# A tuck can open or twist, but never reverse angular direction in air.
-	var forward := ["front_tuck","front_twist"]
-	if before in forward or after in forward:
-		return before in forward and after in forward
-	if _release_trick_family(before)=="twist":
-		return _release_trick_family(after)=="twist" and before.ends_with("_mirror")==after.ends_with("_mirror")
-	return after in ["air_flip_open","air_flip_tuck","air_flip_twist","swing_backflip","standing_backflip"]
-
-func _release_trick_family(clip: String) -> String:
-	match clip.trim_suffix("_mirror"):
-		"scissor_kick", "goalkeeper_drop_kick", "hurricane_kick", "chapa_giratoria":
-			return "kick"
-		"air_flip_twist", "front_twist", "corkscrew", "aerial_evade", "side_flip", "breakdance_swipe":
-			return "twist"
-		_:
-			return "flip"
+	_animated_weave_side = _weave_side
+	if hero.venom_enabled and not hero.venom_only and not hero.awaiting_bank:
+		_paired_release=true
+		_weave_until=0.
+		hero.takes.settle(hero.current in Hero.SWING_BODIES and hero.motion_age >= .12)
+		hero.takes.choose_exit(swing_pace,exit.y,steering,_floor_distance,boosted,diving,swing_angle,room,rope_time,hero.web_left)
+		var air=hero.takes.air
+		_release_pose_time=air.release[3]
+		if hero.takes.finish!="recover" and not _air_path_clear(exit,_release_pose_time+.14):
+			hero.takes.finish="recover"
+			air.release=["Spiderman_WireSwingJump",.40,.55,.26]
+			_release_pose_time=.26
+		hero.takes.played_exit()
+		return
+	if _floor_distance < 5.0:
+		return
+	var choices: Array[String] = []
+	if _paired_release:
+		# WireSwingJump starts exactly where the release segment finishes.
+		choices.append("swing_backflip")
+	elif swing_pace >= 20. and (rising or driving):
+		if turning:
+			choices.append("side_flip" + turn_side)
+			choices.append("corkscrew" + turn_side)
+		elif _swing_style in ["swing_fold", "swing_tuck"]:
+			choices.append("air_flip_tuck")
+		elif _swing_style in ["swing_high_leg", "swing_high_leg_mirror", "swing_long"]:
+			choices.append("swing_backflip")
+		elif rising:
+			choices.append("air_flip_open")
+		else:
+			choices.append("front_tuck")
+	var available := room - _release_pose_time
+	if exit.y > 0. and not _paired_release:
+		available = minf(available, apex + .18 - _release_pose_time)
+	var fits: Array[String] = []
+	for key in choices:
+		var duration: float = Hero.AIR_SEGMENTS[key].z
+		if duration <= available and _air_path_clear(exit, _release_pose_time + duration + .14):
+			fits.append(key)
+	if fits.is_empty():
+		# Never start a specialty rotation that cannot clear the next roof.
+		if _paired_release:hero.takes.finish = "double" if hero.takes.family == "double" else ""
+		return
+	var clip := hero.pick_motion("trick", fits, {"side_flip" + turn_side: .55 + turn})
+	_release_tricks.append({"clip": clip, "end": _release_pose_time + Hero.AIR_SEGMENTS[clip].z,
+		"rate": 1., "authored": int(_paired_release or hero.venom_only), "paired": _paired_release})
 
 func trick_duration(clip: String, exit: Vector3, clearance: float) -> float:
 	var nominal: float = Hero.AIR_SEGMENTS[clip].z
@@ -2613,12 +2610,11 @@ func _flight_motion() -> String:
 				_release_tricks.clear()
 				break
 			_release_trick_step = index
+			if trick.get("paired",false):hero.takes.played_exit()
 		_release_trick_rate = trick.rate
 		return trick.clip
-	if velocity.y > 3.4 and _release_age < _release_pose_time + Hero.AIR_SEGMENTS[_rise_clip].z / Arc.aerial_pose_rate(velocity):
-		return _rise_clip
-	if velocity.y > -4.3:
-		return "soar"
+	# Once the actual release or manual trick finishes, settle into the
+	# looping falling idle even if momentum is still carrying us upward.
 	return "fall"
 
 func _gait_motion(group: String, candidates: Array, wait: float, preferences: Dictionary) -> String:
@@ -2632,38 +2628,18 @@ func _gait_motion(group: String, candidates: Array, wait: float, preferences: Di
 		return hero.current
 	return hero.pick_motion(group, candidates, preferences, false)
 
-func _sling_follow_through() -> void:
-	# Only commit after the arms sweep past the hips. Ordinary actions
-	# can take over on any frame, including before the first rotation.
-	if not sling.releasing() or sling.release < .24 or _takeoff_time <= 0.:
-		return
-	if grounded or not anchor.is_empty() or _air_flip_time > 0. or web_moves.zipping() or web_moves.pulling():
-		return
-	if sling.power < .22 or not _air_path_clear(velocity, .58):
-		return
-	var weights := {"front_tuck": 1.05, "air_flip_tuck": .88, "front_twist": .85,
-		"air_flip_open": .77, "standing_backflip": .74, "swing_backflip": .72, "air_flip_twist": .71}
-	if absf(_air_steer) > .22:
-		weights = _directional_air_weights(-1 if _air_steer > 0. else 1, horizontal(velocity).length())
-	_air_flip = hero.pick_motion("trick", weights.keys(), weights)
-	_air_flip_duration = minf(.54, trick_duration(_air_flip, velocity, _floor_distance))
-	_air_flip_time = _air_flip_duration
-	_sling_trick = true
-	_takeoff_time = 0.
-
 func _update_pose(wish: Vector3, sprint: bool) -> void:
 	if nyc_active and actions.skim:
 		phase="Water skim"
-		hero.play_motion(actions.surf_clip)
+		hero.play_motion("jump_charge")
 		return
-	_sling_follow_through()
 	var speed := horizontal(velocity).length()
 	var clip := "idle"
 	var rate := 1.0
 	var restart := false
 	var source_override := -1
 	var duck := web_moves.duck_clip()
-	if flow.lift>.19 and _free_airborne() and not flow.wings.active and dash_age==INF and flair.move<0:
+	if flow.lift>.19 and not _air_from_swing and _free_airborne() and not flow.wings.active and dash_age==INF and flair.move<0:
 		phase="Updraft"
 		clip="rise_open"
 		rate=.84
@@ -2682,10 +2658,13 @@ func _update_pose(wish: Vector3, sprint: bool) -> void:
 				clip = "dive_track"
 				source_override = 1
 				restart = hero.current == clip and hero.current_venom.is_empty()
-			_: clip="rise_bound" if dash_age<.38 else "soar"
-	elif web_moves.pulling() or web_moves.zipping() or web_moves.pose_time > 0.0:
+			_: clip="rise_bound" if dash_age<.38 else "fall"
+	elif web_moves.pulling() or web_moves.zipping() or (web_moves.pose_time > 0.0 and not (
+			web_moves.corner_time > 0. and (not anchor.is_empty() or _air_from_swing) and _wire_arc and not hero.venom_only)):
 		phase = web_moves.caption
 		clip = web_moves.clip
+		if hero.takes.air.zip_alt and clip in Hero.ZIP_MOTIONS:source_override=Hero.Takes.ZIP_DRAW
+		if hero.takes.air.point_alt and clip in Hero.POINT_REELS:source_override=Hero.Takes.POINT_DRAW
 		rate = web_moves.rate
 	elif not duck.is_empty() and not anchor.is_empty():
 		phase = "Swing duck"
@@ -2700,16 +2679,36 @@ func _update_pose(wish: Vector3, sprint: bool) -> void:
 			clip = _swing_kick
 			rate = _swing_kick_rate
 		else:
+			# Read keyboard and camera steering as soon as the reach finishes.
+			# Commit once so another redirect cannot truncate the bank.
+			if (_wire_arc and not hero.venom_only and speed > 15. and _floor_distance < 5.5
+					and velocity.y < 3. and rope_time > .27 and (hero.takes.family in ["","double","inside","wide","heel","pull"]
+					or (hero.takes.family=="sweep" and not hero.takes.compact))):
+				hero.takes.compact = true
+				hero.takes.redirect("sweep")
+				restart = true
+			elif _wire_arc and not hero.venom_only and hero.takes.family in ["","double"] and speed > 8. and swing_angle < .72:
+				var carve := _air_steer
+				if absf(carve) < .20 and absf(_aim_rotation) > .48:
+					carve = clampf(-_aim_rotation*.65,-1.,1.)
+				if absf(carve) < .18 and _weave_command and _catch_heading.length_squared() > .5:
+					carve = clampf(-_catch_heading.signed_angle_to(horizontal(velocity),Vector3.UP),-.8,.8)
+				if absf(carve) >= .53 and rope_time > .35 and _catch_heading.dot(horizontal(velocity).normalized()) < .90:
+					# A large turn around an actual facade can curl into a crawl.
+					var wraps: bool = anchor.type in ["wall","roof"] and _catch_heading.dot(horizontal(velocity).normalized()) < .81 and rope_time > .36
+					var side: float = (anchor.point - global_position).dot(look.cross(Vector3.UP))
+					hero.takes.redirect(("tuck" if speed < 32. else "coil") if wraps else hero.takes.bank_pose(side/maxf(1.,rope_length),carve,speed))
+					restart = true
 			clip = _swing_motion()
-			source_override = int(_wire_arc and clip in ["swing","swing_left"])
+			source_override = int(_wire_arc and (not hero.venom_only or clip in ["swing","swing_left"]))
 	elif not grounded and access.exit_pose_time > 0.0:
 		phase = access.exit_caption
 		clip = access.exit_clip
 	elif not grounded and _air_flip_time > 0.0:
-		phase = "Slingshot" if _sling_trick else "Double jump"
+		phase = "Double jump"
 		clip = _air_flip
-		if _sling_trick and hero.venom_enabled and clip == "front_tuck":
-			source_override = 1
+		if not hero.takes.air.air_jump.is_empty():
+			source_override=Hero.Takes.AIR_JUMP
 		rate = Hero.AIR_SEGMENTS[clip].z / _air_flip_duration
 	elif not grounded and wall_run.flight > 0.0 and wall_run.air_pose().x >= 0.0:
 		var beat := wall_run.air_pose()
@@ -2722,14 +2721,18 @@ func _update_pose(wish: Vector3, sprint: bool) -> void:
 		phase = "Nosedive" if descent == Descent.DIVE else ("Pullout" if descent == Descent.RECOVER else "Rail launch")
 		clip = "fall"
 		rate = Arc.aerial_pose_rate(velocity)
-		if hero.current != "fall":
-			source_override = hero.active_fall_source()
+		if descent==Descent.DIVE and not _air_from_rail and hero.venom_enabled and not hero.venom_only and hero.takes.air.dive_native:
+			var fast:bool=hero.takes.air.dive_fast
+			clip="dive_entry" if _dive_age<(.56 if fast else .87) else "dive"
+			source_override=Hero.Takes.NATIVE_DIVE
+			rate=1.34 if clip=="dive_entry" else 1.
 	elif not grounded and velocity.y < -8.0 and _floor_distance < minf(1.20, -velocity.y * .08):
 		phase = "Airborne"
 		clip = "roll_brace" if speed > 7.5 and velocity.y < -11.0 else "brace"
 	elif not grounded and descent == Descent.GLIDE:
+		# Passive descent shares the fall loop. Wings have their own branch above.
 		phase = "Glide"
-		clip = "soar"
+		clip = "fall"
 		rate = Arc.aerial_pose_rate(velocity)
 	elif not grounded and _air_from_swing:
 		var previous_trick := _release_trick_step
@@ -2737,17 +2740,31 @@ func _update_pose(wish: Vector3, sprint: bool) -> void:
 		phase = "Swing release" if clip in Hero.SWING_RELEASES else ("Float" if air_float > .32 else "Airborne")
 		if clip in Hero.SWING_RELEASES:
 			source_override = int(_paired_release)
+			if _paired_release and hero.venom_enabled and not hero.venom_only and not hero.takes.air.release.is_empty():
+				source_override=Hero.Takes.EXIT
+			elif _paired_release and hero.takes.finish == "recover":
+				rate = Hero.AIR_SEGMENTS[clip].z / _release_pose_time
 		elif clip == "fall" or clip == "soar" or clip in RISE_POSES:
+			if clip == "soar" and _paired_release and not hero.venom_only:source_override = 0
 			rate = Arc.aerial_pose_rate(velocity)
 		elif clip in Hero.RELEASE_FLIPS:
 			rate = _release_trick_rate
 			if _release_trick_step >= 0 and _release_trick_step < _release_tricks.size():
 				source_override = _release_tricks[_release_trick_step].get("authored", -1)
 			restart = _release_trick_step != previous_trick and clip == hero.current
+	elif not grounded and charge_jump.age < charge_jump.length and velocity.y > 0. and not hero.venom_only:
+		phase = "Jump"
+		clip = _takeoff_clip
+		source_override = Hero.Takes.CHARGED
+		restart = hero.takes.active != charge_jump.take[0]
 	elif not grounded and (_takeoff_time > 0. or (charge_jump.vertical and charge_jump.age < charge_jump.turn_end)):
 		phase = "Jump"
 		clip = _takeoff_clip
 		rate = 1.1
+		if hero.takes.launched and clip == "run_jump":
+			source_override = Hero.Takes.SEATED if hero.takes.draw_index==Hero.Takes.DRAWS.size() else Hero.Takes.SLING_LAUNCH
+			phase = "Slingshot"
+			rate = 1.
 	elif not grounded and charge_jump.vertical:
 		phase = "Airborne"
 		clip = "fall"
@@ -2762,13 +2779,13 @@ func _update_pose(wish: Vector3, sprint: bool) -> void:
 			source_override = 0
 			rate = Hero.AIR_SEGMENTS[clip].z / .64
 		else:
-			clip = _rise_clip if charge_jump.age < .75 else "soar"
-			rate = .86 if clip == _rise_clip else Arc.aerial_pose_rate(velocity)
+			clip = "fall"
+			rate = Arc.aerial_pose_rate(velocity)
 	elif not grounded:
 		phase = "Airborne"
-		clip = _rise_clip if velocity.y > 5.0 else ("soar" if velocity.y > -3.0 else "fall")
+		clip = "fall"
 		rate = Arc.aerial_pose_rate(velocity)
-	elif _jump_charge >= 0.0 and speed < 3.1:
+	elif _jump_charge > .075 and speed < 1.25 and wish.length_squared() <= .02:
 		phase = "Charging jump"
 		clip = "jump_charge"
 	elif _landing > 0.0:
@@ -2803,10 +2820,7 @@ func _update_pose(wish: Vector3, sprint: bool) -> void:
 		rate = hero.gait_rate(clip, speed)
 	else:
 		phase = "Ready"
-		if hero.current in Hero.IDLES and hero.motion_age < 4.6:
-			clip = hero.current
-		else:
-			clip = hero.pick_motion("idle", Hero.IDLES, {"idle": .32}, false)
+		clip = hero.grounded_idle()
 	if not flow.wings.active and not flow.wings.folding and not grounded and anchor.is_empty() and (clip in ["soar", "fall"] or clip in RISE_POSES) and descent == Descent.FREE and not _air_from_rail:
 		var weave_clip := _air_weave_motion(speed)
 		if not weave_clip.is_empty():
@@ -2829,6 +2843,7 @@ func _update_pose(wish: Vector3, sprint: bool) -> void:
 			source_override = 0
 		phase = "Set down" if street.placing() else "Carry"
 		restart = false
+	if source_override != Hero.Takes.CHARGED:charge_jump.length = 0.
 	hero.play_motion(clip, rate, restart, source_override)
 
 func _process(dt: float) -> void:
@@ -2896,11 +2911,27 @@ func _process(dt: float) -> void:
 		swing_pose = Vector4(clampf(_pose_angle, -1.0, 1.0), Arc.engagement(rope_time), drive, effort)
 		if hero.current in Hero.SWING_BODIES:
 			var travel := Hero.swing_sample(hero.current, _pose_angle)
-			clip_phase = clampf(travel + sin(PI * travel) * _swing_expression.z * .065, 0.0, 1.0)
+			# A side anchor may start at the apex. Limit phase jumps so
+			# the start of the authored body survives the catch blend.
+			if not hero.takes.active.is_empty() and hero.takes.family not in ["","double"]:
+				var bands: Vector3 = Hero.SWING_BODIES[hero.current]
+				var target := inverse_lerp(bands.x,bands.z,travel)
+				var pace_factor := smoothstep(12.,55.,pace)
+				target = maxf(target,clampf(hero.motion_age * lerpf(1.,1.65,pace_factor),0.,.87))
+				if hero.takes.compact and _floor_distance < 7.:
+					target = minf(target,.22)
+				hero.takes.phase = move_toward(hero.takes.phase,target,dt*lerpf(1.5,2.7,pace_factor))
+				travel = lerpf(bands.x,bands.z,hero.takes.phase)
+				clip_phase = travel
+			else:
+				clip_phase = clampf(travel + sin(PI * travel) * _swing_expression.z * .065, 0.0, 1.0)
 	elif soaring:
 		var travel_elevation := atan2(velocity.y, maxf(6.0, pace))
 		tilt = clampf(.24 - .65 * travel_elevation, -.40, .61)
-		if hero.current == "soar":
+		if hero.current_venom.begins_with("DI_dive"):
+			tilt=0.
+			web_shape.y=_air_steer
+		elif hero.current == "soar":
 			tilt = clampf(.15 - travel_elevation * .25, .15, .34) if descent == Descent.GLIDE else lerpf(-.23, .12, air_float)
 			soar_pose.x = 1.0 if descent == Descent.GLIDE else lerpf(.4, 1.0, air_float)
 		elif hero.current == "fall" and _tuck > .001:
@@ -2922,10 +2953,7 @@ func _process(dt: float) -> void:
 			tilt += clampf(_ground_acceleration * .005, -.08, .12)
 		bank = _turn_lean
 		if sling.active:
-			clip_phase = .25 * smoothstep(0., sling.CONTACT, sling.age) + .75 * sling.power
-			if sling.pins.size() == 1:
-				clip_phase = .06 + .14*smoothstep(0.,sling.CONTACT,sling.age) + .33*sling.power
-				clip_phase += .014*sin(4.*sling.age)*sling.power
+			clip_phase = sling.draw_phase()
 			tilt = 0.
 		elif hero.current == "jump_charge":
 			clip_phase = ChargeJump.power(_jump_charge)
@@ -2963,7 +2991,8 @@ func _process(dt: float) -> void:
 	elif hero.current in Hero.BRACES:
 		clip_phase = 1.0 - clampf(_floor_distance / maxf(-velocity.y * .15, .01), 0.0, 1.0)
 	if grind.active and not preview_mode:
-		clip_phase = clampf(.34 + grind.speed * .006 + sin(grind.travel * .36) * .048, .31, .88) if grind.riding else clampf(grind.age/grind.duration,0.,.97)
+		# Hold the base crouch. Rail IK handles compression and balance.
+		clip_phase = .58 if grind.riding else clampf(grind.age/grind.duration,0.,.97)
 		tilt = 0.
 		bank = 0.
 	if thread_gap.active and not preview_mode:
@@ -3002,9 +3031,9 @@ func _process(dt: float) -> void:
 			tilt=0.
 			bank=0.
 		elif actions.skim:
-			clip_phase=.48+.24*sin(actions.surf_travel*.19)+.11*actions.carve
-			tilt=-.09+.04*smoothstep(8.,48.,velocity.length())
-			bank=actions.carve*.23
+			clip_phase=.58
+			tilt=0.
+			bank=0.
 			wanted_yaw=atan2(velocity.x,velocity.z)
 	var unplant := 2.5 if wall_run.exit_blend > 0.0 and not preview_mode else 1.0
 	hero.rotation.y = lerp_angle(hero.rotation.y, wanted_yaw, 1.0 - exp(-19.0 * dt * unplant))
@@ -3014,6 +3043,12 @@ func _process(dt: float) -> void:
 		clip_phase = street.carry_phase
 	if flow.wings.active and not preview_mode:
 		clip_phase=flow.wings.sample_phase()
+	if _air_from_swing and _paired_release and not hero.venom_only and hero.current in Hero.SWING_RELEASES and not hero.takes.air.release.is_empty():
+		clip_phase=lerpf(hero.takes.air.start_phase,1.,clampf(_release_age/_release_pose_time,0.,1.))
+	if hero.takes.launched and hero.current=="run_jump" and _takeoff_time>0.:
+		clip_phase=1.-_takeoff_time/.52
+	elif not preview_mode and charge_jump.age < charge_jump.length and hero.current == _takeoff_clip:
+		clip_phase = charge_jump.progress()
 	hero.advance(dt, not anchor.is_empty() and not preview_mode, anchor.get("point", Vector3.ZERO),
 		clip_phase, pace if grounded and not preview_mode else 0.0, web_shape, swing_pose, soar_pose, _swing_expression, flow.wings.active or flow.wings.folding or phase=="Spider dash")
 	if not preview_mode:
@@ -3047,9 +3082,9 @@ func _process(dt: float) -> void:
 	elif not preview_mode and web_moves.pulling():
 		var travel := web_moves.approach_phase()
 		if travel >= 0.0:
-			hero.shape_point_reel(travel, web_moves.cast_left, web_elevation)
+			if hero.current_venom!="DI_slingshot_01":hero.shape_point_reel(travel, web_moves.cast_left, web_elevation)
 	elif not preview_mode and web_moves.zip_phase() >= 0.0:
-		hero.shape_web_zip(web_moves.zip_phase(), web_moves.move_power, web_moves.cast_left, web_elevation)
+		if hero.current_venom!="DI_slingshot_01":hero.shape_web_zip(web_moves.zip_phase(), web_moves.move_power, web_moves.cast_left, web_elevation)
 	elif not preview_mode and web_moves.springing():
 		_point_pose_offset *= exp(-14.0 * dt)
 		hero.global_position += _point_pose_offset
@@ -3071,7 +3106,7 @@ func _process(dt: float) -> void:
 	flow.wings.render(self,dt)
 	if not web_moves.planting() and not web_moves.hurdling() and not web_moves.springing():
 		_point_pose_offset = Vector3.ZERO
-	if not preview_mode and (_jump_charge > 0. or charge_jump.strength > 0.):
+	if not preview_mode and _jump_charge > .075 and grounded:
 		charge_jump.render(hero, render_position, facing, _jump_charge, pace)
 	if not preview_mode and (sling.active or sling.releasing()):
 		if sling.active or (not grounded and anchor.is_empty() and hero.current == _takeoff_clip):
@@ -3100,8 +3135,11 @@ func _process(dt: float) -> void:
 		elif facade.active:facade.pose(render_position)
 		actions.render()
 		actions.water_draw(dt)
-		if actions.skim:actions.surf_balance(hero)
-		if actions.hold or actions.skim:
+		if actions.skim:
+			actions.surf_balance(hero)
+			var soles=actions.surf_pose.contacts
+			hero.global_position.y+=(-.48-(soles[0].y+soles[1].y)*.5)*actions.surf_pose.pose_weight
+		elif actions.hold:
 			var dy=INF
 			for side in ["Right","Left"]:
 				var toe_id=hero.bone(side+"ToeBase")
@@ -3109,23 +3147,12 @@ func _process(dt: float) -> void:
 					var toe=hero.rig.to_global(hero.joint_position(toe_id))
 					dy=minf(dy,toe.y-render_position.y)
 			if is_finite(dy):
-				if actions.skim:
-					var depth=.28+.065*absf(actions.carve)+.025*sin(actions.surf_travel*.32)
-					hero.global_position.y-=dy+render_position.y+.45+depth
-				else:hero.global_position.y-=(dy-.032)*smoothstep(0.,.13,actions.age)
-	var zip_point := web_moves.line_point()
-	var strand := web_moves.line_fraction()
-	if not preview_mode and anchor.is_empty() and zip_point.is_finite() and strand > .015:
-		if web_moves.hand_lock > 0.0:
-			hero.align_grip(hero.web_left, zip_point, .63, web_moves.hand_lock * .86)
-		var wrist := hero.hand_position()
-		web.prepare_surface(wrist, wrist.lerp(zip_point, strand))
-		_zip_visual = true
-	elif _zip_visual:
-		web.clear_visual()
-		_zip_visual = false
+				hero.global_position.y-=(dy-.032)*smoothstep(0.,.13,actions.age)
+	if hero.coat != null:
+		hero.coat.advance(hero.rig, hero.hips, velocity, dt, grounded)
+	_render_pull_webs()
 	if not anchor.is_empty():
-		var wrist := hero.hand_position()
+		var wrist := hero.swing_contact()
 		var pin: Vector3 = anchor.point
 		if anchor.has("vehicle"):
 			var body: AnimatableBody3D = anchor.vehicle.get_ref()
@@ -3136,9 +3163,7 @@ func _process(dt: float) -> void:
 			_cast_pending = false
 		elif anchor.has("vehicle"):
 			web.set_endpoints(wrist, pin)
-			web.sync_wrist(wrist)
-		else:
-			web.sync_wrist(wrist)
+		web.sync_wrist(wrist,hero.support_contact())
 	if retiring_web.state != retiring_web.State.IDLE:
 		retiring_web.sync_wrist(hero.wrist_position(_retiring_left))
 	if not preview_mode:
@@ -3148,6 +3173,30 @@ func _process(dt: float) -> void:
 	else:flow.visible=false
 	_adjust_camera(dt, render_position)
 	if (scheme.enabled or nyc_active) and not preview_mode: scheme.select(self)
+
+func _render_pull_webs() -> void:
+	var pin := web_moves.line_point()
+	var strand := web_moves.line_fraction()
+	var draw := not preview_mode and anchor.is_empty() and pin.is_finite() and strand > .015
+	var paired := draw and hero.current_venom == "DI_slingshot_01"
+	if not paired and _zip_visual:
+		_point_web.clear_visual()
+	if draw:
+		# Only the Infinity draw casts from both wrists, for either point pulls or zips.
+		var lead := hero.web_left
+		var lock := web_moves.hand_lock * .86
+		if lock > 0.0:
+			hero.align_grip(lead, pin, .63, lock)
+			if paired:
+				hero.align_grip(not lead, pin, .63, lock)
+		var wrist := hero.wrist_position(lead)
+		web.prepare_surface(wrist, wrist.lerp(pin, strand))
+		if paired:
+			var other := hero.wrist_position(not lead)
+			_point_web.prepare_surface(other, other.lerp(pin, strand))
+	elif _zip_visual and anchor.is_empty():
+		web.clear_visual()
+	_zip_visual = draw
 
 func _anchor_ground_pose(capsule_feet: float, dt: float) -> void:
 	var target := 0.0
@@ -3225,6 +3274,20 @@ func _adjust_camera(dt: float, render_position: Vector3) -> void:
 	if nyc_active and not preview_mode:
 		var focus=render_position+CHEST
 		_frame_wall(focus,dt)
+		# Water is shader geometry and never appears in the collision sweep.
+		# Also constrain the wall escape boom, which runs after follow().
+		var limit := camera_floor(render_position.y, follow_camera.ground_range, grounded)
+		if camera.global_position.y < limit:
+			var old: Vector3 = camera.global_position - focus
+			var safe := old
+			safe.y = limit - focus.y
+			camera.global_position = camera_clearance(focus,focus+safe)
+			if old.length_squared() > .001 and safe.length_squared() > .001:
+				camera.global_basis = Basis(Quaternion(old.normalized(),safe.normalized())) * camera.global_basis
+
+static func camera_floor(feet: float, distance: float, on_floor: bool) -> float:
+	var floor_y := feet if on_floor else feet-distance
+	return maxf(-.45,floor_y) + CAM_RADIUS
 
 func camera_clearance(from: Vector3, to: Vector3) -> Vector3:
 	var direction := to - from
@@ -3268,7 +3331,7 @@ func _start_web_zip() -> void:
 	_airtime = 0.0
 	_coyote = 0.0
 	hero.web_left = web_moves.cast_left
-	hero.play_motion(web_moves.clip, web_moves.rate, true)
+	hero.play_motion(web_moves.clip, web_moves.rate, true, Hero.Takes.ZIP_DRAW if hero.takes.air.zip_alt else -1)
 	phase = web_moves.caption
 
 # Clear a low lip using only the horizontal travel left in this physics slice.

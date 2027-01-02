@@ -136,7 +136,7 @@ console.log('Passed nonblocking GPU timer tests.')
 
 // Drive the exact browser governor with delivered frame intervals.
 const createBudget = runInNewContext(html.slice(html.indexOf('function worldBudget('),
-  html.indexOf('const fitWorld=')) + '\nworldBudget')
+  html.indexOf('const fitWorld=')) + '\nworldBudget', {worldLimit:()=>1})
 for(const hz of [60,120,144]){
   const step=createBudget()
   const tick=(ms,playing=true)=>step(ms,hz,playing)
@@ -150,8 +150,11 @@ for(const hz of [60,120,144]){
   }
   let scale
   for(let i=0;i<20;i++)scale=tick(1000/13)
-  assert.ok(scale<.65 && scale>=.40625)
-  for(let i=0;i<hz*30;i++)scale=tick(normal)
+  // Motion 239 steps down by 1/64 per four-frame window plus a settle frame.
+  assert.equal(scale,1-4/64)
+  for(let i=0;i<240;i++)scale=tick(1000/13)
+  assert.equal(scale,.25)
+  for(let i=0;i<hz*45;i++)scale=tick(normal)
   assert.equal(scale,1)
   for(let i=0;i<60;i++)scale=tick(2*normal)
   assert.ok(scale<1)

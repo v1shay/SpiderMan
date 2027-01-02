@@ -3,10 +3,13 @@ vec3 water_bounce(vec3 p,vec3 ray,vec3 sky){
  if(!enable_city_bounce)return sky;
  vec3 env=sky;
  if(ray.y<.46){
+  bool local_map=textureSize(distant_height,0).x==512;
   float dist=126.;
   for(int i=0;i<20;i++){
    vec3 pt=p+ray*dist;
-   float height=textureLod(distant_height,pt.xz/65536.+.5,0.).r*255.;
+   vec2 coords=local_map?(pt.xz+vec2(7680.))/8192.:pt.xz/65536.+.5;
+   if(local_map && (any(lessThan(coords,vec2(0.))) || any(greaterThanEqual(coords,vec2(1.)))))break;
+   float height=textureLod(distant_height,coords,0.).r*255.;
    if(height>max(2.,pt.y)){
     vec2 bay=fract(vec2((pt.x+pt.z)*.29,pt.y*.30));
     float pane=smoothstep(.14,.24,min(bay.x,bay.y));

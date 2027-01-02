@@ -92,15 +92,21 @@ func floats(label:String)->PackedFloat32Array:
 func setup(visual_lights=null,render:=true):
 	visual=render
 	lamps=visual_lights
+	curb_offsets=FileAccess.get_file_as_bytes("res://parking.bin")
+	await get_tree().process_frame
 	edges.resize(1775232)
+	await get_tree().process_frame
 	links.resize(1319315)
+	await get_tree().process_frame
 
 	pgrid=FileAccess.get_file_as_bytes(ROOT+"parked_grid.bin").to_int32_array()
+	await get_tree().process_frame
 	fgrid=FileAccess.get_file_as_bytes(ROOT+"feed_grid.bin").to_int32_array()
 	published_cells38.resize(131072)
 	if visual:
 		add_child(fleet)
-		fleet.setup()
+		await get_tree().process_frame
+		await fleet.setup()
 	else:fleet.free()
 func choose(c:Car):
 	var h:=int(edges[c.lane+7])*5
@@ -431,6 +437,7 @@ func tick():
 			cars.remove_at(i)
 		else:step_car(c)
 func draw_cars(alpha:float):
+	fleet.contact_center=origin
 	fleet.begin()
 	bridges.draw(fleet,origin,elapsed+remainder)
 	for c:Car in cars:
@@ -455,7 +462,7 @@ func _process(dt:float):
 		remainder-=STEP
 	draw_cars(remainder/STEP)
 
-var curb_offsets=FileAccess.get_file_as_bytes("res://parking.bin")
+var curb_offsets:=PackedByteArray()
 var offsets39:Dictionary[int,Vector2i]={}
 func offset39(grid:PackedInt32Array,key:int)->int:
 	var low:=0

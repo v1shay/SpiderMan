@@ -5,7 +5,8 @@ uniform vec3 zenith;
 uniform float night;
 #include "res://field.gdshaderinc"
 #include "res://tide.gdshaderinc"
-uniform sampler2D soil:filter_linear,repeat_disable;
+uniform sampler2D street_coverage:filter_linear,repeat_disable,hint_default_black;
+ uniform sampler2D soil:filter_linear,repeat_disable;
 uniform sampler2D park_lakes:filter_linear,repeat_disable;
 uniform sampler2D walk_index:filter_nearest,repeat_disable;
 uniform sampler2D walk_tiles:filter_linear,repeat_disable;
@@ -20,8 +21,15 @@ void fragment(){
  vec3 grit=texture(concrete,q/5.7).rgb;
  float fleck=dot(grit,vec3(.28,.6,.12));
  vec3 lawn=vec3(.04,.108,.038)*(.63+fleck*2.);
- vec3 base=mix(vec3(.058,.06,.064)+grit*.26,lawn,park?1.:smoothstep(.23,.84,cover.x));
+ // Unclassified land uses the resident pavement diffuse, including its
+ // original aggregate. Explicit lawns, paths and road meshes stay distinct.
+ vec3 base=mix(vec3(.115,.11,.098)+grit*.68,lawn,park?1.:smoothstep(.23,.84,cover.x));
  base=mix(base,vec3(.104,.075,.046)*(.76+fleck),smoothstep(.29,.88,cover.y));
+ float range_m=length(q-CAMERA_POSITION_WORLD.xz);
+ if(range_m>570.){
+    float roads=textureLod(street_coverage,q/65536.+.5,0.).r;
+    base=mix(base,vec3(.039,.045,.055),smoothstep(570.,760.,range_m)*min(roads*2.65,.9));
+ }
  float lake=0.;
  float rough=.89;
  if(park){
@@ -42,15 +50,10 @@ void fragment(){
   }
  }
  float wet=surface_weather.x*(1.-lake);
- vec2 joint=abs(fract(q/1.52)-.5);
- float edge=max(joint.x,joint.y);
- float aa=clamp(fwidth(edge),.002,.15);
- float line=smoothstep(.488-aa,.498+aa,edge)*(1.-smoothstep(.03,.15,aa));
- float stone=park?0.:1.-smoothstep(.1,.58,max(cover.x,cover.y));
  float drift=surface_weather.y>.001?texture(concrete,q/13.4+vec2(.28,.71)).g:0.;
  float frost=surface_weather.y*(1.-lake)*(.69+.28*smoothstep(.12,.54,drift+.32*fleck));
  vec3 powder=vec3(.61,.69,.74)*(.78+.27*clamp(fleck,0.,1.));
- base=mix(base*(1.-wet*.24),powder,frost)*(1.-.38*line*stone);
+ base=mix(base*(1.-wet*.24),powder,frost);
  rough=mix(rough,.26,wet);
  ALBEDO=base;
  NORMAL=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
